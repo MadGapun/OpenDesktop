@@ -215,9 +215,18 @@ try {
     Start-Sleep -Milliseconds 300
     Capture $panel 'icons-200.png'
     $middle=[int]((Cell $list)[0]/2)
-    [void][DPDisplayTest]::PostMessage($list,0x201,[IntPtr]1,[IntPtr]((174 -shl 16)-bor $middle))
-    [void][DPDisplayTest]::PostMessage($list,0x202,[IntPtr]::Zero,[IntPtr]((174 -shl 16)-bor $middle))
-    Wait-For {$script:detail=State $list;[DPDisplayTest]::Send($list,0x100C,[IntPtr](-1),[IntPtr]2).ToInt32() -eq 0} 'second text line selects its item'
+    # At 200 percent the name is drawn from 102 to 182. Record which heights select
+    # the item; the middle of both lines must.
+    $selecting=@(foreach ($y in 106,114,122,130,138,146,154,162,170,178) {
+        foreach ($click in 214,$y) {
+            [void][DPDisplayTest]::PostMessage($list,0x201,[IntPtr]1,[IntPtr](($click -shl 16)-bor $middle))
+            [void][DPDisplayTest]::PostMessage($list,0x202,[IntPtr]::Zero,[IntPtr](($click -shl 16)-bor $middle))
+            Start-Sleep -Milliseconds 60
+        }
+        if ([DPDisplayTest]::Send($list,0x100C,[IntPtr](-1),[IntPtr]2).ToInt32() -eq 0) {$y}
+    })
+    Write-Host "  name selects its item at: $($selecting -join ', '); $(State $list)"
+    foreach ($y in 122,162) {if ($selecting -notcontains $y) {throw "Text line at $y does not select its item"}}
     $before=(Scroll $list).Pos
     [void][DPDisplayTest]::Send($list,0x20A,[IntPtr](0xFF880000L),[IntPtr]::Zero)
     Wait-For {$script:detail="from $before, $(State $list)";(Scroll $list).Pos -gt $before} 'ordinary mouse wheel scrolls'
