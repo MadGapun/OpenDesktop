@@ -3,7 +3,7 @@ use crate::{
     shell::{from_wide, path_wide},
 };
 use desktopplus_core::native::{Query, WalkEntry, Walker};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -514,39 +514,64 @@ impl Index {
             .sum();
     }
     pub fn change_all<'a>(&mut self, paths: impl Iterator<Item = &'a Path>) {
-        for path in paths {
-            self.change(path);
+        let paths: Vec<_> = paths.filter(|path| path.starts_with(&self.root)).collect();
+        if paths.len() <= 8 || self.build.is_some() || !self.memory_complete {
+            for path in paths {
+                self.change(path);
+            }
+            return;
         }
+        // Going through all names once per change would block the panels for
+        // seconds when a large folder is copied or deleted.
+        let names: HashSet<_> = paths
+            .iter()
+            .filter_map(|path| self.relative(path))
+            .collect();
+        self.entries.retain(|entry| {
+            !names.contains(&entry.relative)
+                && !entry
+                    .relative
+                    .iter()
+                    .enumerate()
+                    .any(|(i, ch)| *ch == 92 && names.contains(&entry.relative[..i]))
+        });
+        let mut rescan = names.contains(&[][..]);
+        for relative in names.into_iter().filter(|name| !name.is_empty()) {
+            let path = self.root.join(from_wide(&relative));
+            if let Some(entry) = read_entry(&path, relative) {
+                rescan |= entry.directory;
+                self.entries.push(entry);
+            }
+        }
+        self.bytes = self.entries.iter().map(Entry::bytes).sum();
+        self.count = self.entries.len() as u64;
+        self.dirty = true;
+        if rescan {
+            self.refresh();
+        }
+    }
+    fn relative(&self, path: &Path) -> Option<Vec<u16>> {
+        let relative = path.strip_prefix(&self.root).ok()?;
+        Some(
+            path_wide(relative)
+                .into_iter()
+                .map(|ch| if ch == 47 { 92 } else { ch })
+                .collect(),
+        )
     }
     // Contents/size/timestamps are not part of the name index. The worker sends
     // only structural changes here; content changes still refresh visible rows.
     pub fn change(&mut self, path: &Path) {
-        let Ok(relative) = path.strip_prefix(&self.root) else {
+        let Some(relative) = self.relative(path) else {
             return;
         };
-        let relative: Vec<_> = path_wide(relative)
-            .into_iter()
-            .map(|ch| if ch == 47 { 92 } else { ch })
-            .collect();
         if relative.is_empty() {
             self.refresh();
             return;
         }
         if self.build.is_some() || !self.memory_complete {
-            let metadata = path.symlink_metadata().ok();
-            let directory = metadata.as_ref().is_some_and(|m| m.is_dir());
-            use std::os::windows::fs::MetadataExt;
-            let entry = metadata
-                .filter(|m| m.file_attributes() & (4 | 0x400) == 0)
-                .map(|m| Entry {
-                    name: relative
-                        .iter()
-                        .rposition(|ch| *ch == 92)
-                        .map_or(0, |i| i + 1),
-                    depth: relative.iter().filter(|ch| **ch == 92).count() as i32 + 1,
-                    relative: relative.clone(),
-                    directory: m.is_dir(),
-                });
+            let directory = path.symlink_metadata().is_ok_and(|meta| meta.is_dir());
+            let entry = read_entry(path, relative.clone());
             if self.change_bytes + relative.len() * 4 + 256 > CHANGE_BUDGET {
                 self.refresh();
                 return;
@@ -577,22 +602,7 @@ impl Index {
                 || (entry.relative.starts_with(&relative)
                     && entry.relative.get(relative.len()) == Some(&92)))
         });
-        if let Ok(metadata) = path.symlink_metadata() {
-            use std::os::windows::fs::MetadataExt;
-            if metadata.file_attributes() & (4 | 0x400) == 0 {
-                let name = relative
-                    .iter()
-                    .rposition(|ch| *ch == 92)
-                    .map_or(0, |i| i + 1);
-                let depth = relative.iter().filter(|ch| **ch == 92).count() as i32 + 1;
-                self.entries.push(Entry {
-                    relative,
-                    name,
-                    directory: metadata.is_dir(),
-                    depth,
-                });
-            }
-        }
+        self.entries.extend(read_entry(path, relative));
         self.bytes = self.entries.iter().map(Entry::bytes).sum();
         self.count = self.entries.len() as u64;
         self.dirty = true;
@@ -635,6 +645,20 @@ impl Drop for Index {
             let _ = fs::remove_file(path);
         }
     }
+}
+/// Links and protected system files are not part of the index.
+fn read_entry(path: &Path, relative: Vec<u16>) -> Option<Entry> {
+    use std::os::windows::fs::MetadataExt;
+    let metadata = path.symlink_metadata().ok()?;
+    (metadata.file_attributes() & (4 | 0x400) == 0).then(|| Entry {
+        name: relative
+            .iter()
+            .rposition(|ch| *ch == 92)
+            .map_or(0, |i| i + 1),
+        depth: relative.iter().filter(|ch| **ch == 92).count() as i32 + 1,
+        relative,
+        directory: metadata.is_dir(),
+    })
 }
 fn far_future() -> Instant {
     Instant::now() + Duration::from_secs(365 * 86400)
