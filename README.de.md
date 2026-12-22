@@ -1,0 +1,51 @@
+# DesktopPlus
+
+**Deine Ordner und Favoriten, direkt auf dem Windows-Desktop.** Kostenlos, quelloffen und rund 3 MB groß.
+
+![Vier Panels auf dem Desktop: Dokumente, Fotos, Downloads und Favoriten](docs/images/de/01-desktop.png)
+
+> **Original:** DesktopPlus wurde von [Koala280](https://github.com/Koala280/OpenDesktop) entworfen und programmiert. Dies ist die MadGapun-Edition, eine Abwandlung mit kleinen Ergänzungen. [Was ist anders?](FORK.md)
+
+[English version](README.md) · [Herunterladen](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Anleitung im Wiki](https://github.com/MadGapun/OpenDesktop/wiki) · [Originalprojekt](https://github.com/Koala280/OpenDesktop)
+
+## Was es kann
+
+- **Ordner-Panels** zeigen einen beliebigen Ordner auf dem Desktop, als Liste, als Symbole oder als Fotos.
+- **Angeheftete Listen** sammeln Dateien, Ordner und Programme, ohne sie zu verschieben.
+- **Tabs** bringen mehrere Ordner in einem Panel unter.
+- **Die Suche** findet auch, was in Unterordnern liegt.
+- **Einklappen** auf die Titelleiste, oder alle Panels mit `Strg + Alt + H` ausblenden.
+- **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
+
+| | |
+|---|---|
+| ![Übersicht aller Panels](docs/images/de/02-overview.png) | ![Design-Studio mit Live-Vorschau](docs/images/de/03-design.png) |
+| Alles an einem Ort | Eigene Farben, Schriften und Glaseffekte |
+
+## Installieren
+
+Für Windows 10 und 11 mit 64 Bit.
+
+1. Öffne die [neueste Version](https://github.com/MadGapun/OpenDesktop/releases/latest).
+2. Lade `DesktopPlus-Setup-….exe` herunter und starte die Datei. Zum Ausprobieren ohne Installation nimmst du die `portable.zip`, entpackst sie und startest `DesktopPlus.exe`.
+3. Windows warnt eventuell vor einem unbekannten Herausgeber, weil die Dateien nicht signiert sind. Stammt die Datei von der Seite oben, klicke auf **Weitere Informationen** und **Trotzdem ausführen**.
+
+## Vor dem Sortieren wichtig
+
+**Sortierregeln verschieben Dateien wirklich.** Sie sind anfangs ausgeschaltet. Vor jedem Durchgang sichert das Programm, wo die Dateien lagen, zurück geht es unter **Backups**. **Dateinamen testen** zeigt das Ziel, ohne etwas zu verschieben.
+
+## Entfernen
+
+Deinstalliere DesktopPlus in den Windows-Einstellungen unter **Apps**. Hast du Sortierregeln benutzt, bietet die Deinstallation an, vorher ein Backup wiederherzustellen, damit deine Dateien zurück auf den Desktop kommen. Bei der portablen Fassung beendest du das Programm und löschst den Ordner.
+
+## Datenschutz
+
+DesktopPlus arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Updates auf, und nur, wenn du das einschaltest oder auf **Jetzt nach Updates suchen** klickst.
+
+## Hilfe und Mitmachen
+
+- Ideen und Fehler im Programm: [Originalprojekt](https://github.com/Koala280/OpenDesktop/issues)
+- Selbst bauen, Technik, Speicherorte: [docs/TECHNICAL.md](docs/TECHNICAL.md) (Englisch)
+- Alle Versionen: [CHANGELOG.md](CHANGELOG.md)
+
+[MIT-Lizenz](LICENSE). Danke an Koala280 für ein Programm, das so angenehm zu benutzen ist.

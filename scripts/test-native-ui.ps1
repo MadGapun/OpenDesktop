@@ -36,7 +36,8 @@ $shortcut.Save()
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcutShell)
 $settings = @{
     Language = $Language; CloseBehavior = "Exit"; StartWithWindows = $false
-    Appearance = @{ BackgroundColor = '#242833' }
+    # The frame check compares exact colors, so the panels must not be translucent.
+    Appearance = @{ BackgroundColor = '#242833'; GlassMode = 'solid' }
     Presets = @(@{ Name = 'Smoke forest'; Settings = @{ BackgroundColor = '#183029'; HeaderColor = '#213B33'; AccentColor = '#86DAB9'; TextColor = '#EFFAF5'; FontFamily = 'Segoe UI'; ItemFontSize = 14 } })
     Windows = @(
         @{ PanelTitle = "Smoke folder"; FolderPath = $files; DefaultFolderPath = $files; Left = 40; Top = 80; Width = 620; Height = 500; Tabs = @(

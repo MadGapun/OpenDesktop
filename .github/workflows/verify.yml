@@ -1,0 +1,141 @@
+name: Verify
+
+# Installs, uses, updates and removes the real program on disposable machines.
+on:
+  workflow_dispatch:
+    inputs:
+      published:
+        description: "Check the published release instead of a fresh build"
+        required: false
+        default: false
+        type: boolean
+      soak_minutes:
+        description: "Minutes of continuous use"
+        required: false
+        default: "8"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq desktopplus).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build an older version for the update check
+        shell: pwsh
+        env:
+          DESKTOPPLUS_VERSION: "2.3.99"
+        run: |
+          cargo build --locked --release -p desktopplus
+          New-Item -ItemType Directory -Force files/older, files/candidate, files/original-230, files/original-220 | Out-Null
+          Copy-Item target/release/DesktopPlus.exe files/older/
+
+      - name: Build the candidate
+        if: ${{ !inputs.published }}
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress | Select-Object -Last 3
+          powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version ${{ steps.version.outputs.version }}
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          Copy-Item artifacts/publish/win-x64/DesktopPlus.exe, artifacts/installer/DesktopPlus-Setup-${{ steps.version.outputs.version }}.exe files/candidate/
+
+      - name: Download the published release
+        if: ${{ inputs.published }}
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $base = "https://github.com/${{ github.repository }}/releases/download/v$version"
+          foreach ($name in "DesktopPlus-Setup-$version.exe", "DesktopPlus-$version-win-x64-portable.zip", "SHA256SUMS.txt") { Invoke-WebRequest "$base/$name" -OutFile "files/candidate/$name" }
+          foreach ($line in Get-Content files/candidate/SHA256SUMS.txt) {
+            $hash, $name = $line -split ' \*'
+            if ((Get-FileHash "files/candidate/$name").Hash -ne $hash) { throw "Checksum mismatch: $name" }
+            Write-Host "Checksum ok: $name"
+          }
+          Expand-Archive "files/candidate/DesktopPlus-$version-win-x64-portable.zip" files/unpacked
+          Copy-Item files/unpacked/DesktopPlus.exe files/candidate/
+          Remove-Item files/unpacked -Recurse
+
+      - name: Download the original for comparison
+        shell: pwsh
+        run: |
+          $base = "https://github.com/Koala280/OpenDesktop/releases/download"
+          Invoke-WebRequest "$base/v2.3.0/DesktopPlus-Setup-2.3.0.exe" -OutFile files/original-230/DesktopPlus-Setup-2.3.0.exe
+          foreach ($version in "2.3.0", "2.2.0") {
+            Invoke-WebRequest "$base/v$version/DesktopPlus-$version-win-x64-portable.zip" -OutFile original.zip
+            Expand-Archive original.zip unpacked -Force
+            Copy-Item unpacked/DesktopPlus.exe "files/original-$($version -replace '\.')/"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verify-files
+          path: files
+
+  check:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [Sort, History, Install, UpdateOriginal, Update, Robust, Soak, Interface, Interface-Original, Display, Display-Original]
+    name: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: verify-files
+          path: files
+
+      - name: Set screen size
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Real use
+        if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') }}
+        shell: pwsh
+        run: |
+          $version = "${{ needs.build.outputs.version }}"
+          $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
+          switch ("${{ matrix.suite }}") {
+            "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
+            "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
+            "Update" { $parameters.Executable = "files/older/DesktopPlus.exe" }
+          }
+          ./scripts/test-lifecycle.ps1 @parameters
+
+      - name: Interface
+        if: ${{ startsWith(matrix.suite, 'Interface') }}
+        shell: powershell
+        run: |
+          $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
+          ./scripts/test-native-ui.ps1 -Executable $file -Language de -Capture
+
+      - name: Display and input
+        if: ${{ startsWith(matrix.suite, 'Display') }}
+        shell: powershell
+        run: |
+          $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
+          ./scripts/test-native-display.ps1 -Executable $file
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: failure-${{ matrix.suite }}
+          path: artifacts
+          if-no-files-found: ignore
