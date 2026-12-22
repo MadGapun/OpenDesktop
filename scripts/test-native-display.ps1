@@ -35,7 +35,8 @@ foreach ($i in 1..80) {[IO.File]::WriteAllText((Join-Path $details ('Document {0
 $bitmap=New-Object Drawing.Bitmap 2048,2048;$graphics=[Drawing.Graphics]::FromImage($bitmap);$graphics.Clear([Drawing.Color]::SteelBlue)
 $graphics.DrawEllipse([Drawing.Pens]::White,200,200,1600,1600);$bitmap.Save((Join-Path $photos 'Photo.png'),[Drawing.Imaging.ImageFormat]::Png);$graphics.Dispose();$bitmap.Dispose()
 $settings=Join-Path $run 'settings.json';$report=Join-Path $run 'report.json'
-@{ Language='de';CloseBehavior='Exit';Windows=@(
+# Glass would mix the desktop into the pixels that are compared below.
+@{ Language='de';CloseBehavior='Exit';Appearance=@{GlassMode='solid'};Windows=@(
     @{PanelTitle='Display icons';FolderPath=$icons;DefaultFolderPath=$icons;ViewMode='icons';SearchVisibilityMode='button';Left=40;Top=80;Width=420;Height=480},
     @{PanelTitle='Display details';FolderPath=$details;DefaultFolderPath=$details;ViewMode='details';Left=600;Top=80;Width=620;Height=480},
     @{PanelTitle='Display photos';FolderPath=$photos;DefaultFolderPath=$photos;ViewMode='photos';Left=1250;Top=80;Width=500;Height=500}
@@ -51,6 +52,7 @@ public static class DPDisplayTest {
  [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")]public static extern IntPtr Send(IntPtr h,uint msg,IntPtr w,IntPtr l);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  [DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int cmd);
+ [DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
  [DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr z,int x,int y,int cx,int cy,uint flags);
@@ -66,6 +68,7 @@ public static class DPDisplayTest {
  [StructLayout(LayoutKind.Sequential)]public struct Scroll{public uint Size,Mask;public int Min,Max;public uint Page;public int Pos,Track;}
  [StructLayout(LayoutKind.Sequential)]public struct Bar{public uint Size;public Rect Area;public int Button,ThumbTop,ThumbBottom,Reserved;[MarshalAs(UnmanagedType.ByValArray,SizeConst=6)]public uint[] State;}
  public static Dictionary<string,IntPtr> Windows(int pid){var a=new Dictionary<string,IntPtr>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==pid){var t=new StringBuilder(512);GetWindowText(h,t,512);if(t.Length>0)a[t.ToString()]=h;}return true;},IntPtr.Zero);return a;}
+ static int Light(System.Drawing.Color c){return (c.R+c.G+c.B)/3;}
  public static int[] HoverFrames(IntPtr control,Rect area,bool green,string failureImage) {
   Rect window;GetWindowRect(control,out window);
   IntPtr root=GetAncestor(control,2);
@@ -87,10 +90,16 @@ public static class DPDisplayTest {
      throw new Exception("Hover test window is covered by another window; rerun without overlapping UI tests.");
     graphics.CopyFromScreen(area.Left,area.Top,0,0,bitmap.Size);
     int ink=0;
+    // Icons are recognized by their contrast, independent of the theme colors.
+    // This point lies inside the button but beside its icon.
+    int surface=Light(bitmap.GetPixel(bitmap.Width/2,3)),brightest=0,oldInk=0;
     for(int x=0;x<bitmap.Width;x++)for(int y=0;y<bitmap.Height;y++) {
      var p=bitmap.GetPixel(x,y);
-     if(green?p.G>150&&p.R<70&&p.B<120:p.R>110&&p.G>110&&p.B>110)ink++;
+     brightest=Math.Max(brightest,Light(p));
+     if(p.R>110&&p.G>110&&p.B>110)oldInk++;
+     if(green?p.G>150&&p.R<70&&p.B<120:Light(p)>surface+25)ink++;
     }
+    if(frame==0)Console.WriteLine("  at rest: surface "+surface+", brightest "+brightest+", icon pixels "+ink+", brighter than 110: "+oldInk);
     if(frame==0)baseline=ink;
     minimum=Math.Min(minimum,ink);
     if(baseline<12 || ink<baseline*0.8) {
@@ -104,7 +113,7 @@ public static class DPDisplayTest {
  }
 }
 '@
-function Wait-For([scriptblock]$Test,[string]$Description) {$timer=[Diagnostics.Stopwatch]::StartNew();while (-not (& $Test)) {if ($timer.ElapsedMilliseconds -gt 6000) {throw "Timed out: $Description"};Start-Sleep -Milliseconds 50}}
+function Wait-For([scriptblock]$Test,[string]$Description) {$timer=[Diagnostics.Stopwatch]::StartNew();while (-not (& $Test)) {if ($timer.ElapsedMilliseconds -gt 6000) {throw "Timed out: $Description. $script:detail"};Start-Sleep -Milliseconds 50}}
 function Bounds([IntPtr]$h) {$r=New-Object DPDisplayTest+Rect;[void][DPDisplayTest]::GetWindowRect($h,[ref]$r);return $r}
 function Width([IntPtr]$h) {$r=Bounds $h;return $r.Right-$r.Left}
 function Height([IntPtr]$h) {$r=Bounds $h;return $r.Bottom-$r.Top}
@@ -121,18 +130,30 @@ try {
     Wait-For {[DPDisplayTest]::Send($list,0x1004,[IntPtr]::Zero,[IntPtr]::Zero).ToInt32() -eq 30} 'shortcut listing'
     Wait-For {
         Capture $panel 'icons-100.png'
-        $bitmap=[Drawing.Bitmap]::FromFile((Join-Path $run 'icons-100.png'));$green=@(0,0)
-        try {foreach ($x in 20..195) {foreach ($y in 60..120) {$p=$bitmap.GetPixel($x,$y);if ($p.G -gt 150 -and $p.R -lt 70 -and $p.B -lt 120){$green[[int]($x -ge 110)]++}}}}finally{$bitmap.Dispose()}
+        $bitmap=[Drawing.Bitmap]::FromFile((Join-Path $run 'icons-100.png'));$green=@(0,0);$red=@(0,0)
+        try {foreach ($x in 20..195) {foreach ($y in 60..120) {$p=$bitmap.GetPixel($x,$y);if ($p.G -gt 150 -and $p.R -lt 70 -and $p.B -lt 120){$green[[int]($x -ge 110)]++};if ($p.R -gt 200 -and $p.G -lt 60 -and $p.B -lt 60){$red[[int]($x -ge 110)]++}}}}finally{$bitmap.Dispose()}
+        $script:detail="high resolution pixels $($green -join '/'), low resolution pixels $($red -join '/') (application/URL)"
         $green[0] -gt 200 -and $green[1] -gt 200
     } 'high resolution application and URL shortcut icons'
+    $script:detail=''
     [void][DPDisplayTest]::SetWindowPos($panel,[IntPtr](-1),0,0,0,0,0x43)
     [void][DPDisplayTest]::SetForegroundWindow($panel)
     $hoverResults=@()
-    foreach ($id in @(214,239,219,231)) {
+    foreach ($id in @(214,219,231)) {
         $button=[DPDisplayTest]::GetDlgItem($panel,$id)
         $samples=[DPDisplayTest]::HoverFrames($button,(Bounds $button),$false,(Join-Path $run "hover-button-$id-failure.png"))
         $hoverResults+=@{control=$id;baseline=$samples[0];minimum=$samples[1];frames=$samples[2]}
     }
+    # Pointing at the search button turns it into the search field, leaving turns it back.
+    $searchButton=[DPDisplayTest]::GetDlgItem($panel,239);$searchField=[DPDisplayTest]::GetDlgItem($panel,102)
+    foreach ($cycle in 1..3) {
+        Wait-For {[DPDisplayTest]::IsWindowVisible($searchButton) -and -not [DPDisplayTest]::IsWindowVisible($searchField)} "search button at rest (cycle $cycle)"
+        $button=Bounds $searchButton
+        [void][DPDisplayTest]::SetCursorPos([int](($button.Left+$button.Right)/2),[int](($button.Top+$button.Bottom)/2))
+        Wait-For {[DPDisplayTest]::IsWindowVisible($searchField) -and -not [DPDisplayTest]::IsWindowVisible($searchButton) -and (Width $searchField) -gt 100} "search field opens under the pointer (cycle $cycle)"
+        [void][DPDisplayTest]::SetCursorPos(($button.Left-300),($button.Top+200))
+    }
+    Wait-For {[DPDisplayTest]::IsWindowVisible($searchButton)} 'search button after leaving'
     $area=Bounds $list;$area.Left+=20;$area.Top+=8;$area.Right=$area.Left+60;$area.Bottom=$area.Top+52
     $samples=[DPDisplayTest]::HoverFrames($list,$area,$true,(Join-Path $run 'hover-file-icon-failure.png'))
     $hoverResults+=@{control='file-icon';baseline=$samples[0];minimum=$samples[1];frames=$samples[2]}

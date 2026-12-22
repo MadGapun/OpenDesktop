@@ -44,7 +44,7 @@ $settings = @{
             @{ TabName = "Dateien"; FolderPath = $files; DefaultFolderPath = $files; ViewMode = "details"; ShowMetadataDimensions = $true },
             @{ TabName = "Projekte"; FolderPath = $nested; DefaultFolderPath = $nested; ViewMode = "details"; ExpandOnHover = $true }
         ) },
-        @{ PanelTitle = "Smoke photos"; FolderPath = $files; Left = 680; Top = 80; Width = 480; Height = 450; ViewMode = "photos" },
+        @{ PanelTitle = "Smoke photos"; FolderPath = $files; Left = 680; Top = 80; Width = 480; Height = 450; ViewMode = "photos"; SearchVisibilityMode = "always" },
         @{ PanelTitle = "Smoke pinned"; PanelType = "List"; PinnedItems = @((Join-Path $files "Report.txt"), $shortcutPath); ViewMode = "icons"; Left = 40; Top = 610; Width = 620; Height = 280 },
         @{ PanelTitle = "Smoke collapsed"; FolderPath = $empty; Left = 680; Top = $bottomPanelTop; Width = 249; Height = 48; ExpandedHeight = 300; IsCollapsed = $true }
     )
@@ -442,7 +442,15 @@ try {
     $search = [DesktopPlusNativeSmoke]::GetDlgItem($folder, 102)
     [void][DesktopPlusNativeSmoke]::Send($folder, 0x111, [IntPtr]239, [IntPtr]::Zero)
     Wait-Until { [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "opening compact header search"
-    Assert-SearchPlaceholder $folder
+    # A search opened from the header closes and clears itself when the focus leaves it.
+    [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "DeepSearchTarget")
+    [DesktopPlusNativeSmoke]::Focus([DesktopPlusNativeSmoke]::GetDlgItem($folder, 100))
+    Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) -and [DesktopPlusNativeSmoke]::Send($search, 0xE, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]::Zero } "closing header search when the focus leaves"
+    Wait-Until { (Rows $folder) -eq 4 } "full listing after closing header search"
+    # The hint is only shown while an empty search field has no focus, which needs a permanent field.
+    Assert-SearchPlaceholder $windows["Smoke photos"]
+    [void][DesktopPlusNativeSmoke]::Send($folder, 0x111, [IntPtr]239, [IntPtr]::Zero)
+    Wait-Until { [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "reopening compact header search"
     [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "DeepSearchTarget")
     Wait-Until { (Rows $folder) -eq 1 } "recursive indexed search" 7000
     [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "")
