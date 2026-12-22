@@ -33,7 +33,7 @@ try {
     foreach ($png in $pngs) {$writer.Write([byte[]]$png.Bytes)}
 } finally {$writer.Dispose();$stream.Dispose()}
 $shell=New-Object -ComObject WScript.Shell
-$link=$shell.CreateShortcut((Join-Path $icons '00 Application.lnk'));$link.TargetPath=Join-Path $env:WINDIR 'System32/notepad.exe';$link.IconLocation="$ico,0";$link.Save()
+$link=$shell.CreateShortcut((Join-Path $icons '00 Application with a name on two lines.lnk'));$link.TargetPath=Join-Path $env:WINDIR 'System32/notepad.exe';$link.IconLocation="$ico,0";$link.Save()
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link);[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
 foreach ($i in 1..29) {[IO.File]::WriteAllText((Join-Path $icons ('{0:D2} Game.url' -f $i)),"[InternetShortcut]`r`nURL=https://example.invalid/$i`r`nIconFile=$ico`r`nIconIndex=0`r`n")}
 foreach ($i in 1..80) {[IO.File]::WriteAllText((Join-Path $details ('Document {0:D2}.txt' -f $i)),'Display fixture')}
