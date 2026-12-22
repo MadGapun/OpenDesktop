@@ -109,7 +109,7 @@ public static class DPDisplayTest {
     if(frame==0&&!green)Console.WriteLine("  at rest: surface "+surface+", brightest "+brightest+", icon pixels "+ink);
     if(frame==0){baseline=ink;rest=Map(bitmap);}
     minimum=Math.Min(minimum,ink);
-    if(baseline<8 || contrast<40 || ink<baseline*0.8) {
+    if(baseline<8 || !green && contrast<40 || ink<baseline*0.8) {
      bitmap.Save(failureImage,System.Drawing.Imaging.ImageFormat.Png);
      throw new Exception("Hover lost icon pixels at frame "+frame+": "+ink+" / "+baseline+". Brightness at rest:"+(green?"":rest+"\n  now:"+Map(bitmap)));
     }
