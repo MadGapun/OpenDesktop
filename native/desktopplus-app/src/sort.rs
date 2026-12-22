@@ -62,6 +62,16 @@ pub fn run(
             }
         }
     }
+    // A panel would lose its folder if sorting moved it.
+    let shown: Vec<_> = settings
+        .windows
+        .iter()
+        .flat_map(|panel| panel.tabs.as_deref().unwrap_or_default())
+        .filter(|tab| !tab.pinned())
+        .flat_map(|tab| [&tab.folder_path, &tab.default_folder_path])
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .collect();
     let mut plan = Vec::new();
     let mut reserved = HashSet::new();
     let mut links: HashMap<PathBuf, HashMap<String, PathBuf>> = HashMap::new();
@@ -124,7 +134,13 @@ pub fn run(
                 continue;
             }
         };
-        for entry in entries.filter_map(Result::ok) {
+        let entries: Vec<_> = entries.filter_map(Result::ok).collect();
+        let downloading = entries.iter().any(|entry| {
+            Path::new(&entry.file_name())
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("part"))
+        });
+        for entry in entries {
             let path = entry.path();
             let name = entry.file_name();
             if matches!(
@@ -143,6 +159,14 @@ pub fn run(
             if metadata.is_dir() && metadata.file_attributes() & (4 | 0x400) != 0 {
                 continue;
             }
+            // Hidden files belong to other programs, like the marker of an open
+            // Word document. Firefox reserves the final name of a download with an
+            // empty file while the contents arrive in a .part file.
+            if metadata.is_file()
+                && (metadata.file_attributes() & (2 | 4) != 0 || downloading && metadata.len() == 0)
+            {
+                continue;
+            }
             let Some(rule) = resolve(&rules, &path, metadata.is_dir()) else {
                 continue;
             };
@@ -153,7 +177,8 @@ pub fn run(
             if report
                 .targets
                 .values()
-                .any(|target| target.starts_with(&path))
+                .chain(&shown)
+                .any(|folder| contains(&path, folder))
             {
                 continue;
             }
@@ -271,6 +296,10 @@ pub fn run(
             .push((movement.from, item.canonical.unwrap_or(movement.to)));
         let _ = item.target;
     }
+    if report.moved + report.duplicates == 0 {
+        // Nothing to undo. A file that is always in use must not fill the history.
+        let _ = fs::remove_file(&archive_path);
+    }
     Ok(report)
 }
 /// Resolve a sample name using exactly the same enabled rules as a real sort.
@@ -285,6 +314,10 @@ pub fn matching_rule<'a>(
         directory,
     )
 }
+
+/// Files that a browser or Office is still writing. Only a rule that names the
+/// extension moves them, the rule for everything else does not.
+const UNFINISHED: [&str; 5] = [".crdownload", ".opdownload", ".part", ".partial", ".tmp"];
 
 fn resolve<'a>(rules: &[&'a SortRule], path: &Path, directory: bool) -> Option<&'a SortRule> {
     if directory {
@@ -314,7 +347,22 @@ fn resolve<'a>(rules: &[&'a SortRule], path: &Path, directory: bool) -> Option<&
                 .find(|rule| matches(rule))
                 .copied()
         })
-        .or_else(|| rules.iter().find(|rule| rule.catch_all).copied())
+        .or_else(|| {
+            rules
+                .iter()
+                .find(|rule| rule.catch_all && !UNFINISHED.contains(&&*extension.to_lowercase()))
+                .copied()
+        })
+}
+/// Whether a folder is `parent` or lies inside it, in any spelling.
+fn contains(parent: &Path, folder: &Path) -> bool {
+    let mut folder = folder.components();
+    parent.components().all(|part| {
+        folder.next().is_some_and(|other| {
+            part.as_os_str().to_string_lossy().to_lowercase()
+                == other.as_os_str().to_string_lossy().to_lowercase()
+        })
+    })
 }
 fn sanitize(name: &str) -> String {
     let value: String = name
