@@ -198,6 +198,9 @@ pub fn transfer(
 }
 
 pub fn clipboard_set(owner: HWND, paths: &[PathBuf], cut: bool) -> Result<(), String> {
+    if paths.is_empty() {
+        return Ok(());
+    }
     let mut names: Vec<u16> = paths.iter().flat_map(wide).collect();
     names.push(0);
     let size = std::mem::size_of::<DROPFILES>() + names.len() * 2;
