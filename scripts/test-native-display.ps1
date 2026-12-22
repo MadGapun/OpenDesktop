@@ -68,6 +68,11 @@ public static class DPDisplayTest {
  [StructLayout(LayoutKind.Sequential)]public struct Scroll{public uint Size,Mask;public int Min,Max;public uint Page;public int Pos,Track;}
  [StructLayout(LayoutKind.Sequential)]public struct Bar{public uint Size;public Rect Area;public int Button,ThumbTop,ThumbBottom,Reserved;[MarshalAs(UnmanagedType.ByValArray,SizeConst=6)]public uint[] State;}
  public static Dictionary<string,IntPtr> Windows(int pid){var a=new Dictionary<string,IntPtr>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==pid){var t=new StringBuilder(512);GetWindowText(h,t,512);if(t.Length>0)a[t.ToString()]=h;}return true;},IntPtr.Zero);return a;}
+ static string Map(System.Drawing.Bitmap bitmap){
+  var text=new StringBuilder();
+  for(int y=0;y<bitmap.Height;y++){text.Append("\n    ");for(int x=0;x<bitmap.Width;x++)text.Append(Light(bitmap.GetPixel(x,y)).ToString("X2")).Append(' ');}
+  return text.ToString();
+ }
  static int Light(System.Drawing.Color c){return (c.R+c.G+c.B)/3;}
  public static int[] HoverFrames(IntPtr control,Rect area,bool green,string failureImage) {
   Rect window;GetWindowRect(control,out window);
@@ -77,7 +82,7 @@ public static class DPDisplayTest {
   System.Threading.Thread.Sleep(220);
   using(var bitmap=new System.Drawing.Bitmap(area.Right-area.Left,area.Bottom-area.Top))
   using(var graphics=System.Drawing.Graphics.FromImage(bitmap)) {
-   int baseline=0,minimum=int.MaxValue;
+   string rest="";int baseline=0,minimum=int.MaxValue;
    for(int frame=0;frame<97;frame++) {
     if(frame>0 && (frame-1)%12==0) {
      bool inside=((frame-1)/12)%2==0;
@@ -100,11 +105,11 @@ public static class DPDisplayTest {
      if(green?p.G>150&&p.R<70&&p.B<120:Light(p)>surface+25)ink++;
     }
     if(frame==0)Console.WriteLine("  at rest: surface "+surface+", brightest "+brightest+", icon pixels "+ink+", brighter than 110: "+oldInk);
-    if(frame==0)baseline=ink;
+    if(frame==0){baseline=ink;rest=Map(bitmap);}
     minimum=Math.Min(minimum,ink);
     if(baseline<12 || ink<baseline*0.8) {
      bitmap.Save(failureImage,System.Drawing.Imaging.ImageFormat.Png);
-     throw new Exception("Hover lost icon pixels at frame "+frame+": "+ink+" / "+baseline);
+     throw new Exception("Hover lost icon pixels at frame "+frame+": "+ink+" / "+baseline+". Brightness at rest:"+(green?"":rest+"\n  now:"+Map(bitmap)));
     }
     System.Threading.Thread.Sleep(4);
    }
@@ -138,12 +143,13 @@ try {
     $script:detail=''
     [void][DPDisplayTest]::SetWindowPos($panel,[IntPtr](-1),0,0,0,0,0x43)
     [void][DPDisplayTest]::SetForegroundWindow($panel)
-    $hoverResults=@()
+    $hoverResults=@();$hoverErrors=@()
     foreach ($id in @(214,219,231)) {
         $button=[DPDisplayTest]::GetDlgItem($panel,$id)
-        $samples=[DPDisplayTest]::HoverFrames($button,(Bounds $button),$false,(Join-Path $run "hover-button-$id-failure.png"))
+        try {$samples=[DPDisplayTest]::HoverFrames($button,(Bounds $button),$false,(Join-Path $run "hover-button-$id-failure.png"))} catch {$hoverErrors+="Button ${id}: $($_.Exception.InnerException.Message)";continue}
         $hoverResults+=@{control=$id;baseline=$samples[0];minimum=$samples[1];frames=$samples[2]}
     }
+    if ($hoverErrors.Count) {throw ($hoverErrors -join "`n")}
     # Pointing at the search button turns it into the search field, leaving turns it back.
     $searchButton=[DPDisplayTest]::GetDlgItem($panel,239);$searchField=[DPDisplayTest]::GetDlgItem($panel,102)
     foreach ($cycle in 1..3) {

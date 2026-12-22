@@ -459,6 +459,8 @@ try {
     Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "closing header search with Escape"
     [IO.File]::WriteAllText((Join-Path $files "WatcherAdded.txt"), "watcher test")
     Wait-Until { (Rows $folder) -eq 5 } "filesystem watcher"
+    # Fields are numbered in the order of panel_options.rs. New fields shift the ones behind them.
+    $field=@{ Close=1020; Movement=1022; Collapse=1023; Hover=1024; Parent=1025; SizeColumn=1027 }
     $settingsWindow=Panel-Settings $folder
     Assert-SettingsNavigation $settingsWindow
     $body=[DesktopPlusNativeSmoke]::GetDlgItem($settingsWindow,801)
@@ -501,16 +503,16 @@ try {
     [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1008),0x14E,[IntPtr]1,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-view.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]702,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1017),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Close),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-header.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]703,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1019),0x14E,[IntPtr]2,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1020),0x14E,[IntPtr]1,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1021),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1022),0x14E,[IntPtr]1,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Movement),0x14E,[IntPtr]2,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Collapse),0x14E,[IntPtr]1,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Hover),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Parent),0x14E,[IntPtr]1,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-behavior.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]704,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1024),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.SizeColumn),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-columns.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]1,[IntPtr]::Zero)
     Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindow($settingsWindow) } 'saving panel settings'
