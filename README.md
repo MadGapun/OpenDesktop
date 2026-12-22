@@ -48,4 +48,12 @@ DesktopPlus works on your computer. It only contacts GitHub to look for updates,
 - Building, technology, file locations: [docs/TECHNICAL.md](docs/TECHNICAL.md)
 - All versions: [CHANGELOG.md](CHANGELOG.md)
 
+## Buy me a coffee
+
+Do you like this edition? A coffee is welcome and entirely voluntary.
+
+[![Buy me a coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-PayPal-blue?style=for-the-badge)](https://paypal.me/birzite)
+
+The money goes to the maintainer of this edition, not to Koala280, who created the [original](https://github.com/Koala280/OpenDesktop).
+
 [MIT license](LICENSE). Thank you, Koala280, for a program that is this pleasant to use.
