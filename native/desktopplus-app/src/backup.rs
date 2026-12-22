@@ -7,6 +7,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// Reason stored in the restore points that sorting creates before moving files.
+pub const BEFORE_SORT: &str = "Before auto-sort";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Move {
     pub from: PathBuf,
@@ -139,11 +142,23 @@ pub fn create_with_references(
     let mut files = list(directory)?;
     // The Rust app owns only its own restore points. Legacy archives remain available.
     files.retain(|file| file.parent() == Some(directory));
+    // Automatic sorting creates a point for every new desktop file. The oldest one
+    // is the only record of where the files sorted first came from, so keep it.
+    let first_sort = (files.len() > 5)
+        .then(|| {
+            files
+                .iter()
+                .rev()
+                .find(|file| read(file).is_ok_and(|backup| backup.reason == BEFORE_SORT))
+                .cloned()
+        })
+        .flatten();
     while files.len() > 5 {
-        let Some(index) = files
-            .iter()
-            .rposition(|file| file.as_path() != path && Some(file.as_path()) != protect)
-        else {
+        let Some(index) = files.iter().rposition(|file| {
+            file.as_path() != path
+                && Some(file.as_path()) != protect
+                && Some(file) != first_sort.as_ref()
+        }) else {
             break;
         };
         fs::remove_file(files.remove(index)).map_err(|e| e.to_string())?;
@@ -525,6 +540,36 @@ mod tests {
         );
         assert_eq!(archive.languages.len(), 1);
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn retention_never_drops_the_point_before_the_first_sort() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        let settings = Settings::default();
+        let point = |reason: &str, number: u64| {
+            let path =
+                create_with_references(&root, &settings, reason, Vec::new(), None, Vec::new())
+                    .unwrap();
+            // Restore points are ordered by modification time.
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_000_000 + number))
+                .unwrap();
+            path
+        };
+        let manual = point("Manual backup", 0);
+        let first = point(BEFORE_SORT, 1);
+        let mut newest = first.clone();
+        for number in 2..12 {
+            newest = point(BEFORE_SORT, number);
+        }
+        let kept = list(&root).unwrap();
+        assert_eq!(kept.len(), 5);
+        assert!(kept.contains(&first));
+        assert!(kept.contains(&newest));
+        assert!(!kept.contains(&manual));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

@@ -17,6 +17,7 @@ First release of the MadGapun edition, based on DesktopPlus 2.3.0 by Koala280. A
 ### Fixed
 
 - Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release.
+- Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop.
 
 ## [2.3.0] - 2026-11-16
 

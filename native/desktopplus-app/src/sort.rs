@@ -196,7 +196,7 @@ pub fn run(
     let archive_path = backup::create_with_references(
         backups,
         settings,
-        "Before auto-sort",
+        backup::BEFORE_SORT,
         plan.iter().map(|item| item.movement.clone()).collect(),
         None,
         backup::capture(roots, storage),
