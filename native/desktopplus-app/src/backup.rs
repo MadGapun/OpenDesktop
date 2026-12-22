@@ -9,6 +9,8 @@ use std::{
 
 /// Reason stored in the restore points that sorting creates before moving files.
 pub const BEFORE_SORT: &str = "Before auto-sort";
+/// Reason of the restore points that the user creates.
+pub const MANUAL: &str = "Manual backup";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Move {
@@ -366,6 +368,11 @@ pub fn capture(roots: &[PathBuf], storage: &Path) -> Vec<Reference> {
         .collect()
 }
 
+/// Prepare the settings of a restore point for use.
+pub fn restored_settings(mut settings: Settings) -> Settings {
+    settings.normalize();
+    settings
+}
 pub fn restore(backup: &Backup, directory: &Path) -> Result<Vec<String>, String> {
     let (mut skipped, restored) = restore_recorded_moves(&backup.moves);
     let current = capture(
@@ -559,17 +566,18 @@ mod tests {
                 .unwrap();
             path
         };
-        let manual = point("Manual backup", 0);
+        let manual = point(MANUAL, 0);
         let first = point(BEFORE_SORT, 1);
         let mut newest = first.clone();
         for number in 2..12 {
             newest = point(BEFORE_SORT, number);
         }
         let kept = list(&root).unwrap();
-        assert_eq!(kept.len(), 5);
+        // The five automatic ones and the one the user asked for.
+        assert_eq!(kept.len(), 6);
         assert!(kept.contains(&first));
         assert!(kept.contains(&newest));
-        assert!(!kept.contains(&manual));
+        assert!(kept.contains(&manual));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
@@ -616,5 +624,45 @@ mod tests {
         assert_eq!(fs::read_to_string(&from).unwrap(), "original");
         fs::remove_file(from).unwrap();
         fs::remove_dir(directory).unwrap();
+    }
+    #[test]
+    fn an_old_point_opened_by_another_program_does_not_prevent_a_new_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        let settings = Settings::default();
+        let create =
+            || create_with_references(&root, &settings, "Test", Vec::new(), None, Vec::new());
+        for _ in 0..5 {
+            create().unwrap();
+        }
+        let open: Vec<_> = list(&root)
+            .unwrap()
+            .iter()
+            .map(|path| {
+                fs::File::options()
+                    .read(true)
+                    .share_mode(windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ)
+                    .open(path)
+                    .unwrap()
+            })
+            .collect();
+        let blocked = create();
+        drop(open);
+        // Whatever could not be removed is removed next time.
+        create().unwrap();
+        let left = list(&root).unwrap().len();
+        fs::remove_dir_all(root).unwrap();
+        blocked.unwrap();
+        assert_eq!(left, 5);
+    }
+    #[test]
+    fn restoring_switches_automatic_sorting_off() {
+        let mut settings = Settings::default();
+        settings.desktop_auto_sort.auto_sort_enabled = true;
+        settings.language = "de".into();
+        let restored = restored_settings(settings);
+        assert!(!restored.desktop_auto_sort.auto_sort_enabled);
+        assert_eq!(restored.desktop_auto_sort.rules.len(), 10);
+        assert_eq!(restored.language, "de");
     }
 }

@@ -785,3 +785,14 @@ pub fn drag_out(
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn copying_nothing_keeps_the_clipboard() {
+        let before = unsafe { GetClipboardSequenceNumber() };
+        clipboard_set(null_mut(), &[], false).unwrap();
+        assert_eq!(unsafe { GetClipboardSequenceNumber() }, before);
+    }
+}

@@ -1,5 +1,6 @@
 use super::*;
 mod behavior;
+mod files;
 mod preferences;
 mod rules;
 mod tabs;
@@ -138,7 +139,7 @@ pub fn restore_before_uninstall(
             return Ok(2);
         };
         let path = &paths[values[0].parse::<usize>().unwrap_or(0).min(paths.len() - 1)];
-        let mut restore = backup::read(path)?;
+        let restore = backup::read(path)?;
         backup::create(
             &directory,
             settings,
@@ -147,8 +148,7 @@ pub fn restore_before_uninstall(
             Some(path),
         )?;
         let skipped = backup::restore(&restore, &store.data)?;
-        restore.settings.normalize();
-        store.save(&restore.settings)?;
+        store.save(&backup::restored_settings(restore.settings))?;
         if !skipped.is_empty() {
             let report = directory.join("last-restore.txt");
             crate::config::atomic_write(&report, skipped.join("\r\n").as_bytes())
@@ -1310,6 +1310,7 @@ impl App {
                         self.refresh(hwnd);
                     }
                 }
+                Output::Available(_) => {}
                 Output::SearchStatus {
                     count,
                     preparing,
@@ -1954,6 +1955,13 @@ impl App {
                 return Ok(());
             }
         }
+        if matches!(command, RENAME | NEW_DIRECTORY)
+            && self.panel_index(hwnd).is_some_and(|index| {
+                !files::available(self.settings.windows[index].active(), command, false)
+            })
+        {
+            return Ok(());
+        }
         match command {
             NEW_RECYCLE => {
                 let mut panel = Panel {
@@ -2098,8 +2106,12 @@ impl App {
                 shell::clipboard_set(hwnd as _, &self.selected_paths(hwnd), command == CUT)?
             }
             PASTE => {
-                let (files, cut) = shell::clipboard_get(hwnd as _)?;
-                self.drop_files(hwnd, files, !cut, cut, None)?;
+                let (paths, cut) = shell::clipboard_get(hwnd as _)?;
+                if self.panel_index(hwnd).is_some_and(|index| {
+                    files::available(self.settings.windows[index].active(), PASTE, cut)
+                }) {
+                    self.drop_files(hwnd, paths, !cut, cut, None)?;
+                }
             }
             REVEAL | PROPERTIES => {
                 if let Some(path) = self.selected_paths(hwnd).first() {
@@ -2147,18 +2159,7 @@ impl App {
                                 .into_owned(),
                         )],
                     ) {
-                        let name = values[0].trim();
-                        if name.is_empty()
-                            || name.contains(['\\', '/', ':'])
-                            || name == "."
-                            || name == ".."
-                        {
-                            return Err("Enter a valid filename.".into());
-                        }
-                        let target = path.with_file_name(name);
-                        if target != *path && target.exists() {
-                            return Err("An item with that name already exists.".into());
-                        }
+                        let target = files::renamed(path, &values[0])?;
                         fs_rename(path, &target)?;
                         self.refresh(hwnd);
                     }
@@ -2754,7 +2755,7 @@ impl App {
         }
         match popup(self.main, None, &items) {
             Some(1) => {
-                self.backup("Manual backup")?;
+                self.backup(backup::MANUAL)?;
                 self.status("Backup created.");
             }
             Some(2) => {
@@ -2781,7 +2782,7 @@ impl App {
                             let directory = directory.clone();
                             let data = self.store.data.clone();
                             let settings = self.settings.clone();
-                            let (mut restore, skipped) =
+                            let (restore, skipped) =
                                 dialog::work(self.main, "Restoring backup", move || {
                                     let restore = backup::read(&path)?;
                                     backup::create(
@@ -2794,8 +2795,7 @@ impl App {
                                     let skipped = backup::restore(&restore, &data)?;
                                     Ok((restore, skipped))
                                 })?;
-                            restore.settings.normalize();
-                            self.settings = restore.settings;
+                            self.settings = backup::restored_settings(restore.settings);
                             self.reopen()?;
                             if !skipped.is_empty() {
                                 let report = self.store.data.join("Backups/last-restore.txt");

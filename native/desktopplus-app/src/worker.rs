@@ -103,6 +103,9 @@ pub enum Job {
         column: usize,
     },
 
+    /// A drive was connected or removed: look again which folders exist.
+    #[allow(dead_code)]
+    CheckFolders,
     Fs(notify::Result<notify::Event>),
     Stop,
 }
@@ -116,6 +119,9 @@ pub enum Output {
     },
     Changed(Vec<(PathBuf, bool)>),
     Indexed(PathBuf),
+    /// A watched folder appeared or disappeared.
+    #[allow(dead_code)]
+    Available(PathBuf),
     SearchStatus {
         count: u64,
         preparing: bool,
@@ -149,6 +155,20 @@ pub struct Worker {
 }
 impl Worker {
     pub fn start(main: usize, directory: PathBuf) -> Self {
+        Self::start_with(main, directory, shell::transfer)
+    }
+    fn start_with(
+        main: usize,
+        directory: PathBuf,
+        transfer: impl Fn(
+            windows_sys::Win32::Foundation::HWND,
+            shell::FileAction,
+            &[PathBuf],
+            Option<&Path>,
+        ) -> Result<(), String>
+        + Send
+        + 'static,
+    ) -> Self {
         let (sender, receiver) = mpsc::channel();
         let (outputs, results) = mpsc::channel();
         let images = ImageLoader::new(main, outputs.clone());
@@ -296,7 +316,7 @@ impl Worker {
                             sources,
                             destination,
                         }) => {
-                            worker.send(Output::Done(shell::transfer(
+                            worker.send(Output::Done(transfer(
                                 owner as _,
                                 action,
                                 &sources,
@@ -322,6 +342,7 @@ impl Worker {
                         }) => {
                             metadata.push_back((generation, gate, path, modified, column));
                         }
+                        Ok(Job::CheckFolders) => {}
                         Ok(Job::Fs(Ok(event))) => {
                             if matches!(event.kind, notify::EventKind::Access(_)) {
                                 continue;
@@ -370,11 +391,12 @@ impl Worker {
                     {
                         let changes: Vec<_> = pending.drain().collect();
                         for index in worker.indexes.values_mut() {
-                            for (path, structural) in &changes {
-                                if *structural && path.starts_with(&index.root) {
-                                    index.change(path);
-                                }
-                            }
+                            index.change_all(
+                                changes
+                                    .iter()
+                                    .filter(|(_, structural)| *structural)
+                                    .map(|(path, _)| path.as_path()),
+                            );
                         }
                         worker.send(Output::Changed(changes));
                         worker.publish_status();
@@ -764,5 +786,128 @@ mod tests {
         ));
         // Drop open files before removing the fixture on Windows.
         drop(engine);
+    }
+    fn list_job(folder: &Path, generation: u64) -> Job {
+        Job::List {
+            window: 1,
+            generation,
+            gate: Arc::new(AtomicU64::new(generation)),
+            tab: Box::new(Tab::folder(folder)),
+            query: String::new(),
+            sort: 0,
+            descending: false,
+        }
+    }
+    fn wait_for(worker: &Worker, seconds: u64, accept: impl Fn(&Output) -> bool) -> Option<Output> {
+        let end = Instant::now() + Duration::from_secs(seconds);
+        while let Ok(output) = worker
+            .receiver
+            .recv_timeout(end.saturating_duration_since(Instant::now()))
+        {
+            if accept(&output) {
+                return Some(output);
+            }
+        }
+        None
+    }
+    #[test]
+    fn panels_keep_loading_while_files_are_copied_and_quitting_waits_for_the_copy() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("report.txt"), "test").unwrap();
+        let (release, blocked) = mpsc::channel::<()>();
+        let copied = Arc::new(AtomicU64::new(0));
+        let count = copied.clone();
+        let worker = Worker::start_with(0, root.join("cache"), move |_, _, _, _| {
+            let _ = blocked.recv_timeout(Duration::from_secs(5));
+            count.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        });
+        worker
+            .sender
+            .send(Job::Transfer {
+                owner: 0,
+                action: shell::FileAction::Copy,
+                sources: Vec::new(),
+                destination: None,
+            })
+            .unwrap();
+        worker.sender.send(list_job(&root, 1)).unwrap();
+        let rows = wait_for(&worker, 2, |output| matches!(output, Output::Rows { .. }));
+        release.send(()).unwrap();
+        let done = wait_for(&worker, 5, |output| matches!(output, Output::Done(Ok(()))));
+        // A copy in progress is finished, not cut off, when the program quits.
+        worker
+            .sender
+            .send(Job::Transfer {
+                owner: 0,
+                action: shell::FileAction::Copy,
+                sources: Vec::new(),
+                destination: None,
+            })
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            let _ = release.send(());
+        });
+        drop(worker);
+        fs::remove_dir_all(root).unwrap();
+        assert!(rows.is_some(), "the panel waited for the copy");
+        assert!(done.is_some());
+        assert_eq!(copied.load(Ordering::Relaxed), 2);
+    }
+    #[test]
+    fn a_folder_that_appears_later_is_shown_and_watched() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        let folder = root.join("drive");
+        fs::create_dir_all(&root).unwrap();
+        let worker = Worker::start(0, root.join("cache"));
+        let changed = |name: &str| {
+            let path = folder.join(name);
+            move |output: &Output| matches!(output, Output::Changed(paths) if paths.iter().any(|(changed, _)| *changed == path))
+        };
+        // Not connected yet when the program starts.
+        worker
+            .sender
+            .send(Job::Configure(vec![folder.clone()]))
+            .unwrap();
+        worker.sender.send(list_job(&folder, 1)).unwrap();
+        let first = wait_for(&worker, 5, |output| {
+            matches!(output, Output::Rows { error: Some(_), .. })
+        });
+        fs::create_dir(&folder).unwrap();
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let shown = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::write(folder.join("one.txt"), "test").unwrap();
+        let one = wait_for(&worker, 5, changed("one.txt"));
+        // Disconnected and connected again while the program is running.
+        fs::remove_dir_all(&folder).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let gone = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::create_dir(&folder).unwrap();
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let back = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::write(folder.join("two.txt"), "test").unwrap();
+        let two = wait_for(&worker, 5, changed("two.txt"));
+        drop(worker);
+        fs::remove_dir_all(root).unwrap();
+        assert!(first.is_some());
+        assert!(shown.is_some() && one.is_some(), "first connection");
+        assert!(gone.is_some(), "disconnection");
+        assert!(back.is_some() && two.is_some(), "second connection");
     }
 }

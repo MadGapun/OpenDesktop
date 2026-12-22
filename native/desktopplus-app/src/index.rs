@@ -513,6 +513,11 @@ impl Index {
             })
             .sum();
     }
+    pub fn change_all<'a>(&mut self, paths: impl Iterator<Item = &'a Path>) {
+        for path in paths {
+            self.change(path);
+        }
+    }
     // Contents/size/timestamps are not part of the name index. The worker sends
     // only structural changes here; content changes still refresh visible rows.
     pub fn change(&mut self, path: &Path) {
@@ -745,6 +750,40 @@ mod tests {
             index.search("late-report", true, || false).unwrap(),
             vec![late]
         );
+    }
+    #[test]
+    fn many_changes_at_once_give_the_same_result_as_single_ones() {
+        let fixture = Fixture::new();
+        let root = fixture.0.join("files");
+        for number in 0..40 {
+            fs::create_dir_all(root.join(format!("old {number}/deep"))).unwrap();
+            fs::write(root.join(format!("old {number}/deep/report.txt")), "").unwrap();
+        }
+        fs::write(root.join("old 1.txt"), "").unwrap();
+        let mut index = fixture.index();
+        finish(&mut index);
+        let mut changes = Vec::new();
+        for number in 0..30 {
+            let old = root.join(format!("old {number}"));
+            let new = root.join(format!("new {number}.txt"));
+            fs::remove_dir_all(&old).unwrap();
+            fs::write(&new, "").unwrap();
+            changes.extend([old, new]);
+        }
+        index.change_all(changes.iter().map(PathBuf::as_path));
+        let mut found: Vec<_> = index
+            .entries
+            .iter()
+            .map(|entry| from_wide(&entry.relative))
+            .collect();
+        found.sort();
+        let count = found.len();
+        found.dedup();
+        assert_eq!(found.len(), count);
+        // Ten folders with three entries each, thirty new files and "old 1.txt".
+        assert_eq!((count, index.count), (61, 61));
+        assert_eq!(index.search("report", true, || false).unwrap().len(), 10);
+        assert_eq!(index.search("new", true, || false).unwrap().len(), 30);
     }
     #[test]
     fn corrupt_cache_rebuilds_and_cancelled_build_removes_temporary_file() {
