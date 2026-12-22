@@ -48,4 +48,12 @@ DesktopPlus arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Upd
 - Selbst bauen, Technik, Speicherorte: [docs/TECHNICAL.md](docs/TECHNICAL.md) (Englisch)
 - Alle Versionen: [CHANGELOG.md](CHANGELOG.md)
 
+## Kaffee spendieren
+
+Gefällt dir DesktopPlus M? Über einen Kaffee freue ich mich, er ist völlig freiwillig.
+
+[![Kaffee spendieren](https://img.shields.io/badge/☕_Kaffee_spendieren-PayPal-blue?style=for-the-badge)](https://paypal.me/birzite)
+
+Das Geld geht an den Betreuer von DesktopPlus M, nicht an Koala280, den Urheber des [Originals](https://github.com/Koala280/OpenDesktop).
+
 [MIT-Lizenz](LICENSE). Danke an Koala280 für ein Programm, das so angenehm zu benutzen ist.
