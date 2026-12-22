@@ -1,0 +1,38 @@
+name: Wiki
+
+# The wiki pages live in docs/wiki. GitHub creates the wiki repository only
+# after the first page was saved on the website once.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "madgapun" ]
+    paths:
+      - "docs/wiki/**"
+      - ".github/workflows/wiki.yml"
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" wiki
+          rsync --archive --delete --exclude .git docs/wiki/ wiki/
+          cd wiki
+          git add --all
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Publish docs/wiki from ${GITHUB_SHA::7}"
+          git push
