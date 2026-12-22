@@ -1,0 +1,44 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "madgapun" ]
+    paths:
+      - "scripts/make-screenshots.ps1"
+      - ".github/workflows/screenshots.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: cargo build --locked --release -p desktopplus
+
+      - name: Set screen size
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Create screenshots
+        shell: powershell
+        run: |
+          foreach ($language in "de", "en") {
+            .\scripts\make-screenshots.ps1 -Executable target\release\DesktopPlus.exe -Language $language
+          }
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screenshots
