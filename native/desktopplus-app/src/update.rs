@@ -25,12 +25,9 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::PostMessageW,
 };
 
-const API: &str = "https://api.github.com/repos/Koala280/DesktopPlus/releases/latest";
-// GitHub reports assets under the repository's current name, so accept both names.
-const ASSET_ROOTS: [&str; 2] = [
-    "https://github.com/Koala280/DesktopPlus/releases/download/",
-    "https://github.com/Koala280/OpenDesktop/releases/download/",
-];
+const API: &str = "https://api.github.com/repos/MadGapun/OpenDesktop/releases/latest";
+// This edition only updates from its own releases, see FORK.md.
+const ASSET_ROOTS: [&str; 1] = ["https://github.com/MadGapun/OpenDesktop/releases/download/"];
 const METADATA_LIMIT: usize = 2 * 1024 * 1024;
 const PACKAGE_LIMIT: usize = 128 * 1024 * 1024;
 pub const INTERVAL_MS: u32 = 6 * 60 * 60 * 1000;

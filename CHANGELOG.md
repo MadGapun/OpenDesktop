@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.100] - 2026-12-22
+
+First release of the MadGapun edition, based on DesktopPlus 2.3.0 by Koala280. All differences are listed in FORK.md.
+
+### Changed
+
+- Check and install updates only from the releases of this edition (MadGapun/OpenDesktop), so that neither project replaces the other one.
+- Number releases of this edition from 100 in the last position to keep them apart from the original versions.
+- Create releases as drafts. Publishing is a separate manual step.
+
 ### Fixed
 
 - Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release.

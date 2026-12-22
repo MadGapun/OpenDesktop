@@ -135,24 +135,14 @@ fn verifies_stages_caches_and_rechecks_the_downloaded_binary() {
     assert!(traversal.verify(&fixture.0).is_err());
 }
 #[test]
-fn accepts_asset_urls_reported_under_the_renamed_repository() {
-    // GitHub redirects the API after a rename, but reports assets under the new name.
+fn never_installs_releases_of_the_original_project() {
     let fixture = Fixture::new();
-    let responses: HashMap<String, Vec<u8>> =
-        release(package(&[("DesktopPlus.exe", &executable())]))
-            .into_iter()
-            .map(|(url, bytes)| {
-                if url == API {
-                    let text = String::from_utf8(bytes).unwrap();
-                    let text = text.replace("/DesktopPlus/releases/", "/OpenDesktop/releases/");
-                    (url, text.into_bytes())
-                } else {
-                    let url = url.replace("/DesktopPlus/releases/", "/OpenDesktop/releases/");
-                    (url, bytes)
-                }
-            })
-            .collect();
-    let pending = check_and_stage(
+    let mut responses = release(package(&[("DesktopPlus.exe", &executable())]));
+    let text = String::from_utf8(responses[API].clone())
+        .unwrap()
+        .replace("/MadGapun/", "/Koala280/");
+    responses.insert(API.into(), text.into_bytes());
+    let result = check_and_stage(
         &fixture.0,
         &fixture.0.join("installed.exe"),
         "2.0.0",
@@ -162,10 +152,11 @@ fn accepts_asset_urls_reported_under_the_renamed_repository() {
                 .cloned()
                 .ok_or_else(|| "Unexpected URL".into())
         },
-    )
-    .unwrap()
-    .unwrap();
-    assert_eq!(pending.version, "2.1.0");
+    );
+    assert_eq!(
+        result.unwrap_err(),
+        "Invalid or ambiguous release asset URL."
+    );
 }
 #[test]
 fn corrupt_or_incompatible_releases_never_stage_an_executable() {

@@ -1,4 +1,8 @@
-# DesktopPlus
+# DesktopPlus (MadGapun edition)
+
+> This is a fork of [DesktopPlus by Koala280](https://github.com/Koala280/OpenDesktop), who designed and wrote the program. Please report general bugs and ideas there. What is different here is listed in [FORK.md](FORK.md).
+>
+> Dies ist eine Abwandlung von [DesktopPlus von Koala280](https://github.com/Koala280/OpenDesktop). Was hier anders ist, steht in [FORK.md](FORK.md).
 
 DesktopPlus is a Windows desktop organizer with a **Rust UI and Rust core**. The primary application uses native Win32 windows, virtual list controls and the Windows shell. It does not require WPF, .NET, a browser engine or WebView.
 
@@ -89,7 +93,7 @@ cargo build --locked --release
 Package a release when needed:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.3.0
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.3.100
 ```
 
 Visual checks are only needed when the visible interface changes and must stay limited to the affected area. Full GUI suites are not routine verification or packaging steps; run them only when explicitly requested.
