@@ -1312,7 +1312,22 @@ impl App {
                         self.refresh(hwnd);
                     }
                 }
-                Output::Available(_) => {}
+                Output::Available(root) => {
+                    let refresh: Vec<_> = self
+                        .windows
+                        .keys()
+                        .copied()
+                        .filter(|hwnd| {
+                            self.panel_index(*hwnd).is_some_and(|index| {
+                                let tab = self.settings.windows[index].active();
+                                !tab.pinned() && Path::new(&tab.folder_path) == root
+                            })
+                        })
+                        .collect();
+                    for hwnd in refresh {
+                        self.refresh(hwnd);
+                    }
+                }
                 Output::SearchStatus {
                     count,
                     preparing,
@@ -1561,6 +1576,9 @@ impl App {
             }
             Event::DisplayScale(hwnd) => {
                 self.apply_columns(hwnd);
+            }
+            Event::DrivesChanged => {
+                let _ = self.worker.sender.send(Job::CheckFolders);
             }
             Event::TaskbarCreated | Event::Timer(TRAY_RETRY_TIMER) => {
                 if self.smoke.is_none() {
