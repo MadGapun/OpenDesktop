@@ -41,6 +41,14 @@ Möchtest du Verknüpfungen auf dem Desktop behalten, schalte **Shortcuts** aus.
 
 Eigene Regeln haben Vorrang vor den mitgelieferten.
 
+## Was auf dem Desktop bleibt
+
+Ab der Version nach 2.3.100 bleiben diese Dinge immer liegen:
+
+- Ordner, die ein Panel gerade anzeigt
+- versteckte Dateien und Systemdateien
+- unfertige Downloads, außer eine eigene Regel nennt ihre Endung
+
 ## Alles wieder zurück
 
 Vor jedem Sortieren merkt sich das Programm, wo deine Dateien lagen.
@@ -48,6 +56,8 @@ Vor jedem Sortieren merkt sich das Programm, wo deine Dateien lagen.
 1. Klicke links auf **Backups**.
 2. Wähle einen Stand aus und klicke auf **Dieses Backup wiederherstellen**.
 
-Es werden fünf Stände aufgehoben. Der Stand von vor dem allerersten Sortieren bleibt immer dabei.
+Es werden fünf automatische Stände aufgehoben. Der Stand von vor dem allerersten Sortieren bleibt immer dabei.
+
+Ab der Version nach 2.3.100 bleiben selbst angelegte Backups, bis du sie löschst. Nach dem Wiederherstellen ist **Automatisch sortieren** aus, damit die Dateien liegen bleiben. Du kannst es danach wieder einschalten.
 
 Ein Backup merkt sich nur **Orte und Einstellungen, nicht den Inhalt**. Gelöschte Dateien holt es nicht zurück und es ersetzt keine Datensicherung.

@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there.
+- Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds.
+- Keep restore points made by hand until they are deleted by hand. Five automatic ones are kept as before.
+
+### Fixed
+
+- Leave folders on the desktop that a panel shows. Sorting moved them, and the panel then pointed to nothing.
+- Do not create a restore point for a sort that moves nothing. Such points pushed out useful ones.
+- Create new restore points even if another program has locked an old one that should be removed.
+- Keep panels loading while files are copied or moved. A large copy blocked every panel until it had finished.
+- Show and watch folders on drives that appear after the start, or that were disconnected in between.
+- Apply many file changes to the search index in one pass. 500 changes at once in an index of 20,000 files took about a third of the time in a test.
+- Keep the clipboard when copying without a selection.
+- Allow changing only the upper and lower case of a name.
+- Do not start New folder, Rename or pasting copied files where there is no real folder, in pinned lists and the Recycle Bin.
+
 ## [2.3.100] - 2026-12-22
 
 First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.3.0 by Koala280. All differences are listed in FORK.md.
