@@ -190,8 +190,12 @@ pub fn run(
         if GetLastError() == ERROR_ALREADY_EXISTS {
             CloseHandle(mutex);
             if !startup {
-                let existing = FindWindowW(wide(CLASS).as_ptr(), wide("DesktopPlus").as_ptr());
-                if !existing.is_null() {
+                // The original program shares the settings and the mutex, but not the title.
+                let existing = [crate::APP_NAME, "DesktopPlus"]
+                    .into_iter()
+                    .map(|title| FindWindowW(wide(CLASS).as_ptr(), wide(title).as_ptr()))
+                    .find(|window| !window.is_null());
+                if let Some(existing) = existing {
                     ShowWindow(existing, SW_SHOW);
                     SetForegroundWindow(existing);
                 }
@@ -251,7 +255,7 @@ pub fn run(
         let main = CreateWindowExW(
             0,
             class_name.as_ptr(),
-            wide("DesktopPlus").as_ptr(),
+            wide(crate::APP_NAME).as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -282,7 +286,7 @@ pub fn run(
         copy_text(
             tray.szTip.as_mut_ptr(),
             tray.szTip.len() as i32,
-            &"DesktopPlus".encode_utf16().collect::<Vec<_>>(),
+            &crate::APP_NAME.encode_utf16().collect::<Vec<_>>(),
         );
         if smoke.is_none() {
             if Shell_NotifyIconW(NIM_ADD, &tray) == 0 {
@@ -2323,7 +2327,7 @@ impl App {
             HELP => {
                 shell::open(
                     self.main,
-                    Path::new("https://github.com/Koala280/DesktopPlus"),
+                    Path::new("https://github.com/MadGapun/OpenDesktop"),
                 )?;
             }
             _ => {}

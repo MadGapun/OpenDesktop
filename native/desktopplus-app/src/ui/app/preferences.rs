@@ -147,7 +147,7 @@ impl App {
         dashboard::select(self.main, command);
         if command == GENERAL {
             let status = if self.updater.status.is_empty() {
-                format!("DesktopPlus {}", env!("DESKTOPPLUS_VERSION"))
+                format!("{} {}", crate::APP_NAME, env!("DESKTOPPLUS_VERSION"))
             } else {
                 self.updater.status.clone()
             };

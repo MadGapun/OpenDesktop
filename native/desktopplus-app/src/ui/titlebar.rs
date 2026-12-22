@@ -114,7 +114,7 @@ pub(super) fn paint(hwnd: HWND, dc: HDC, bounds: RECT) {
         );
         chrome::label(
             dc,
-            "DesktopPlus",
+            crate::APP_NAME,
             RECT {
                 left: s(58),
                 top: 0,

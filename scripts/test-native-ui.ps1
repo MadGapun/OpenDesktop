@@ -1,7 +1,8 @@
 param(
     [string]$Executable = "",
     [string]$Language = "en",
-    [switch]$Capture
+    [switch]$Capture,
+    [switch]$Original
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -44,7 +45,7 @@ $settings = @{
             @{ TabName = "Dateien"; FolderPath = $files; DefaultFolderPath = $files; ViewMode = "details"; ShowMetadataDimensions = $true },
             @{ TabName = "Projekte"; FolderPath = $nested; DefaultFolderPath = $nested; ViewMode = "details"; ExpandOnHover = $true }
         ) },
-        @{ PanelTitle = "Smoke photos"; FolderPath = $files; Left = 680; Top = 80; Width = 480; Height = 450; ViewMode = "photos" },
+        @{ PanelTitle = "Smoke photos"; FolderPath = $files; Left = 680; Top = 80; Width = 480; Height = 450; ViewMode = "photos"; SearchVisibilityMode = "always" },
         @{ PanelTitle = "Smoke pinned"; PanelType = "List"; PinnedItems = @((Join-Path $files "Report.txt"), $shortcutPath); ViewMode = "icons"; Left = 40; Top = 610; Width = 620; Height = 280 },
         @{ PanelTitle = "Smoke collapsed"; FolderPath = $empty; Left = 680; Top = $bottomPanelTop; Width = 249; Height = 48; ExpandedHeight = 300; IsCollapsed = $true }
     )
@@ -111,7 +112,7 @@ public static class DesktopPlusNativeSmoke {
     public static Dictionary<string, IntPtr> Windows(int process) {
         var result = new Dictionary<string, IntPtr>();
         EnumWindows((window, data) => { uint owner; GetWindowThreadProcessId(window, out owner);
-            if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); if (text.Length > 0) result[text.ToString()] = window; }
+            if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); if (text.Length > 0) result[text.ToString() == "DesktopPlus M" ? "DesktopPlus" : text.ToString()] = window; }
             return true;
         }, IntPtr.Zero);
         return result;
@@ -122,7 +123,7 @@ public static class DesktopPlusNativeSmoke {
 function Wait-Until([scriptblock]$Condition, [string]$Description, [int]$TimeoutMs = 3000) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while (-not (& $Condition)) {
-        if ($timer.ElapsedMilliseconds -gt $TimeoutMs) { throw "Timed out: $Description" }
+        if ($timer.ElapsedMilliseconds -gt $TimeoutMs) { throw "Timed out: $Description. $script:detail" }
         Start-Sleep -Milliseconds 50
     }
 }
@@ -442,7 +443,15 @@ try {
     $search = [DesktopPlusNativeSmoke]::GetDlgItem($folder, 102)
     [void][DesktopPlusNativeSmoke]::Send($folder, 0x111, [IntPtr]239, [IntPtr]::Zero)
     Wait-Until { [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "opening compact header search"
-    Assert-SearchPlaceholder $folder
+    # A search opened from the header closes and clears itself when the focus leaves it.
+    [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "DeepSearchTarget")
+    [DesktopPlusNativeSmoke]::Focus([DesktopPlusNativeSmoke]::GetDlgItem($folder, 100))
+    Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) -and [DesktopPlusNativeSmoke]::Send($search, 0xE, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]::Zero } "closing header search when the focus leaves"
+    Wait-Until { (Rows $folder) -eq 4 } "full listing after closing header search"
+    # The hint is only shown while an empty search field has no focus, which needs a permanent field.
+    Assert-SearchPlaceholder $windows["Smoke photos"]
+    [void][DesktopPlusNativeSmoke]::Send($folder, 0x111, [IntPtr]239, [IntPtr]::Zero)
+    Wait-Until { [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "reopening compact header search"
     [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "DeepSearchTarget")
     Wait-Until { (Rows $folder) -eq 1 } "recursive indexed search" 7000
     [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "")
@@ -451,6 +460,8 @@ try {
     Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "closing header search with Escape"
     [IO.File]::WriteAllText((Join-Path $files "WatcherAdded.txt"), "watcher test")
     Wait-Until { (Rows $folder) -eq 5 } "filesystem watcher"
+    # Fields are numbered in the order of panel_options.rs. New fields shift the ones behind them.
+    $field=@{ Close=1020; Movement=1022; Collapse=1023; Hover=1024; Parent=1025; SizeColumn=1027 }
     $settingsWindow=Panel-Settings $folder
     Assert-SettingsNavigation $settingsWindow
     $body=[DesktopPlusNativeSmoke]::GetDlgItem($settingsWindow,801)
@@ -493,16 +504,16 @@ try {
     [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1008),0x14E,[IntPtr]1,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-view.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]702,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1017),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Close),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-header.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]703,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1019),0x14E,[IntPtr]2,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1020),0x14E,[IntPtr]1,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1021),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1022),0x14E,[IntPtr]1,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Movement),0x14E,[IntPtr]2,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Collapse),0x14E,[IntPtr]1,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Hover),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.Parent),0x14E,[IntPtr]1,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-behavior.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]704,[IntPtr]::Zero)
-    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,1024),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
+    [void][DesktopPlusNativeSmoke]::Send([DesktopPlusNativeSmoke]::GetDlgItem($body,$field.SizeColumn),0xF5,[IntPtr]::Zero,[IntPtr]::Zero)
     if ($Capture) { Screenshot $settingsWindow 'settings-columns.png' }
     [void][DesktopPlusNativeSmoke]::Send($settingsWindow,0x111,[IntPtr]1,[IntPtr]::Zero)
     Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindow($settingsWindow) } 'saving panel settings'
@@ -527,9 +538,15 @@ try {
         [void][DesktopPlusNativeSmoke]::Send($folder,0x111,[IntPtr]219,[IntPtr]::Zero)
         Wait-Until { (Height $folder) -eq 48 } 'collapse before hover'
         Wait-Until {
+            # The original gives up saving when the file is being read at that
+            # moment, so leave it alone until the save is due.
+            if ($Original) { Start-Sleep -Milliseconds 900 }
             $saved=Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+            $process.Refresh()
+            $script:detail="saved $([Math]::Round(((Get-Date)-(Get-Item -LiteralPath $settingsFile).LastWriteTime).TotalSeconds,1)) s ago: collapsed=$($saved.Windows[0].IsCollapsed), height=$($saved.Windows[0].Height), title=$($saved.Windows[0].PanelTitle); CPU $($process.TotalProcessorTime.TotalMilliseconds) ms"
             $saved.Windows[0].IsCollapsed -and $saved.Windows[0].Height -eq 48
         } 'saving the collapsed geometry before hover'
+        $script:detail=''
         [void][DesktopPlusNativeSmoke]::SetWindowPos($folder,[IntPtr](-1),0,0,0,0,0x43)
         [void][DesktopPlusNativeSmoke]::SetForegroundWindow($folder)
         [DesktopPlusNativeSmoke]::Expose($folder)

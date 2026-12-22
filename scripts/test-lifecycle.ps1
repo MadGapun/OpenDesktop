@@ -51,7 +51,7 @@ public static class DPLife {
         var result = new Dictionary<string, IntPtr>();
         EnumWindows((window, data) => { uint owner; GetWindowThreadProcessId(window, out owner);
             if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, 512); var name = new StringBuilder(256); GetClassName(window, name, 256);
-                if (text.Length > 0) result[name + "|" + text] = window; }
+                if (text.Length > 0) result[name + "|" + (text.ToString() == "DesktopPlus M" ? "DesktopPlus" : text.ToString())] = window; }
             return true; }, IntPtr.Zero);
         return result;
     }

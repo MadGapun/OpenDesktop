@@ -14,6 +14,11 @@ on:
         required: false
         default: "8"
         type: string
+      suites:
+        description: "Suites to run as a JSON list, empty for all"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -92,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [Sort, History, Install, UpdateOriginal, Update, Robust, Soak, Interface, Interface-Original, Display, Display-Original]
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -124,14 +129,14 @@ jobs:
         shell: powershell
         run: |
           $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
-          ./scripts/test-native-ui.ps1 -Executable $file -Language de -Capture
+          ./scripts/test-native-ui.ps1 -Executable $file -Language de -Capture -Original:("${{ matrix.suite }}" -like "*Original")
 
       - name: Display and input
         if: ${{ startsWith(matrix.suite, 'Display') }}
         shell: powershell
         run: |
           $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
-          ./scripts/test-native-display.ps1 -Executable $file
+          ./scripts/test-native-display.ps1 -Executable $file -Original:("${{ matrix.suite }}" -like "*Original")
 
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}

@@ -13,9 +13,9 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "DesktopPlus - native desktop organizer\0"
+            VALUE "FileDescription", "DesktopPlus M - native desktop organizer\0"
             VALUE "FileVersion", DP_VERSION
-            VALUE "ProductName", "DesktopPlus\0"
+            VALUE "ProductName", "DesktopPlus M\0"
             VALUE "ProductVersion", DP_VERSION
             VALUE "OriginalFilename", "DesktopPlus.exe\0"
         END

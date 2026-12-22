@@ -1,10 +1,10 @@
-# DesktopPlus
+# DesktopPlus M
 
 **Your folders and favorites, right on the Windows desktop.** Free, open source and about 3 MB.
 
 ![Four panels on the desktop: documents, photos, downloads and favorites](docs/images/en/01-desktop.png)
 
-> **Original:** DesktopPlus was designed and written by [Koala280](https://github.com/Koala280/OpenDesktop). This is the MadGapun edition, a fork with small additions. [What is different?](FORK.md)
+> **Original:** DesktopPlus was designed and written by [Koala280](https://github.com/Koala280/OpenDesktop). DesktopPlus M is the edition by MadGapun, a fork with small additions. [What is different?](FORK.md)
 
 [Deutsche Fassung](README.de.md) · [Download](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Guide (German)](https://github.com/MadGapun/OpenDesktop/wiki) · [Original project](https://github.com/Koala280/OpenDesktop)
 
@@ -36,15 +36,15 @@ Windows 10 or 11, 64 bit.
 
 ## Remove
 
-Uninstall DesktopPlus in the Windows settings under **Apps**. If you used sort rules, the uninstaller offers to restore a backup first, so that your files return to the desktop. For the portable version, exit the program and delete the folder.
+Uninstall DesktopPlus M in the Windows settings under **Apps**. If you used sort rules, the uninstaller offers to restore a backup first, so that your files return to the desktop. For the portable version, exit the program and delete the folder.
 
 ## Privacy
 
-DesktopPlus works on your computer. It only contacts GitHub to look for updates, and only if you turn that on or click **Check for updates now**.
+DesktopPlus M works on your computer. It only contacts GitHub to look for updates, and only if you turn that on or click **Check for updates now**.
 
 ## Help and contributions
 
-- Ideas and bugs in the program: [original project](https://github.com/Koala280/OpenDesktop/issues)
+- Bugs and ideas for this edition: [issues](https://github.com/MadGapun/OpenDesktop/issues)
 - Building, technology, file locations: [docs/TECHNICAL.md](docs/TECHNICAL.md)
 - All versions: [CHANGELOG.md](CHANGELOG.md)
 

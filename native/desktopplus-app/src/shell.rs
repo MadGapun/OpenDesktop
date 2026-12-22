@@ -451,6 +451,56 @@ fn shortcut_image_target(path: &Path) -> Option<PathBuf> {
         (length != 0 && target.exists()).then_some(target)
     }
 }
+/// The shell sometimes answers with a generic icon for an internet shortcut,
+/// although the shortcut names an existing icon file. Read that file directly.
+fn internet_shortcut_icon(path: &Path, edge: i32) -> Option<Icon> {
+    use windows::{Win32::UI::Shell::SHDefExtractIconW, core::PCWSTR};
+    use windows_sys::Win32::System::WindowsProgramming::{
+        GetPrivateProfileIntW, GetPrivateProfileStringW,
+    };
+    use windows_sys::w;
+    if !path.extension()?.eq_ignore_ascii_case("url") {
+        return None;
+    }
+    let shortcut = wide(path);
+    let section = w!("InternetShortcut");
+    let mut file = vec![0u16; 32768];
+    unsafe {
+        let length = GetPrivateProfileStringW(
+            section,
+            w!("IconFile"),
+            null(),
+            file.as_mut_ptr(),
+            file.len() as u32,
+            shortcut.as_ptr(),
+        );
+        let file = from_wide(&file[..length as usize]);
+        if !file.is_absolute() || !file.is_file() {
+            return None;
+        }
+        let index = GetPrivateProfileIntW(section, w!("IconIndex"), 0, shortcut.as_ptr());
+        let mut icon = Default::default();
+        SHDefExtractIconW(
+            PCWSTR(wide(&file).as_ptr()),
+            index as i32,
+            0,
+            Some(&mut icon),
+            None,
+            edge as u32,
+        )
+        .ok()
+        .ok()?;
+        (!icon.is_invalid()).then_some(Icon(icon))
+    }
+}
+struct Icon(windows::Win32::UI::WindowsAndMessaging::HICON);
+impl Drop for Icon {
+    fn drop(&mut self) {
+        unsafe {
+            DestroyIcon(self.0.0 as _);
+        }
+    }
+}
 pub fn image(path: &Path, spec: ImageSpec) -> Option<Bitmap> {
     use windows::{
         Win32::{
@@ -462,43 +512,44 @@ pub fn image(path: &Path, spec: ImageSpec) -> Option<Bitmap> {
     };
     use windows_sys::Win32::Graphics::Gdi::*;
     unsafe {
-        // Ask the shell for the original shortcut/application image at a larger
-        // resolution, then downsample once to the current zoom and monitor DPI.
-        let target = shortcut_image_target(path);
-        let path = target.as_deref().unwrap_or(path);
-        let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(PCWSTR(wide(path).as_ptr()), None).ok()?;
-        let flags = if spec.thumbnail {
-            SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK | SIIGBF_CROPTOSQUARE
-        } else {
-            SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK
-        };
         let requested = (spec.edge * 2).clamp(32, 1024);
-        let source = Bitmap(
-            factory
-                .GetImage(
-                    SIZE {
-                        cx: requested,
-                        cy: requested,
-                    },
-                    flags,
-                )
-                .ok()?
-                .0 as isize,
-        );
         let wic: IWICImagingFactory = windows::Win32::System::Com::CoCreateInstance(
             &CLSID_WICImagingFactory,
             None,
             windows::Win32::System::Com::CLSCTX_INPROC_SERVER,
         )
         .ok()?;
-        let bitmap = wic
-            .CreateBitmapFromHBITMAP(
+        // Windows picks the image nearest to the requested size, which can be a
+        // small one. Ask for the best image unless the icon is drawn small.
+        let icon_size = if spec.edge > 32 { 256 } else { requested };
+        // WIC may keep reading the shell bitmap, so it has to outlive the scaling.
+        let source;
+        let bitmap = if let Some(icon) = internet_shortcut_icon(path, icon_size) {
+            wic.CreateBitmapFromHICON(icon.0).ok()?
+        } else {
+            // Ask the shell for the original shortcut/application image at a larger
+            // resolution, then downsample once to the current zoom and monitor DPI.
+            let target = shortcut_image_target(path);
+            let path = target.as_deref().unwrap_or(path);
+            let factory: IShellItemImageFactory =
+                SHCreateItemFromParsingName(PCWSTR(wide(path).as_ptr()), None).ok()?;
+            let flags = if spec.thumbnail {
+                SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK | SIIGBF_CROPTOSQUARE
+            } else {
+                SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK
+            };
+            let size = SIZE {
+                cx: requested,
+                cy: requested,
+            };
+            source = Bitmap(factory.GetImage(size, flags).ok()?.0 as isize);
+            wic.CreateBitmapFromHBITMAP(
                 G::HBITMAP(source.0 as _),
                 G::HPALETTE::default(),
                 WICBitmapUsePremultipliedAlpha,
             )
-            .ok()?;
+            .ok()?
+        };
         let mut width = 0;
         let mut height = 0;
         bitmap.GetSize(&mut width, &mut height).ok()?;

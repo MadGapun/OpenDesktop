@@ -73,7 +73,7 @@ On first normal launch, the application imports `%APPDATA%\DesktopPlus_Settings.
 | Caches, languages and restore points | `%LOCALAPPDATA%\DesktopPlus\Native\` |
 | Sorted desktop files | `%LOCALAPPDATA%\DesktopPlus\AutoSortStorage\` |
 
-Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five native restore points are retained; legacy backups remain available.
+Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five native restore points are retained, always including the one from before the first sort; legacy backups remain available.
 
 The repository contains only the Rust application and core. The former C#/WPF application is available in Git history and the v1.x tags; importing its settings and restore archives remains supported.
 
