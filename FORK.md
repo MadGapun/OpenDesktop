@@ -23,7 +23,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1` und `scripts/make-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
 | 2.3.100 | Hilfe | „Hilfe“ öffnet die Seite dieser Fassung, im deutschen Infobereich steht „DesktopPlus M öffnen“ | Fragen zu dieser Fassung sollen nicht beim Original landen | nein, nur hier |
 | nächste | Sortieren | Ordner, die ein Panel anzeigt, werden nicht verschoben | Danach zeigte das Panel ins Leere | ja, noch ohne Zweig |
-| nächste | Sortieren | Unfertige Downloads sowie versteckte Dateien und Systemdateien bleiben auf dem Desktop | Ein laufender Download konnte abbrechen | ja, noch ohne Zweig |
+| nächste | Sortieren | Unfertige Downloads sowie versteckte Dateien und Systemdateien bleiben auf dem Desktop | Laufende Downloads wurden mitten im Laden verschoben | ja, noch ohne Zweig |
 | nächste | Wiederherstellung | Nach dem Wiederherstellen ist das automatische Sortieren aus, mit Hinweis | Es räumte die zurückgeholten Dateien nach Sekunden wieder weg | ja, noch ohne Zweig |
 | nächste | Wiederherstellung | Selbst angelegte Backups bleiben, bis man sie löscht. Sortieren ohne Wirkung legt keines an, ein gesperrtes altes verhindert kein neues | Wichtige Stände wurden verdrängt oder fehlten | ja, noch ohne Zweig |
 | nächste | Kopieren | Kopieren und Verschieben läuft neben der Anzeige | Eine große Kopie hielt alle Panels an | ja, noch ohne Zweig |
