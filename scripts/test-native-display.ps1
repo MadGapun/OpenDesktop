@@ -134,6 +134,11 @@ function Zoom([IntPtr]$h,[int]$steps) {$delta=($steps*120)-band 0xFFFF;[void][DP
 function Cell([IntPtr]$h) {$spacing=[DPDisplayTest]::Send($h,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64();return @(($spacing -band 0xFFFF),(($spacing -shr 16) -band 0xFFFF))}
 # Cells fill the row and may be up to half wider than their minimum. The height only follows the zoom.
 function Zoomed([IntPtr]$h,[int]$minimum,[double]$factor) {$cell=Cell $h;$script:detail="cell $($cell -join 'x'), height at 100 percent $script:cellHeight";return $cell[0] -ge $minimum*$factor -and $cell[0] -le $minimum*$factor*1.5 -and [Math]::Abs($cell[1]-$script:cellHeight*$factor) -le 3}
+function State([IntPtr]$h) {
+    $scroll=Scroll $h;$area=Bounds $h
+    $selected=@();$index=-1;while (($index=[DPDisplayTest]::Send($h,0x100C,[IntPtr]$index,[IntPtr]2).ToInt32()) -ge 0) {$selected+=$index}
+    return "selected [$($selected -join ',')], scroll $($scroll.Pos) of $($scroll.Min)-$($scroll.Max) page $($scroll.Page), list $($area.Right-$area.Left)x$($area.Bottom-$area.Top), cell $((Cell $h) -join 'x')"
+}
 function Capture([IntPtr]$h,[string]$name) {$r=Bounds $h;$b=New-Object Drawing.Bitmap ($r.Right-$r.Left),($r.Bottom-$r.Top);$g=[Drawing.Graphics]::FromImage($b);$dc=$g.GetHdc();try{[void][DPDisplayTest]::PrintWindow($h,$dc,2)}finally{$g.ReleaseHdc($dc)};$b.Save((Join-Path $run $name),[Drawing.Imaging.ImageFormat]::Png);$g.Dispose();$b.Dispose()}
 $process=Start-Process -FilePath $Executable -ArgumentList @('--settings',('"'+$settings+'"'),'--smoke-test',('"'+$report+'"')) -WindowStyle Hidden -PassThru
 $cursor=New-Object DPDisplayTest+Point;[void][DPDisplayTest]::GetCursorPos([ref]$cursor)
@@ -212,10 +217,10 @@ try {
     $middle=[int]((Cell $list)[0]/2)
     [void][DPDisplayTest]::PostMessage($list,0x201,[IntPtr]1,[IntPtr]((174 -shl 16)-bor $middle))
     [void][DPDisplayTest]::PostMessage($list,0x202,[IntPtr]::Zero,[IntPtr]((174 -shl 16)-bor $middle))
-    Wait-For {[DPDisplayTest]::Send($list,0x100C,[IntPtr](-1),[IntPtr]2).ToInt32() -eq 0} 'second text line selects its item'
+    Wait-For {$script:detail=State $list;[DPDisplayTest]::Send($list,0x100C,[IntPtr](-1),[IntPtr]2).ToInt32() -eq 0} 'second text line selects its item'
     $before=(Scroll $list).Pos
     [void][DPDisplayTest]::Send($list,0x20A,[IntPtr](0xFF880000L),[IntPtr]::Zero)
-    Wait-For {(Scroll $list).Pos -gt $before} 'ordinary mouse wheel scrolls'
+    Wait-For {$script:detail="from $before, $(State $list)";(Scroll $list).Pos -gt $before} 'ordinary mouse wheel scrolls'
     [void][DPDisplayTest]::SetWindowPos($panel,[IntPtr](-1),0,0,0,0,0x43);[void][DPDisplayTest]::SetForegroundWindow($panel)
     $bar=New-Object DPDisplayTest+Bar;$bar.Size=[Runtime.InteropServices.Marshal]::SizeOf($bar)
     [void][DPDisplayTest]::GetScrollBarInfo($list,-5,[ref]$bar)
@@ -224,7 +229,8 @@ try {
     $before=(Scroll $list).Pos
     [void][DPDisplayTest]::SetCursorPos($x,$bar.Area.Bottom-20);[void][DPDisplayTest]::Send($list,0x200,[IntPtr]1,[IntPtr]::Zero)
     [void][DPDisplayTest]::Send($list,0x202,[IntPtr]::Zero,[IntPtr]::Zero)
-    Wait-For {(Scroll $list).Pos -gt $before} 'scrollbar thumb drag'
+    Wait-For {$script:detail="from $before, $(State $list)";(Scroll $list).Pos -gt $before} 'scrollbar thumb drag'
+    $script:detail=''
     Capture $panel 'scrollbar.png'
     Zoom $list -100
     Wait-For {Zoomed $list 100 0.7} '70 percent zoom lower limit'
