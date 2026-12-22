@@ -1,5 +1,10 @@
-﻿param([string]$Executable='target/debug/DesktopPlus.exe',[switch]$HoverOnly)
+﻿param([string]$Executable='target/debug/DesktopPlus.exe',[switch]$HoverOnly,[switch]$Original)
 $ErrorActionPreference='Stop'
+# -Original compares with the unchanged program. Its known faults, which this
+# edition fixes, are reported there without hiding any other difference.
+function Known-Fault([scriptblock]$Check,[string]$Fault) {
+    try {& $Check} catch {if (-not $Original) {throw};Write-Host "KNOWN FAULT OF THE ORIGINAL: $Fault. $($_.Exception.Message)"}
+}
 $repo=Split-Path -Parent $PSScriptRoot
 $Executable=(Resolve-Path -LiteralPath $Executable).Path
 $run=Join-Path $repo ('artifacts/display-tests/'+[guid]::NewGuid().ToString('N'))
@@ -135,7 +140,7 @@ try {
     [void][DPDisplayTest]::ShowWindow($windows['DesktopPlus'],0)
     foreach ($name in @('Display icons','Display details','Display photos')) {[void][DPDisplayTest]::ShowWindow($windows[$name],4)}
     Wait-For {[DPDisplayTest]::Send($list,0x1004,[IntPtr]::Zero,[IntPtr]::Zero).ToInt32() -eq 30} 'shortcut listing'
-    Wait-For {
+    Known-Fault {Wait-For {
         Capture $panel 'icons-100.png'
         $bitmap=[Drawing.Bitmap]::FromFile((Join-Path $run 'icons-100.png'));$green=@(0,0);$red=@(0,0)
         try {foreach ($x in 20..195) {foreach ($y in 60..120) {$p=$bitmap.GetPixel($x,$y);if ($p.G -gt 150 -and $p.R -lt 70 -and $p.B -lt 120){$green[[int]($x -ge 110)]++};if ($p.R -gt 200 -and $p.G -lt 60 -and $p.B -lt 60){$red[[int]($x -ge 110)]++}}}
@@ -143,7 +148,7 @@ try {
             $picture=(60,68,76,84,92,100,108,116 | ForEach-Object {$y=$_;(110,118,126,134,142,150,158,166,174,182,190 | ForEach-Object {'{0:X6}' -f ($bitmap.GetPixel($_,$y).ToArgb() -band 0xFFFFFF)}) -join ' '}) -join "`n    "}finally{$bitmap.Dispose()}
         $script:detail="high resolution pixels $($green -join '/'), low resolution pixels $($red -join '/') (application/URL). URL icon:`n    $picture"
         $green[0] -gt 200 -and $green[1] -gt 200
-    } 'high resolution application and URL shortcut icons'
+    } 'high resolution application and URL shortcut icons'} 'internet shortcuts can show a wrong icon'
     $script:detail=''
     [void][DPDisplayTest]::SetWindowPos($panel,[IntPtr](-1),0,0,0,0,0x43)
     [void][DPDisplayTest]::SetForegroundWindow($panel)
@@ -185,9 +190,16 @@ try {
     [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
     Wait-For {(Width $panel) -lt 450} 'first double-click fits width'
     $fittedWidth=Width $panel
-    [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
-    Wait-For {(Height $panel) -gt 500} 'second double-click fits height'
-    if ((Width $panel) -ne $fittedWidth) {throw 'Repeated fit changed the already fitted width'}
+    Known-Fault {
+        [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
+        Wait-For {$script:detail="width $fittedWidth, then $(Width $panel); height $(Height $panel)";(Height $panel) -gt 500} 'second double-click fits height'
+        if ((Width $panel) -ne $fittedWidth) {throw 'Repeated fit changed the already fitted width'}
+    } 'the second double-click can correct the width by a pixel instead of fitting the height'
+    if ((Height $panel) -le 500) {
+        [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
+        Wait-For {(Height $panel) -gt 500} 'third double-click fits height'
+    }
+    $script:detail=''
     Capture $panel 'fit-content.png'
     Zoom $list 100
     Wait-For {([DPDisplayTest]::Send($list,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64()-band 0xFFFF) -eq 200} '200 percent icon zoom'

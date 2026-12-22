@@ -262,6 +262,11 @@ impl App {
                 };
                 bounds.right =
                     bounds.left + (content_width + side_space).max(chrome::scale(hwnd as _, 220));
+                // Centering the icon grid splits leftover pixels anew for every
+                // width, so a fitted panel can differ by a pixel forever.
+                if (bounds.right - original.right).abs() <= chrome::scale(hwnd as _, 4) {
+                    return false;
+                }
             } else {
                 let header = if view == "details" {
                     chrome::content_scale(hwnd as _, 36)

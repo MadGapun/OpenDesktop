@@ -22,6 +22,7 @@ First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.
 - Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release.
 - Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop.
 - Retry saving for up to a second while a backup tool or virus scanner reads the settings file. The change was lost with an error before.
+- Fit the panel height with the second double-click on the resize grip in icon view. It could only correct the width by a pixel instead.
 - Always show the icon named in an internet shortcut in full resolution. Windows sometimes answered with a blurred or different one.
 
 ## [2.3.0] - 2026-11-16

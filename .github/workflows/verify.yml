@@ -124,14 +124,14 @@ jobs:
         shell: powershell
         run: |
           $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
-          ./scripts/test-native-ui.ps1 -Executable $file -Language de -Capture
+          ./scripts/test-native-ui.ps1 -Executable $file -Language de -Capture -Original:("${{ matrix.suite }}" -like "*Original")
 
       - name: Display and input
         if: ${{ startsWith(matrix.suite, 'Display') }}
         shell: powershell
         run: |
           $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
-          ./scripts/test-native-display.ps1 -Executable $file
+          ./scripts/test-native-display.ps1 -Executable $file -Original:("${{ matrix.suite }}" -like "*Original")
 
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}

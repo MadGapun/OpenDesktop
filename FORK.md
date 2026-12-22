@@ -10,6 +10,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 |---|---|---|---|---|
 | 2.3.100 | Name | Sichtbar heißt diese Fassung „DesktopPlus M“. Dateinamen und Speicherorte heißen weiter DesktopPlus | Man erkennt sofort, welche Fassung läuft, und Einstellungen und Updates funktionieren weiter | nein, nur hier |
 | 2.3.100 | Wiederherstellung | Der Stand vor dem allerersten Sortieren bleibt immer erhalten | Das Original behält nur fünf Stände. Nach einigen Sortierläufen fehlt der Weg zurück für zuerst sortierte Dateien | ja, `fix/keep-first-sort-backup` |
+| 2.3.100 | Panelgröße | Der zweite Doppelklick auf die Ecke passt immer die Höhe an | In der Symbolansicht des Originals korrigiert er manchmal nur die Breite um einen Bildpunkt | ja, noch ohne Zweig |
 | 2.3.100 | Speichern | Ist die Einstellungsdatei kurz durch ein anderes Programm belegt, wird das Speichern bis zu einer Sekunde lang wiederholt | Das Original gibt sofort auf, zeigt einen Fehler und die letzte Änderung ist nicht gespeichert | ja, noch ohne Zweig |
 | 2.3.100 | Symbole | Internet-Verknüpfungen (`.url`) zeigen immer das Symbol, das in ihnen eingetragen ist | Windows liefert dafür manchmal ein falsches oder unscharfes Symbol. Belegt durch einen Test, auch am Original | ja, noch ohne Zweig |
 | 2.3.100 | Updates | Downloads werden auch unter dem Namen OpenDesktop akzeptiert | GitHub nennt sie seit der Umbenennung so, das Original lehnt sie ab | ja, `fix/updater-after-rename` |

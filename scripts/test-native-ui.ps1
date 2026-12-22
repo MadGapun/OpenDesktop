@@ -1,7 +1,8 @@
 param(
     [string]$Executable = "",
     [string]$Language = "en",
-    [switch]$Capture
+    [switch]$Capture,
+    [switch]$Original
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -537,6 +538,9 @@ try {
         [void][DesktopPlusNativeSmoke]::Send($folder,0x111,[IntPtr]219,[IntPtr]::Zero)
         Wait-Until { (Height $folder) -eq 48 } 'collapse before hover'
         Wait-Until {
+            # The original gives up saving when the file is being read at that
+            # moment, so leave it alone until the save is due.
+            if ($Original) { Start-Sleep -Milliseconds 900 }
             $saved=Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
             $process.Refresh()
             $script:detail="saved $([Math]::Round(((Get-Date)-(Get-Item -LiteralPath $settingsFile).LastWriteTime).TotalSeconds,1)) s ago: collapsed=$($saved.Windows[0].IsCollapsed), height=$($saved.Windows[0].Height), title=$($saved.Windows[0].PanelTitle); CPU $($process.TotalProcessorTime.TotalMilliseconds) ms"
