@@ -27,6 +27,8 @@ mod geometry_tests;
 #[cfg(test)]
 mod hotkey_tests;
 
+const SORTING_PAUSED: &str = "Automatic sorting is now off so that restored files stay on the desktop. You can switch it on again under Sort rules.";
+
 struct PanelWindow {
     id: String,
     generation: u64,
@@ -2795,6 +2797,8 @@ impl App {
                                     let skipped = backup::restore(&restore, &data)?;
                                     Ok((restore, skipped))
                                 })?;
+                            let sorting = self.settings.desktop_auto_sort.auto_sort_enabled
+                                || restore.settings.desktop_auto_sort.auto_sort_enabled;
                             self.settings = backup::restored_settings(restore.settings);
                             self.reopen()?;
                             if !skipped.is_empty() {
@@ -2812,6 +2816,9 @@ impl App {
                                         report.display()
                                     ),
                                 );
+                            }
+                            if sorting {
+                                message(self.main, &crate::locale::text(SORTING_PAUSED));
                             }
                         }
                         Some(2)

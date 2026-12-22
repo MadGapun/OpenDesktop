@@ -11,6 +11,8 @@ use std::{
 pub const BEFORE_SORT: &str = "Before auto-sort";
 /// Reason of the restore points that the user creates.
 pub const MANUAL: &str = "Manual backup";
+/// Number of restore points kept besides those created by the user.
+const KEPT: usize = 5;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Move {
@@ -144,26 +146,32 @@ pub fn create_with_references(
     let mut files = list(directory)?;
     // The Rust app owns only its own restore points. Legacy archives remain available.
     files.retain(|file| file.parent() == Some(directory));
-    // Automatic sorting creates a point for every new desktop file. The oldest one
-    // is the only record of where the files sorted first came from, so keep it.
-    let first_sort = (files.len() > 5)
-        .then(|| {
-            files
-                .iter()
-                .rev()
-                .find(|file| read(file).is_ok_and(|backup| backup.reason == BEFORE_SORT))
-                .cloned()
-        })
-        .flatten();
-    while files.len() > 5 {
-        let Some(index) = files.iter().rposition(|file| {
-            file.as_path() != path
-                && Some(file.as_path()) != protect
-                && Some(file) != first_sort.as_ref()
-        }) else {
-            break;
-        };
-        fs::remove_file(files.remove(index)).map_err(|e| e.to_string())?;
+    if files.len() > KEPT {
+        // Points created by the user are only deleted by the user. Of the others,
+        // the oldest one from sorting is the only record of where the files
+        // sorted first came from, although every new desktop file adds a point.
+        let mut automatic = Vec::new();
+        let mut first_sort = None;
+        for file in files {
+            let reason = read(&file).map(|backup| backup.reason).unwrap_or_default();
+            if reason == BEFORE_SORT {
+                first_sort = Some(file.clone());
+            }
+            if reason != MANUAL {
+                automatic.push(file);
+            }
+        }
+        while automatic.len() > KEPT {
+            let Some(index) = automatic.iter().rposition(|file| {
+                file.as_path() != path
+                    && Some(file.as_path()) != protect
+                    && Some(file) != first_sort.as_ref()
+            }) else {
+                break;
+            };
+            // Another program may be reading an old point. It is removed next time.
+            let _ = fs::remove_file(automatic.remove(index));
+        }
     }
     Ok(path)
 }
@@ -368,9 +376,11 @@ pub fn capture(roots: &[PathBuf], storage: &Path) -> Vec<Reference> {
         .collect()
 }
 
-/// Prepare the settings of a restore point for use.
+/// Prepare the settings of a restore point for use. Automatic sorting would move
+/// the files that have just been returned to the desktop away again.
 pub fn restored_settings(mut settings: Settings) -> Settings {
     settings.normalize();
+    settings.desktop_auto_sort.auto_sort_enabled = false;
     settings
 }
 pub fn restore(backup: &Backup, directory: &Path) -> Result<Vec<String>, String> {
