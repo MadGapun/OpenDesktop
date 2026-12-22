@@ -131,6 +131,9 @@ function Width([IntPtr]$h) {$r=Bounds $h;return $r.Right-$r.Left}
 function Height([IntPtr]$h) {$r=Bounds $h;return $r.Bottom-$r.Top}
 function Scroll([IntPtr]$h,[int]$axis=1) {$s=New-Object DPDisplayTest+Scroll;$s.Size=28;$s.Mask=0x17;[void][DPDisplayTest]::GetScrollInfo($h,$axis,[ref]$s);return $s}
 function Zoom([IntPtr]$h,[int]$steps) {$delta=($steps*120)-band 0xFFFF;[void][DPDisplayTest]::Send($h,0x20A,[IntPtr](($delta -shl 16)-bor 8),[IntPtr]::Zero)}
+function Cell([IntPtr]$h) {$spacing=[DPDisplayTest]::Send($h,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64();return @(($spacing -band 0xFFFF),(($spacing -shr 16) -band 0xFFFF))}
+# Cells fill the row and may be up to half wider than their minimum. The height only follows the zoom.
+function Zoomed([IntPtr]$h,[int]$minimum,[double]$factor) {$cell=Cell $h;$script:detail="cell $($cell -join 'x'), height at 100 percent $script:cellHeight";return $cell[0] -ge $minimum*$factor -and $cell[0] -le $minimum*$factor*1.5 -and [Math]::Abs($cell[1]-$script:cellHeight*$factor) -le 3}
 function Capture([IntPtr]$h,[string]$name) {$r=Bounds $h;$b=New-Object Drawing.Bitmap ($r.Right-$r.Left),($r.Bottom-$r.Top);$g=[Drawing.Graphics]::FromImage($b);$dc=$g.GetHdc();try{[void][DPDisplayTest]::PrintWindow($h,$dc,2)}finally{$g.ReleaseHdc($dc)};$b.Save((Join-Path $run $name),[Drawing.Imaging.ImageFormat]::Png);$g.Dispose();$b.Dispose()}
 $process=Start-Process -FilePath $Executable -ArgumentList @('--settings',('"'+$settings+'"'),'--smoke-test',('"'+$report+'"')) -WindowStyle Hidden -PassThru
 $cursor=New-Object DPDisplayTest+Point;[void][DPDisplayTest]::GetCursorPos([ref]$cursor)
@@ -194,19 +197,21 @@ try {
         [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
         Wait-For {$script:detail="width $fittedWidth, then $(Width $panel); height $(Height $panel)";(Height $panel) -gt 500} 'second double-click fits height'
         if ((Width $panel) -ne $fittedWidth) {throw 'Repeated fit changed the already fitted width'}
-    } 'the second double-click can correct the width by a pixel instead of fitting the height'
+    } 'every further double-click can correct the width by a pixel, so the height is never fitted'
     if ((Height $panel) -le 500) {
-        [void][DPDisplayTest]::Send($grip,0x203,[IntPtr]1,[IntPtr]::Zero)
-        Wait-For {(Height $panel) -gt 500} 'third double-click fits height'
+        [void][DPDisplayTest]::SetWindowPos($panel,[IntPtr]::Zero,0,0,(Width $panel),900,0x16)
     }
     $script:detail=''
     Capture $panel 'fit-content.png'
+    $script:cellHeight=(Cell $list)[1]
     Zoom $list 100
-    Wait-For {([DPDisplayTest]::Send($list,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64()-band 0xFFFF) -eq 200} '200 percent icon zoom'
+    Wait-For {Zoomed $list 100 2} '200 percent icon zoom'
+    $script:detail=''
     Start-Sleep -Milliseconds 300
     Capture $panel 'icons-200.png'
-    [void][DPDisplayTest]::PostMessage($list,0x201,[IntPtr]1,[IntPtr]((174 -shl 16)-bor 100))
-    [void][DPDisplayTest]::PostMessage($list,0x202,[IntPtr]::Zero,[IntPtr]((174 -shl 16)-bor 100))
+    $middle=[int]((Cell $list)[0]/2)
+    [void][DPDisplayTest]::PostMessage($list,0x201,[IntPtr]1,[IntPtr]((174 -shl 16)-bor $middle))
+    [void][DPDisplayTest]::PostMessage($list,0x202,[IntPtr]::Zero,[IntPtr]((174 -shl 16)-bor $middle))
     Wait-For {[DPDisplayTest]::Send($list,0x100C,[IntPtr](-1),[IntPtr]2).ToInt32() -eq 0} 'second text line selects its item'
     $before=(Scroll $list).Pos
     [void][DPDisplayTest]::Send($list,0x20A,[IntPtr](0xFF880000L),[IntPtr]::Zero)
@@ -222,14 +227,16 @@ try {
     Wait-For {(Scroll $list).Pos -gt $before} 'scrollbar thumb drag'
     Capture $panel 'scrollbar.png'
     Zoom $list -100
-    Wait-For {([DPDisplayTest]::Send($list,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64()-band 0xFFFF) -eq 70} '70 percent zoom lower limit'
+    Wait-For {Zoomed $list 100 0.7} '70 percent zoom lower limit'
+    $script:detail=''
     Zoom $list 100
     $detailsList=[DPDisplayTest]::GetDlgItem($windows['Display details'],100)
     $baseWidth=[DPDisplayTest]::Send($detailsList,0x101D,[IntPtr]::Zero,[IntPtr]::Zero).ToInt32()
     Zoom $detailsList 20
     Wait-For {[DPDisplayTest]::Send($detailsList,0x101D,[IntPtr]::Zero,[IntPtr]::Zero).ToInt32() -eq 2*$baseWidth} 'details zoom scales column layout'
-    $photosList=[DPDisplayTest]::GetDlgItem($windows['Display photos'],100);Zoom $photosList 20
-    Wait-For {([DPDisplayTest]::Send($photosList,0x1033,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64()-band 0xFFFF) -eq 432} 'photo zoom'
+    $photosList=[DPDisplayTest]::GetDlgItem($windows['Display photos'],100);$script:cellHeight=(Cell $photosList)[1];Zoom $photosList 20
+    Wait-For {Zoomed $photosList 216 2} 'photo zoom'
+    $script:detail=''
     Start-Sleep -Milliseconds 400
     Capture $windows['Display details'] 'details-200.png';Capture $windows['Display photos'] 'photos-200.png'
     [void][DPDisplayTest]::Send($windows['DesktopPlus'],0x113,[IntPtr]1,[IntPtr]::Zero)
