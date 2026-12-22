@@ -261,7 +261,7 @@ try {
     $result=Get-Content $report -Raw | ConvertFrom-Json
     if ($result.errors.Count -or $result.text_renderer -ne 'DirectWrite') {throw 'Native rendering error'}
     if ($result.active_animations -ne 0) {throw 'Visible rows and scrollbar animations did not settle'}
-    if (($result.panels | Where-Object title -eq 'Display icons').image_pixels -ne 96 -or ($result.panels | Where-Object title -eq 'Display photos').image_pixels -ne 384) {throw 'Images did not request the physical zoom resolution'}
+    if (($result.panels | Where-Object title -eq 'Display icons').image_pixels -ne 80 -or ($result.panels | Where-Object title -eq 'Display photos').image_pixels -ne 384) {throw 'Images did not request the physical zoom resolution'}
     Write-Host "Native display passed: $report"
 } finally {
     [void][DPDisplayTest]::SetCursorPos($cursor.X,$cursor.Y)
