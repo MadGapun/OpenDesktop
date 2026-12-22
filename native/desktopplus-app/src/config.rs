@@ -311,6 +311,29 @@ fn clean_json(input: &str) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn saves_while_another_program_briefly_reads_the_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        let path = directory.join("settings.json");
+        atomic_write(&path, b"old").unwrap();
+        // Backup tools and virus scanners open files like this.
+        let reader = OpenOptions::new()
+            .read(true)
+            .share_mode(windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ)
+            .open(&path)
+            .unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(reader);
+        });
+        let result = atomic_write(&path, b"new");
+        release.join().unwrap();
+        let content = fs::read(&path).unwrap();
+        fs::remove_dir_all(directory).unwrap();
+        result.unwrap();
+        assert_eq!(content, b"new");
+    }
+    #[test]
     fn repairs_saved_labels_in_panels_layouts_presets_and_rules() {
         let settings = parse(
             r#"{

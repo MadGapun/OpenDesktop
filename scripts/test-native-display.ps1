@@ -82,7 +82,7 @@ public static class DPDisplayTest {
   System.Threading.Thread.Sleep(220);
   using(var bitmap=new System.Drawing.Bitmap(area.Right-area.Left,area.Bottom-area.Top))
   using(var graphics=System.Drawing.Graphics.FromImage(bitmap)) {
-   string rest="";int baseline=0,minimum=int.MaxValue;
+   string rest="";int baseline=0,minimum=int.MaxValue,contrast=0;
    for(int frame=0;frame<97;frame++) {
     if(frame>0 && (frame-1)%12==0) {
      bool inside=((frame-1)/12)%2==0;
@@ -97,17 +97,19 @@ public static class DPDisplayTest {
     int ink=0;
     // Icons are recognized by their contrast, independent of the theme colors.
     // This point lies inside the button but beside its icon.
-    int surface=Light(bitmap.GetPixel(bitmap.Width/2,3)),brightest=0,oldInk=0;
+    int surface=Light(bitmap.GetPixel(bitmap.Width/2,3)),brightest=0;
+    for(int x=0;x<bitmap.Width;x++)for(int y=0;y<bitmap.Height;y++)brightest=Math.Max(brightest,Light(bitmap.GetPixel(x,y)));
+    // Count the strokes without their soft edges: those blend into the brighter
+    // hover surface although the icon is complete.
+    if(frame==0)contrast=brightest-surface;
     for(int x=0;x<bitmap.Width;x++)for(int y=0;y<bitmap.Height;y++) {
      var p=bitmap.GetPixel(x,y);
-     brightest=Math.Max(brightest,Light(p));
-     if(p.R>110&&p.G>110&&p.B>110)oldInk++;
-     if(green?p.G>150&&p.R<70&&p.B<120:Light(p)>surface+25)ink++;
+     if(green?p.G>150&&p.R<70&&p.B<120:Light(p)>surface+contrast/2)ink++;
     }
-    if(frame==0)Console.WriteLine("  at rest: surface "+surface+", brightest "+brightest+", icon pixels "+ink+", brighter than 110: "+oldInk);
+    if(frame==0&&!green)Console.WriteLine("  at rest: surface "+surface+", brightest "+brightest+", icon pixels "+ink);
     if(frame==0){baseline=ink;rest=Map(bitmap);}
     minimum=Math.Min(minimum,ink);
-    if(baseline<12 || ink<baseline*0.8) {
+    if(baseline<8 || contrast<40 || ink<baseline*0.8) {
      bitmap.Save(failureImage,System.Drawing.Imaging.ImageFormat.Png);
      throw new Exception("Hover lost icon pixels at frame "+frame+": "+ink+" / "+baseline+". Brightness at rest:"+(green?"":rest+"\n  now:"+Map(bitmap)));
     }
@@ -136,8 +138,10 @@ try {
     Wait-For {
         Capture $panel 'icons-100.png'
         $bitmap=[Drawing.Bitmap]::FromFile((Join-Path $run 'icons-100.png'));$green=@(0,0);$red=@(0,0)
-        try {foreach ($x in 20..195) {foreach ($y in 60..120) {$p=$bitmap.GetPixel($x,$y);if ($p.G -gt 150 -and $p.R -lt 70 -and $p.B -lt 120){$green[[int]($x -ge 110)]++};if ($p.R -gt 200 -and $p.G -lt 60 -and $p.B -lt 60){$red[[int]($x -ge 110)]++}}}}finally{$bitmap.Dispose()}
-        $script:detail="high resolution pixels $($green -join '/'), low resolution pixels $($red -join '/') (application/URL)"
+        try {foreach ($x in 20..195) {foreach ($y in 60..120) {$p=$bitmap.GetPixel($x,$y);if ($p.G -gt 150 -and $p.R -lt 70 -and $p.B -lt 120){$green[[int]($x -ge 110)]++};if ($p.R -gt 200 -and $p.G -lt 60 -and $p.B -lt 60){$red[[int]($x -ge 110)]++}}}
+            # Coarse picture of the second icon, to tell a generic icon from an empty place.
+            $picture=(60,68,76,84,92,100,108,116 | ForEach-Object {$y=$_;(110,118,126,134,142,150,158,166,174,182,190 | ForEach-Object {'{0:X6}' -f ($bitmap.GetPixel($_,$y).ToArgb() -band 0xFFFFFF)}) -join ' '}) -join "`n    "}finally{$bitmap.Dispose()}
+        $script:detail="high resolution pixels $($green -join '/'), low resolution pixels $($red -join '/') (application/URL). URL icon:`n    $picture"
         $green[0] -gt 200 -and $green[1] -gt 200
     } 'high resolution application and URL shortcut icons'
     $script:detail=''

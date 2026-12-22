@@ -128,6 +128,8 @@ fn two_color_icon() -> Vec<u8> {
 #[test]
 fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
     use windows_sys::Win32::Graphics::Gdi::*;
+    // Icon sizes from 100% to 200% zoom.
+    const EDGES: [i32; 3] = [40, 48, 96];
     let directory = std::env::temp_dir().join(crate::model::new_id());
     std::fs::create_dir_all(&directory).unwrap();
     let icon = directory.join("original.ico");
@@ -145,10 +147,9 @@ fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
             ),
         )
         .unwrap();
-        // 200% zoom. Smaller sizes may rightly pick the 16px image of this icon.
         let mut image = request(path.to_str().unwrap(), true);
-        image.spec.edge = 96;
-        image.spec.height = 96;
+        image.spec.edge = EDGES[index % EDGES.len()];
+        image.spec.height = image.spec.edge;
         loader.request(image);
     }
     let mut wrong = Vec::new();
@@ -165,9 +166,11 @@ fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
                 std::mem::size_of::<DIBSECTION>() as i32,
                 (&mut section as *mut DIBSECTION).cast(),
             );
-            *(section.dsBm.bmBits as *const u32).add(48 * 96 + 48)
+            let edge = section.dsBm.bmWidth as usize;
+            let color = *(section.dsBm.bmBits as *const u32).add(edge / 2 * edge + edge / 2);
+            (color, edge)
         });
-        if center != Some(0xff28_b45a) {
+        if center.map(|center| center.0) != Some(0xff28_b45a) {
             wrong.push(format!(
                 "{}: {center:08x?}",
                 path.file_name().unwrap().to_string_lossy()
