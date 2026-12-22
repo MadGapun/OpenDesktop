@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release.
+
 ## [2.3.0] - 2026-11-16
 
 ### Added

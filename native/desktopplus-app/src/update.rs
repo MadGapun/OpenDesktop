@@ -26,7 +26,11 @@ use windows_sys::Win32::{
 };
 
 const API: &str = "https://api.github.com/repos/Koala280/DesktopPlus/releases/latest";
-const ASSET_ROOT: &str = "https://github.com/Koala280/DesktopPlus/releases/download/";
+// GitHub reports assets under the repository's current name, so accept both names.
+const ASSET_ROOTS: [&str; 2] = [
+    "https://github.com/Koala280/DesktopPlus/releases/download/",
+    "https://github.com/Koala280/OpenDesktop/releases/download/",
+];
 const METADATA_LIMIT: usize = 2 * 1024 * 1024;
 const PACKAGE_LIMIT: usize = 128 * 1024 * 1024;
 pub const INTERVAL_MS: u32 = 6 * 60 * 60 * 1000;
@@ -144,15 +148,14 @@ fn read_limited(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 fn asset<'a>(release: &'a Release, name: &str) -> Result<&'a str, String> {
-    let prefix = format!("{ASSET_ROOT}{}/", release.tag_name);
     let mut matches = release.assets.iter().filter(|asset| asset.name == name);
     let found = matches
         .next()
         .ok_or_else(|| format!("Release is missing {name}."))?;
-    if matches.next().is_some()
-        || !found.browser_download_url.starts_with(&prefix)
-        || found.browser_download_url[prefix.len()..] != *name
-    {
+    let trusted = ASSET_ROOTS
+        .iter()
+        .any(|root| found.browser_download_url == format!("{root}{}/{name}", release.tag_name));
+    if matches.next().is_some() || !trusted {
         return Err("Invalid or ambiguous release asset URL.".into());
     }
     Ok(&found.browser_download_url)

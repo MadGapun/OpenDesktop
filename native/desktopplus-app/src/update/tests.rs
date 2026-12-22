@@ -51,7 +51,7 @@ fn release(package: Vec<u8>) -> HashMap<String, Vec<u8>> {
     let assets: Vec<_> = files
         .into_iter()
         .map(|(name, bytes)| {
-            let url = format!("{ASSET_ROOT}v2.1.0/{name}");
+            let url = format!("{}v2.1.0/{name}", ASSET_ROOTS[0]);
             responses.insert(url.clone(), bytes);
             serde_json::json!({"name":name,"browser_download_url":url})
         })
@@ -180,8 +180,8 @@ fn corrupt_or_incompatible_releases_never_stage_an_executable() {
     ] {
         let fixture = Fixture::new();
         let mut responses = release(package(&[("DesktopPlus.exe", &executable())]));
-        let sums = format!("{ASSET_ROOT}v2.1.0/SHA256SUMS.txt");
-        let manifest = format!("{ASSET_ROOT}v2.1.0/release-manifest.json");
+        let sums = format!("{}v2.1.0/SHA256SUMS.txt", ASSET_ROOTS[0]);
+        let manifest = format!("{}v2.1.0/release-manifest.json", ASSET_ROOTS[0]);
         match mode {
             "checksum" => {
                 responses.insert(sums, vec![b'0'; 64]);
