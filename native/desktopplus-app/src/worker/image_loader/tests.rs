@@ -145,7 +145,11 @@ fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
             ),
         )
         .unwrap();
-        loader.request(request(path.to_str().unwrap(), true));
+        // 200% zoom. Smaller sizes may rightly pick the 16px image of this icon.
+        let mut image = request(path.to_str().unwrap(), true);
+        image.spec.edge = 96;
+        image.spec.height = 96;
+        loader.request(image);
     }
     let mut wrong = Vec::new();
     for _ in 0..count {
@@ -161,7 +165,7 @@ fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
                 std::mem::size_of::<DIBSECTION>() as i32,
                 (&mut section as *mut DIBSECTION).cast(),
             );
-            *(section.dsBm.bmBits as *const u32).add(24 * 48 + 24)
+            *(section.dsBm.bmBits as *const u32).add(48 * 96 + 48)
         });
         if center != Some(0xff28_b45a) {
             wrong.push(format!(
