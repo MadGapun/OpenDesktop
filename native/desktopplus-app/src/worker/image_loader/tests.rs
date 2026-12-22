@@ -91,3 +91,91 @@ fn cancelled_tab_requests_release_pending_slots_without_calling_the_provider() {
     ));
     assert_eq!(calls.load(Ordering::Relaxed), 0);
 }
+
+/// An icon file with a red 16 pixel image and a green 256 pixel image, so that
+/// the loaded color shows which resolution was used.
+fn two_color_icon() -> Vec<u8> {
+    let image = |edge: u32, color: [u8; 4]| {
+        let mut data = Vec::new();
+        for value in [40, edge, edge * 2] {
+            data.extend(value.to_le_bytes());
+        }
+        data.extend(1u16.to_le_bytes());
+        data.extend(32u16.to_le_bytes());
+        data.extend([0; 24]);
+        data.extend(color.repeat((edge * edge) as usize));
+        data.extend(vec![0; (edge.div_ceil(32) * 4 * edge) as usize]);
+        data
+    };
+    let images = [
+        (16u8, image(16, [0, 0, 255, 255])),
+        (0u8, image(256, [90, 180, 40, 255])),
+    ];
+    let mut file = vec![0, 0, 1, 0, 2, 0];
+    let mut offset = 6 + 16 * images.len() as u32;
+    for (edge, data) in &images {
+        file.extend([*edge, *edge, 0, 0, 1, 0, 32, 0]);
+        file.extend((data.len() as u32).to_le_bytes());
+        file.extend(offset.to_le_bytes());
+        offset += data.len() as u32;
+    }
+    for (_, data) in images {
+        file.extend(data);
+    }
+    file
+}
+
+#[test]
+fn internet_shortcuts_always_load_their_own_high_resolution_icon() {
+    use windows_sys::Win32::Graphics::Gdi::*;
+    let directory = std::env::temp_dir().join(crate::model::new_id());
+    std::fs::create_dir_all(&directory).unwrap();
+    let icon = directory.join("original.ico");
+    std::fs::write(&icon, two_color_icon()).unwrap();
+    let (outputs, results) = mpsc::channel();
+    let loader = ImageLoader::new(0, outputs);
+    let count = 60;
+    for index in 0..count {
+        let path = directory.join(format!("{index:02} Game.url"));
+        std::fs::write(
+            &path,
+            format!(
+                "[InternetShortcut]\r\nURL=https://example.invalid/{index}\r\nIconFile={}\r\nIconIndex=0\r\n",
+                icon.display()
+            ),
+        )
+        .unwrap();
+        loader.request(request(path.to_str().unwrap(), true));
+    }
+    let mut wrong = Vec::new();
+    for _ in 0..count {
+        let Output::Image { path, bitmap, .. } =
+            results.recv_timeout(Duration::from_secs(20)).unwrap()
+        else {
+            panic!("Unexpected output");
+        };
+        let center = bitmap.map(|bitmap| unsafe {
+            let mut section = DIBSECTION::default();
+            GetObjectW(
+                bitmap.0 as _,
+                std::mem::size_of::<DIBSECTION>() as i32,
+                (&mut section as *mut DIBSECTION).cast(),
+            );
+            *(section.dsBm.bmBits as *const u32).add(24 * 48 + 24)
+        });
+        if center != Some(0xff28_b45a) {
+            wrong.push(format!(
+                "{}: {center:08x?}",
+                path.file_name().unwrap().to_string_lossy()
+            ));
+        }
+    }
+    drop(loader);
+    std::fs::remove_dir_all(directory).unwrap();
+    assert!(
+        wrong.is_empty(),
+        "{} of {count} icons are wrong: {}",
+        wrong.len(),
+        wrong.join(", ")
+    );
+}
