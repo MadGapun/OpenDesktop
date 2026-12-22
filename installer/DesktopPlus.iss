@@ -1,4 +1,7 @@
-#define MyAppName "DesktopPlus"
+; Visible name of this edition. Folders and file names keep the original name,
+; so this setup replaces an installation of the original and can be replaced by it.
+#define MyAppName "DesktopPlus M"
+#define MyFileName "DesktopPlus"
 #define MyAppExeName "DesktopPlus.exe"
 
 #ifndef MyAppVersion
@@ -17,12 +20,12 @@
 AppId={{9797F778-02C2-472B-AED5-9480B6DC93AE}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-DefaultDirName={localappdata}\Programs\{#MyAppName}
+DefaultDirName={localappdata}\Programs\{#MyFileName}
 UsePreviousAppDir=no
-DefaultGroupName={#MyAppName}
+DefaultGroupName={#MyFileName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir={#MyOutputDir}
-OutputBaseFilename={#MyAppName}-Setup-{#MyAppVersion}
+OutputBaseFilename={#MyFileName}-Setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -35,18 +38,24 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-german.UninstallRestoreBackup=Es sind DesktopPlus-Backups vorhanden. Möchten Sie vor der Deinstallation ein Backup wiederherstellen?%n%nSie können anschließend ein Backup auswählen. Einstellungen und gesicherte Desktop-Elemente werden wiederhergestellt; danach wird DesktopPlus deinstalliert. Die Backup-Archive bleiben erhalten.%n%nJa: Backup auswählen und wiederherstellen%nNein: Ohne Wiederherstellung deinstallieren%nAbbrechen: Deinstallation abbrechen
-english.UninstallRestoreBackup=DesktopPlus backups are available. Would you like to restore a backup before uninstalling?%n%nYou can choose a backup next. Settings and backed-up desktop items will be restored, then DesktopPlus will be uninstalled. Backup archives will be kept.%n%nYes: Choose and restore a backup%nNo: Uninstall without restoring%nCancel: Cancel uninstall
+german.UninstallRestoreBackup=Es sind Backups von DesktopPlus M vorhanden. Möchten Sie vor der Deinstallation ein Backup wiederherstellen?%n%nSie können anschließend ein Backup auswählen. Einstellungen und gesicherte Desktop-Elemente werden wiederhergestellt; danach wird DesktopPlus M deinstalliert. Die Backup-Archive bleiben erhalten.%n%nJa: Backup auswählen und wiederherstellen%nNein: Ohne Wiederherstellung deinstallieren%nAbbrechen: Deinstallation abbrechen
+english.UninstallRestoreBackup=DesktopPlus M backups are available. Would you like to restore a backup before uninstalling?%n%nYou can choose a backup next. Settings and backed-up desktop items will be restored, then DesktopPlus M will be uninstalled. Backup archives will be kept.%n%nYes: Choose and restore a backup%nNo: Uninstall without restoring%nCancel: Cancel uninstall
 german.UninstallRestoreFailed=Die Wiederherstellung konnte nicht abgeschlossen werden. Die Deinstallation wurde abgebrochen. Ihre Backups bleiben erhalten.
 english.UninstallRestoreFailed=The restore could not be completed. Uninstall has been cancelled. Your backups are kept.
-german.UninstallRestoreAppRunning=Bitte beenden Sie DesktopPlus vollständig (auch im Infobereich) und starten Sie die Deinstallation erneut, um ein Backup wiederherzustellen.
-english.UninstallRestoreAppRunning=Please exit DesktopPlus completely (including the system tray) and start uninstall again to restore a backup.
+german.UninstallRestoreAppRunning=Bitte beenden Sie DesktopPlus M vollständig (auch im Infobereich) und starten Sie die Deinstallation erneut, um ein Backup wiederherzustellen.
+english.UninstallRestoreAppRunning=Please exit DesktopPlus M completely (including the system tray) and start uninstall again to restore a backup.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "{#MyPublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; Shortcuts of the original would otherwise remain beside the new ones.
+Type: files; Name: "{group}\{#MyFileName}.lnk"
+Type: files; Name: "{group}\{cm:UninstallProgram,{#MyFileName}}.lnk"
+Type: files; Name: "{autodesktop}\{#MyFileName}.lnk"; Tasks: desktopicon
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

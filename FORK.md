@@ -8,6 +8,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 
 | Seit | Bereich | Was | Warum | Für das Original gedacht? |
 |---|---|---|---|---|
+| 2.3.100 | Name | Sichtbar heißt diese Fassung „DesktopPlus M“. Dateinamen und Speicherorte heißen weiter DesktopPlus | Man erkennt sofort, welche Fassung läuft, und Einstellungen und Updates funktionieren weiter | nein, nur hier |
 | 2.3.100 | Wiederherstellung | Der Stand vor dem allerersten Sortieren bleibt immer erhalten | Das Original behält nur fünf Stände. Nach einigen Sortierläufen fehlt der Weg zurück für zuerst sortierte Dateien | ja, `fix/keep-first-sort-backup` |
 | 2.3.100 | Updates | Downloads werden auch unter dem Namen OpenDesktop akzeptiert | GitHub nennt sie seit der Umbenennung so, das Original lehnt sie ab | ja, `fix/updater-after-rename` |
 | 2.3.100 | Updates | Neue Versionen kommen nur aus `MadGapun/OpenDesktop` | Sonst könnte eine Version die andere überschreiben | nein, nur hier |
@@ -15,6 +16,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Veröffentlichung | Versionen entstehen als Entwurf, freigegeben wird von Hand | Erst ansehen, dann veröffentlichen | nein, nur hier |
 | 2.3.100 | Startseite und Doku | Startseite für Laien (EN, DE) mit Bildern, Technik in `docs/TECHNICAL.md` | Zuerst sehen, was das Programm tut | noch offen |
 | 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1` und `scripts/make-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
+| 2.3.100 | Hilfe | „Hilfe“ öffnet die Seite dieser Fassung, im deutschen Infobereich steht „DesktopPlus M öffnen“ | Fragen zu dieser Fassung sollen nicht beim Original landen | nein, nur hier |
 
 An der Bedienung wurde bisher nichts geändert.
 
@@ -39,4 +41,4 @@ An der Bedienung wurde bisher nichts geändert.
 
 ---
 
-**In short:** This edition is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. The user interface is unchanged. Both editions share the same settings.
+**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. The user interface is unchanged. Both editions share the same settings.

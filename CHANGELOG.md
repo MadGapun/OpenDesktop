@@ -6,10 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ## [2.3.100] - 2026-12-22
 
-First release of the MadGapun edition, based on DesktopPlus 2.3.0 by Koala280. All differences are listed in FORK.md.
+First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.3.0 by Koala280. All differences are listed in FORK.md.
 
 ### Changed
 
+- Show the name DesktopPlus M in the program, tray, setup and Windows apps list. File names, data folders and the setup identifier are unchanged, so settings and updates keep working in both directions.
+- Open the page of this edition from Help, and translate the tray command for opening the program.
 - Check and install updates only from the releases of this edition (MadGapun/OpenDesktop), so that neither project replaces the other one.
 - Number releases of this edition from 100 in the last position to keep them apart from the original versions.
 - Create releases as drafts. Publishing is a separate manual step.

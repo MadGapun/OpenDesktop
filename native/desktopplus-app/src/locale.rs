@@ -362,6 +362,11 @@ pub fn configure(code: &str, directory: &Path) {
                 "Projekts un palīdzība",
             ),
             (
+                "Open DesktopPlus",
+                "DesktopPlus öffnen",
+                "Atvērt DesktopPlus",
+            ),
+            (
                 "Exit DesktopPlus",
                 "DesktopPlus beenden",
                 "Aizvērt DesktopPlus",
@@ -802,7 +807,27 @@ pub fn configure(code: &str, directory: &Path) {
             );
         }
     }
+    use_edition_name(&mut phrases);
     CURRENT.with(|current| *current.borrow_mut() = phrases);
+}
+/// The source texts keep the original name, which keeps them easy to compare with
+/// the original project. Only what is shown uses the name of this edition.
+fn use_edition_name(phrases: &mut HashMap<String, String>) {
+    for source in [
+        "DesktopPlus is up to date.",
+        "Exit DesktopPlus",
+        "Open DesktopPlus",
+        "Version {version} is ready. Install now and restart DesktopPlus?",
+    ] {
+        phrases
+            .entry(source.to_owned())
+            .or_insert_with(|| source.to_owned());
+    }
+    for target in phrases.values_mut() {
+        if target.contains("DesktopPlus") && !target.contains(crate::APP_NAME) {
+            *target = target.replace("DesktopPlus", crate::APP_NAME);
+        }
+    }
 }
 pub fn text(source: &str) -> String {
     let (label, shortcut) = source
@@ -902,6 +927,33 @@ pub fn languages(directory: &Path) -> Vec<(String, String)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn shown_texts_use_the_name_of_this_edition() {
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        for (code, update, open) in [
+            ("en", "DesktopPlus M is up to date.", "Open DesktopPlus M"),
+            ("de", "DesktopPlus M ist aktuell.", "DesktopPlus M öffnen"),
+            (
+                "lv",
+                "DesktopPlus M ir atjaunināts.",
+                "Atvērt DesktopPlus M",
+            ),
+        ] {
+            configure(code, &directory);
+            assert_eq!(text("DesktopPlus is up to date."), update);
+            assert_eq!(text("Open DesktopPlus"), open);
+            CURRENT.with(|current| {
+                for target in current.borrow().values() {
+                    assert_eq!(
+                        target.matches("DesktopPlus").count(),
+                        target.matches(crate::APP_NAME).count(),
+                        "{target}"
+                    );
+                }
+            });
+        }
+        configure("en", &directory);
+    }
     #[test]
     fn imported_language_text_recovers_encoding_and_preserves_unicode() {
         let directory = std::env::temp_dir().join(crate::model::new_id());

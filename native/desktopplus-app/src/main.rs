@@ -14,9 +14,13 @@ mod ui;
 mod update;
 mod worker;
 
+/// Visible name of this edition. File names, data folders and internal
+/// identifiers keep the original name so that settings and updates still work.
+pub const APP_NAME: &str = "DesktopPlus M";
+
 fn main() {
     if let Err(error) = start() {
-        eprintln!("DesktopPlus: {error}");
+        eprintln!("{APP_NAME}: {error}");
         if std::env::args_os()
             .nth(1)
             .is_some_and(|arg| arg == "--configure-startup")
@@ -27,7 +31,7 @@ fn main() {
             windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
                 std::ptr::null_mut(),
                 shell::wide(&error).as_ptr(),
-                shell::wide("DesktopPlus").as_ptr(),
+                shell::wide(APP_NAME).as_ptr(),
                 windows_sys::Win32::UI::WindowsAndMessaging::MB_OK
                     | windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
             );
@@ -90,7 +94,7 @@ fn start() -> Result<(), String> {
                 language = Some(value[11..].to_owned())
             }
             Some("--version") => {
-                println!("DesktopPlus {} (Rust / Win32)", env!("DESKTOPPLUS_VERSION"));
+                println!("{APP_NAME} {} (Rust / Win32)", env!("DESKTOPPLUS_VERSION"));
                 return Ok(());
             }
             Some("--help") => {

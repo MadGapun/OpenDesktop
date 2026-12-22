@@ -111,7 +111,7 @@ public static class DesktopPlusNativeSmoke {
     public static Dictionary<string, IntPtr> Windows(int process) {
         var result = new Dictionary<string, IntPtr>();
         EnumWindows((window, data) => { uint owner; GetWindowThreadProcessId(window, out owner);
-            if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); if (text.Length > 0) result[text.ToString()] = window; }
+            if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); if (text.Length > 0) result[text.ToString() == "DesktopPlus M" ? "DesktopPlus" : text.ToString()] = window; }
             return true;
         }, IntPtr.Zero);
         return result;
@@ -122,7 +122,7 @@ public static class DesktopPlusNativeSmoke {
 function Wait-Until([scriptblock]$Condition, [string]$Description, [int]$TimeoutMs = 3000) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while (-not (& $Condition)) {
-        if ($timer.ElapsedMilliseconds -gt $TimeoutMs) { throw "Timed out: $Description" }
+        if ($timer.ElapsedMilliseconds -gt $TimeoutMs) { throw "Timed out: $Description. $script:detail" }
         Start-Sleep -Milliseconds 50
     }
 }
@@ -538,8 +538,11 @@ try {
         Wait-Until { (Height $folder) -eq 48 } 'collapse before hover'
         Wait-Until {
             $saved=Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+            $process.Refresh()
+            $script:detail="saved $([Math]::Round(((Get-Date)-(Get-Item -LiteralPath $settingsFile).LastWriteTime).TotalSeconds,1)) s ago: collapsed=$($saved.Windows[0].IsCollapsed), height=$($saved.Windows[0].Height), title=$($saved.Windows[0].PanelTitle); CPU $($process.TotalProcessorTime.TotalMilliseconds) ms"
             $saved.Windows[0].IsCollapsed -and $saved.Windows[0].Height -eq 48
         } 'saving the collapsed geometry before hover'
+        $script:detail=''
         [void][DesktopPlusNativeSmoke]::SetWindowPos($folder,[IntPtr](-1),0,0,0,0,0x43)
         [void][DesktopPlusNativeSmoke]::SetForegroundWindow($folder)
         [DesktopPlusNativeSmoke]::Expose($folder)

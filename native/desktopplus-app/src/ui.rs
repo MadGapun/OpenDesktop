@@ -408,7 +408,7 @@ fn message(owner: HWND, text: &str) {
         MessageBoxW(
             owner,
             wide(text).as_ptr(),
-            wide("DesktopPlus").as_ptr(),
+            wide(crate::APP_NAME).as_ptr(),
             MB_OK | MB_ICONINFORMATION,
         );
     }
@@ -418,7 +418,7 @@ fn confirm(owner: HWND, text: &str) -> bool {
         MessageBoxW(
             owner,
             wide(text).as_ptr(),
-            wide("DesktopPlus").as_ptr(),
+            wide(crate::APP_NAME).as_ptr(),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         ) == IDYES
     }

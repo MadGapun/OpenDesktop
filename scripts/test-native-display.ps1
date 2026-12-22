@@ -67,7 +67,7 @@ public static class DPDisplayTest {
  [StructLayout(LayoutKind.Sequential)]public struct Point{public int X,Y;}
  [StructLayout(LayoutKind.Sequential)]public struct Scroll{public uint Size,Mask;public int Min,Max;public uint Page;public int Pos,Track;}
  [StructLayout(LayoutKind.Sequential)]public struct Bar{public uint Size;public Rect Area;public int Button,ThumbTop,ThumbBottom,Reserved;[MarshalAs(UnmanagedType.ByValArray,SizeConst=6)]public uint[] State;}
- public static Dictionary<string,IntPtr> Windows(int pid){var a=new Dictionary<string,IntPtr>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==pid){var t=new StringBuilder(512);GetWindowText(h,t,512);if(t.Length>0)a[t.ToString()]=h;}return true;},IntPtr.Zero);return a;}
+ public static Dictionary<string,IntPtr> Windows(int pid){var a=new Dictionary<string,IntPtr>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==pid){var t=new StringBuilder(512);GetWindowText(h,t,512);if(t.Length>0)a[t.ToString()=="DesktopPlus M"?"DesktopPlus":t.ToString()]=h;}return true;},IntPtr.Zero);return a;}
  static string Map(System.Drawing.Bitmap bitmap){
   var text=new StringBuilder();
   for(int y=0;y<bitmap.Height;y++){text.Append("\n    ");for(int x=0;x<bitmap.Width;x++)text.Append(Light(bitmap.GetPixel(x,y)).ToString("X2")).Append(' ');}

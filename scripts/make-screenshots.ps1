@@ -139,8 +139,8 @@ try {
         Wait-Pumping 200
         $windows = [DesktopPlusDemo]::Windows($process.Id)
         if ($timer.ElapsedMilliseconds -gt 10000) { throw "DesktopPlus did not open all sample panels: $($windows.Keys -join ', ')" }
-    } until ($windows.ContainsKey("DesktopPlus") -and $windows.ContainsKey($text.Documents) -and $windows.ContainsKey($text.Photos) -and $windows.ContainsKey($text.Downloads) -and $windows.ContainsKey($text.Favorites))
-    $main = $windows["DesktopPlus"]
+    } until ($windows.ContainsKey("DesktopPlus M") -and $windows.ContainsKey($text.Documents) -and $windows.ContainsKey($text.Photos) -and $windows.ContainsKey($text.Downloads) -and $windows.ContainsKey($text.Favorites))
+    $main = $windows["DesktopPlus M"]
     [void][DesktopPlusDemo]::ShowWindow($main, 0)
     foreach ($name in $text.Documents, $text.Photos, $text.Downloads, $text.Favorites) {
         [void][DesktopPlusDemo]::SetWindowPos($windows[$name], $topmost, 0, 0, 0, 0, 0x53)

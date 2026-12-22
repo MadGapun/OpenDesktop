@@ -1,10 +1,10 @@
-# DesktopPlus
+# DesktopPlus M
 
 **Deine Ordner und Favoriten, direkt auf dem Windows-Desktop.** Kostenlos, quelloffen und rund 3 MB groß.
 
 ![Vier Panels auf dem Desktop: Dokumente, Fotos, Downloads und Favoriten](docs/images/de/01-desktop.png)
 
-> **Original:** DesktopPlus wurde von [Koala280](https://github.com/Koala280/OpenDesktop) entworfen und programmiert. Dies ist die MadGapun-Edition, eine Abwandlung mit kleinen Ergänzungen. [Was ist anders?](FORK.md)
+> **Original:** DesktopPlus wurde von [Koala280](https://github.com/Koala280/OpenDesktop) entworfen und programmiert. DesktopPlus M ist die Edition von MadGapun, eine Abwandlung mit kleinen Ergänzungen. [Was ist anders?](FORK.md)
 
 [English version](README.md) · [Herunterladen](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Anleitung im Wiki](https://github.com/MadGapun/OpenDesktop/wiki) · [Originalprojekt](https://github.com/Koala280/OpenDesktop)
 
@@ -36,15 +36,15 @@ Für Windows 10 und 11 mit 64 Bit.
 
 ## Entfernen
 
-Deinstalliere DesktopPlus in den Windows-Einstellungen unter **Apps**. Hast du Sortierregeln benutzt, bietet die Deinstallation an, vorher ein Backup wiederherzustellen, damit deine Dateien zurück auf den Desktop kommen. Bei der portablen Fassung beendest du das Programm und löschst den Ordner.
+Deinstalliere DesktopPlus M in den Windows-Einstellungen unter **Apps**. Hast du Sortierregeln benutzt, bietet die Deinstallation an, vorher ein Backup wiederherzustellen, damit deine Dateien zurück auf den Desktop kommen. Bei der portablen Fassung beendest du das Programm und löschst den Ordner.
 
 ## Datenschutz
 
-DesktopPlus arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Updates auf, und nur, wenn du das einschaltest oder auf **Jetzt nach Updates suchen** klickst.
+DesktopPlus M arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Updates auf, und nur, wenn du das einschaltest oder auf **Jetzt nach Updates suchen** klickst.
 
 ## Hilfe und Mitmachen
 
-- Ideen und Fehler im Programm: [Originalprojekt](https://github.com/Koala280/OpenDesktop/issues)
+- Fehler und Ideen zu dieser Fassung: [Issues](https://github.com/MadGapun/OpenDesktop/issues)
 - Selbst bauen, Technik, Speicherorte: [docs/TECHNICAL.md](docs/TECHNICAL.md) (Englisch)
 - Alle Versionen: [CHANGELOG.md](CHANGELOG.md)
 
