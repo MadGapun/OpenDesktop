@@ -15,6 +15,7 @@ First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.
 - Check and install updates only from the releases of this edition (MadGapun/OpenDesktop), so that neither project replaces the other one.
 - Number releases of this edition from 100 in the last position to keep them apart from the original versions.
 - Create releases as drafts. Publishing is a separate manual step.
+- Add a voluntary sponsor link for DesktopPlus M to the repository and both start pages.
 
 ### Fixed
 

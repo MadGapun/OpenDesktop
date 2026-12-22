@@ -13,6 +13,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Updates | Downloads werden auch unter dem Namen OpenDesktop akzeptiert | GitHub nennt sie seit der Umbenennung so, das Original lehnt sie ab | ja, `fix/updater-after-rename` |
 | 2.3.100 | Updates | Neue Versionen kommen nur aus `MadGapun/OpenDesktop` | Sonst könnte eine Version die andere überschreiben | nein, nur hier |
 | 2.3.100 | Versionsnummer | Die letzte Stelle beginnt bei 100 | Man sieht sofort, welche Fassung läuft | nein, nur hier |
+| 2.3.100 | Sponsoring | Sponsor-Knopf und Kaffee-Link für DesktopPlus M | Freiwillige Unterstützung, geht nicht an den Urheber des Originals | nein, nur hier |
 | 2.3.100 | Veröffentlichung | Versionen entstehen als Entwurf, freigegeben wird von Hand | Erst ansehen, dann veröffentlichen | nein, nur hier |
 | 2.3.100 | Startseite und Doku | Startseite für Laien (EN, DE) mit Bildern, Technik in `docs/TECHNICAL.md` | Zuerst sehen, was das Programm tut | noch offen |
 | 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1` und `scripts/make-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
