@@ -25,9 +25,18 @@ jobs:
       - name: Build
         run: cargo build --locked --release -p desktopplus
 
-      - name: Set screen size
+      - name: Set screen size and enable thumbnails
         shell: pwsh
-        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          # Windows Server shows icons instead of thumbnails by default.
+          foreach ($key in "Explorer\Advanced", "Policies\Explorer") {
+            $path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\$key"
+            New-Item -Path $path -Force -ErrorAction SilentlyContinue | Out-Null
+            New-ItemProperty -Path $path -Name $(if ($key -like "Policies*") { "DisableThumbnails" } else { "IconsOnly" }) -Value 0 -PropertyType DWord -Force | Out-Null
+          }
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
 
       - name: Create screenshots
         shell: powershell

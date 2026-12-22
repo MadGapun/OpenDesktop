@@ -10,7 +10,8 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $output = Join-Path (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName $Language
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-$root = Join-Path ([IO.Path]::GetTempPath()) ("DesktopPlusDemo-" + [Guid]::NewGuid().ToString("N"))
+$root = Join-Path $env:SystemDrive "DesktopPlus-Demo"
+if (Test-Path -LiteralPath $root) { throw "The sample folder $root already exists." }
 
 $text = if ($Language -eq "de") {
     @{ Documents = "Dokumente"; Projects = "Projekte"; Photos = "Fotos"; Favorites = "Favoriten"; Downloads = "Downloads"
@@ -144,7 +145,7 @@ try {
     foreach ($name in $text.Documents, $text.Photos, $text.Downloads, $text.Favorites) {
         [void][DesktopPlusDemo]::SetWindowPos($windows[$name], $topmost, 0, 0, 0, 0, 0x53)
     }
-    Wait-Pumping 3500
+    Wait-Pumping 6000
     Save-Area "01-desktop.png" 0 0 1600 820
     foreach ($name in $text.Documents, $text.Photos, $text.Downloads, $text.Favorites) { [void][DesktopPlusDemo]::ShowWindow($windows[$name], 0) }
     [void][DesktopPlusDemo]::SetWindowPos($main, $topmost, 200, 40, 1200, 740, 0x50)
