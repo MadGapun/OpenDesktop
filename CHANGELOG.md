@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop.
+
 ## [2.3.0] - 2026-11-16
 
 ### Added
