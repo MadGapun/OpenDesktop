@@ -89,6 +89,34 @@ public static class DPLife {
         EnumWindows((window, data) => { var view = FindWindowEx(window, IntPtr.Zero, "SHELLDLL_DefView", null); if (view == IntPtr.Zero) return true; result = view; return false; }, IntPtr.Zero);
         return result;
     }
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr process, IntPtr address, IntPtr size, uint type, uint protection);
+    [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr process, IntPtr address, IntPtr size, uint type);
+    [DllImport("kernel32.dll")] static extern bool WriteProcessMemory(IntPtr process, IntPtr address, byte[] data, IntPtr size, IntPtr written);
+    [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] data, IntPtr size, IntPtr read);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
+    // Names and places of the icons. The list belongs to Explorer, so the answers have to be read from its memory.
+    public static Dictionary<string, Rect> Icons() {
+        var result = new Dictionary<string, Rect>(); var list = DesktopIcons();
+        uint owner; GetWindowThreadProcessId(list, out owner);
+        var process = OpenProcess(0x38, false, owner);
+        var memory = VirtualAllocEx(process, IntPtr.Zero, (IntPtr)4096, 0x3000, 4);
+        try {
+            var origin = new Point(); ClientToScreen(list, ref origin);
+            var count = (int)Send(list, 0x1004, IntPtr.Zero, IntPtr.Zero);
+            for (var index = 0; index < count; index++) {
+                var item = new byte[80]; BitConverter.GetBytes((long)memory + 1024).CopyTo(item, 24); BitConverter.GetBytes(512).CopyTo(item, 32);
+                WriteProcessMemory(process, memory, item, (IntPtr)80, IntPtr.Zero);
+                var length = (int)Send(list, 0x1073, (IntPtr)index, memory);
+                var text = new byte[1024]; ReadProcessMemory(process, memory + 1024, text, (IntPtr)1024, IntPtr.Zero);
+                var area = new byte[16]; area[0] = 1; WriteProcessMemory(process, memory, area, (IntPtr)16, IntPtr.Zero);
+                Send(list, 0x100E, (IntPtr)index, memory); ReadProcessMemory(process, memory, area, (IntPtr)16, IntPtr.Zero);
+                result[Encoding.Unicode.GetString(text, 0, Math.Max(0, length) * 2)] = new Rect { Left = origin.X + BitConverter.ToInt32(area, 0), Top = origin.Y + BitConverter.ToInt32(area, 4), Right = origin.X + BitConverter.ToInt32(area, 8), Bottom = origin.Y + BitConverter.ToInt32(area, 12) };
+            }
+        } finally { VirtualFreeEx(process, memory, IntPtr.Zero, 0x8000); CloseHandle(process); }
+        return result;
+    }
     public static IntPtr DesktopIcons() { return FindWindowEx(DesktopView(), IntPtr.Zero, "SysListView32", null); }
     public static Rect Bounds(IntPtr window) { Rect rect; GetWindowRect(window, out rect); return rect; }
     public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2); }
@@ -1013,7 +1041,7 @@ switch ($Suite) {
     "Desktop" {
         # Real drags from the real desktop: what comes from there moves into the panel.
         Reset-Data
-        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+        Add-Type -AssemblyName System.Drawing
         $public = [Environment]::GetFolderPath("CommonDesktopDirectory")
         foreach ($place in $desktop, $public) { Get-ChildItem -LiteralPath $place -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force }
         $kept = Join-Path $storage ".DesktopItems"
@@ -1049,10 +1077,7 @@ switch ($Suite) {
             }
             if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -ne 1) { throw "Nothing selected in $Title" }
         }
-        function Get-Icon([string]$Name) {
-            $root = [Windows.Automation.AutomationElement]::FromHandle([DPLife]::DesktopIcons())
-            $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$Name*" } | Select-Object -First 1
-        }
+        function Get-Icon([string]$Name) { ([DPLife]::Icons().GetEnumerator() | Where-Object { $_.Key -like "$Name*" } | Select-Object -First 1).Value }
         function Drag($From, $To, [byte[]]$Keys = @()) {
             [DPLife]::Move($From[0], $From[1]); Start-Sleep -Milliseconds 200
             [DPLife]::Button($true); Start-Sleep -Milliseconds 150
@@ -1066,17 +1091,10 @@ switch ($Suite) {
         }
         function Drag-Icon([string]$Name, [string]$Panel, [byte[]]$Keys = @()) {
             try { Wait-For { Get-Icon $Name } "icon $Name on the desktop" 20 }
-            catch {
-                $list = [DPLife]::DesktopIcons()
-                Write-Host "  Icons: $([DPLife]::Send($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)), window $list '$([DPLife]::Describe($list))' visible $([DPLife]::IsWindowVisible($list)), at $([DPLife]::Place($list))"
-                $all = [Windows.Automation.AutomationElement]::FromHandle($list).FindAll([Windows.Automation.TreeScope]::Subtree, [Windows.Automation.Condition]::TrueCondition)
-                foreach ($entry in $all) { Write-Host "  $($entry.Current.ControlType.ProgrammaticName) '$($entry.Current.Name)' $($entry.Current.BoundingRectangle)" }
-                Write-Host "  Files: $((Get-ChildItem -LiteralPath $desktop, $public -Force).FullName -join '; ')"
-                throw
-            }
+            catch { [DPLife]::Icons().GetEnumerator() | ForEach-Object { Write-Host "  Icon '$($_.Key)' at $($_.Value.Left),$($_.Value.Top)" }; throw }
             Start-Sleep -Seconds 1
-            $box = (Get-Icon $Name).Current.BoundingRectangle; $to = Middle $Panel
-            $from = @([int]($box.Left + $box.Width / 2), [int]($box.Top + [Math]::Min(24, $box.Height / 2)))
+            $box = Get-Icon $Name; $to = Middle $Panel
+            $from = @([int](($box.Left + $box.Right) / 2), [int](($box.Top + $box.Bottom) / 2))
             if ([DPLife]::At($to[0], $to[1]) -ne (Get-Named $app.Id $Panel)) { throw "Panel $Panel is covered by $([DPLife]::Describe([DPLife]::At($to[0], $to[1])))" }
             Drag $from $to $Keys
         }
