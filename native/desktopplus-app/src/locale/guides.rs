@@ -539,7 +539,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ),
     (
         "Should the panel stay firmly in place?",
-        "Soll das Panel fest an seinem Platz bleiben?",
+        "Soll das Panel fest stehen bleiben?",
         "Vai fiksēt paneļa vietu?",
     ),
     (
@@ -568,9 +568,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "To var pārvietot aiz virsraksta",
     ),
     (
-        "Which panel should get another folder?",
-        "Welches Panel bekommt noch einen Ordner?",
-        "Kuram panelim pievienot vēl vienu mapi?",
+        "Which panel gets another folder?",
+        "Welches Panel bekommt den Ordner?",
+        "Kuram panelim pievienot mapi?",
     ),
     (
         "It appears as a tab at the top of the panel.",
@@ -658,8 +658,8 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Fons",
     ),
     (
-        "How should the background of panels look?",
-        "Wie soll der Hintergrund der Panels aussehen?",
+        "How should panel backgrounds look?",
+        "Wie soll der Hintergrund aussehen?",
         "Kādam jābūt paneļu fonam?",
     ),
     (
@@ -963,8 +963,8 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Atver dublējumu sarakstu",
     ),
     (
-        "Which keys should show and hide all panels?",
-        "Welche Tasten zum Ein- und Ausblenden?",
+        "Which keys show and hide panels?",
+        "Welche Tasten zum Ausblenden?",
         "Taustiņi paneļu rādīšanai un slēpšanai?",
     ),
     (
@@ -973,9 +973,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Tā darbvirsma ir brīva sekundes laikā, un tikpat ātri viss ir atpakaļ.",
     ),
     (
-        "Which keys should bring panels to the front?",
+        "Which keys bring panels to the front?",
         "Welche Tasten holen Panels nach vorn?",
-        "Taustiņi paneļu parādīšanai priekšplānā?",
+        "Taustiņi paneļu izcelšanai?",
     ),
     (
         "As long as you hold these keys, your panels lie in front of all other windows.",
@@ -988,7 +988,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Aizvēršanas poga",
     ),
     (
-        "What should the X of the main window do?",
+        "What should the window's X do?",
         "Was soll das X am Hauptfenster tun?",
         "Ko darīt galvenā loga pogai X?",
     ),

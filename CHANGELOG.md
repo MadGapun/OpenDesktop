@@ -13,6 +13,12 @@ All notable changes to this project will be documented in this file.
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
 
+### Fixed
+
+- Open the main window in the size that fits the scaling of the screen, and never larger than the room beside the taskbar. On small screens "Next" lay below it. (#66)
+- Go on with every click on "Next" in the assistant, however quickly it follows. A double click never confirms the summary. (#67)
+- Show the texts of the assistant completely in narrow windows. (#68)
+
 ## [2.3.101] - 2026-12-23
 
 New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.

@@ -82,6 +82,42 @@ fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
     bounds
 }
 
+/// The first size of the main window, for the scaling of its monitor and never
+/// larger than the room beside the taskbar.
+fn opening_bounds(bounds: RECT, dpi: u32, work: RECT) -> RECT {
+    let scale = |value: i32| value * dpi.max(96) as i32 / 96;
+    fit_panel_bounds(
+        RECT {
+            right: bounds.left + scale(1020),
+            bottom: bounds.top + scale(720),
+            ..bounds
+        },
+        work,
+    )
+}
+fn fit_main_window(main: HWND) {
+    unsafe {
+        let mut bounds = RECT::default();
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of_val(&info) as u32;
+        if GetWindowRect(main, &mut bounds) == 0
+            || GetMonitorInfoW(MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST), &mut info) == 0
+        {
+            return;
+        }
+        let bounds = opening_bounds(bounds, GetDpiForWindow(main), info.rcWork);
+        SetWindowPos(
+            main,
+            null_mut(),
+            bounds.left,
+            bounds.top,
+            bounds.right - bounds.left,
+            bounds.bottom - bounds.top,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
+}
+
 fn resized_panel_bounds(mut bounds: RECT, height: i32, work: RECT) -> RECT {
     if (bounds.bottom - work.bottom).abs() <= 2 {
         bounds.top = work.bottom - height;
@@ -284,6 +320,7 @@ pub fn run(
             .with(|message| message.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr())));
         theme_frame(main);
         dashboard::create(main);
+        fit_main_window(main);
         let worker = Worker::start(main as usize, store.data.join("SearchIndex"));
         let mut tray: NOTIFYICONDATAW = std::mem::zeroed();
         tray.cbSize = std::mem::size_of_val(&tray) as u32;

@@ -162,6 +162,8 @@ function Send-Keys([byte[]]$Keys, [scriptblock]$While = {}) {
 }
 # Clicks a card or button of the current page by its visible name.
 function Click-Page([string]$Name) {
+    # A double click on "Next" must not confirm the summary, so these need a click of their own.
+    if ($Name -in "Jetzt einrichten", "Set up now", "Zur $([char]0xDC)bersicht") { Start-Sleep -Milliseconds 800 }
     foreach ($attempt in 1..4) {
         $entry = Get-PageItems | Where-Object { $_.Class -eq "Button" -and (Get-Caption $_) -eq $Name } | Select-Object -First 1
         if ($entry) { Click-Entry $entry; return }
@@ -336,6 +338,11 @@ function Test-Introduction {
     Click-Navigation "Allgemein"; Start-Sleep -Milliseconds 600; Save-Picture "Allgemein"
     $show = [Walk]::Children((Get-Main).Handle) | Where-Object { $_.Class -eq "Button" -and $_.Text -eq "Einführung anzeigen" } | Select-Object -First 1
     if (-not $show) { throw "General has no button for the introduction" }
+    # The button is further down on this page.
+    $middle = (Get-Main).Area; Move-Pointer ([int](($middle.Left + $middle.Right) / 2)) ([int](($middle.Top + $middle.Bottom) / 2))
+    foreach ($turn in 1..12) { [Walk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+    Start-Sleep -Milliseconds 500; Save-Picture "Allgemein unten"
+    $show = [Walk]::Children((Get-Main).Handle) | Where-Object { $_.Class -eq "Button" -and $_.Text -eq "Einführung anzeigen" } | Select-Object -First 1
     Click-Entry $show
     Wait-Title "Dein erstes Panel"
     Click-Page "Dokumente"; Wait-Title "Das ist dein Panel"
@@ -359,7 +366,7 @@ function Test-Introduction {
     Save-Picture "Einfuehrung 3" -Screen
     Click-Page "Weiteres Panel anlegen"; Wait-Title "Dein erstes Panel"
     Click-Page "Downloads"; Wait-Title "Das ist dein Panel"; Test-Area "Downloads"
-    Click-Page "Weiter"; Click-Page "Zur Übersicht"
+    Click-Page "Weiter"; Wait-Title "Geschafft!"; Click-Page "Zur Übersicht"
     Check-Until { -not (Get-Page) } "The introduction ends in the overview"
     Save-Picture "Uebersicht nach Einfuehrung" -Screen
     Check-Until { @((Read-Settings).Windows).Count -eq 2 } "Both panels are saved"
@@ -389,7 +396,7 @@ function Test-Topics {
     [void](Invoke-Topic "Neues Panel anlegen" @{ "Was soll das Panel zeigen?" = "Papierkorb" })
     Check-Until { (Get-Saved "Papierkorb").PanelType -eq "RecycleBin" } "The Recycle Bin panel exists"; Test-Area "Papierkorb"
 
-    [void](Invoke-Topic "Ein Panel anpassen" @{ "Welches Panel möchtest du anpassen?" = "Projekte"; "Wie sollen deine Dateien aussehen?" = "Vorschaubilder"; "Wie möchtest du Dateien öffnen?" = "Ein Klick"; "Soll das Panel immer offen sein?" = "Eingeklappt"; "Soll das Panel fest an seinem Platz bleiben?" = "Ja" })
+    [void](Invoke-Topic "Ein Panel anpassen" @{ "Welches Panel möchtest du anpassen?" = "Projekte"; "Wie sollen deine Dateien aussehen?" = "Vorschaubilder"; "Wie möchtest du Dateien öffnen?" = "Ein Klick"; "Soll das Panel immer offen sein?" = "Eingeklappt"; "Soll das Panel fest stehen bleiben?" = "Ja" })
     Check-Until { $saved = Get-Saved "Projekte"; $saved.ViewMode -eq "photos" -and $saved.OpenItemsOnSingleClick -and $saved.IsCollapsed -and $saved.ExpandOnHover -and $saved.MovementMode -eq "locked" } "View, click, folding and fixed position are saved"
     Click-Navigation "Übersicht"; Hide-Pointer; Start-Sleep -Milliseconds 800
     $folded = (Get-Panel "Projekte").Area
@@ -400,18 +407,18 @@ function Test-Topics {
     Check-Until { (Get-Panel "Projekte").Area.Height -gt 200 } "It unfolds when the pointer is on it"
     Hide-Pointer
     Check-Until { (Get-Panel "Projekte").Area.Height -lt 120 } "It folds again when the pointer leaves"
-    [void](Invoke-Topic "Ein Panel anpassen" @{ "Welches Panel möchtest du anpassen?" = "Projekte"; "Soll das Panel immer offen sein?" = "Immer offen"; "Soll das Panel fest an seinem Platz bleiben?" = "Nein" })
+    [void](Invoke-Topic "Ein Panel anpassen" @{ "Welches Panel möchtest du anpassen?" = "Projekte"; "Soll das Panel immer offen sein?" = "Immer offen"; "Soll das Panel fest stehen bleiben?" = "Nein" })
     Check-Until { $saved = Get-Saved "Projekte"; -not $saved.IsCollapsed -and -not $saved.ExpandOnHover -and $saved.MovementMode -ne "locked" -and $saved.ViewMode -eq "photos" } "The panel is open and movable again and keeps its view"
     Check ((Get-Panel "Projekte").Area.Height -gt 200) "The panel has its old height"
 
-    [void](Invoke-Topic "Ordner als Tab hinzufügen" @{ "Welches Panel bekommt noch einen Ordner?" = "Downloads"; "Welcher Ordner soll es sein?" = "Dokumente" })
+    [void](Invoke-Topic "Ordner als Tab hinzufügen" @{ "Welches Panel bekommt den Ordner?" = "Downloads"; "Welcher Ordner soll es sein?" = "Dokumente" })
     Check-Until { @((Get-Saved "Downloads").Tabs).Count -eq 2 } "The panel has a second tab"
 
     [void](Invoke-Topic "Mit Dateien im Panel arbeiten")
     Click-Page "Zur Übersicht"
     Check-Until { -not (Get-Page) } "The explanation ends in the overview"
 
-    [void](Invoke-Topic "Aussehen ändern" @{ "Welche Farben gefallen dir?" = "Tageslicht"; "Wie soll der Hintergrund der Panels aussehen?" = "Deckend (ohne Transparenz)"; "Wie groß soll die Schrift sein?" = "Groß"; "Sollen Panels runde Ecken haben?" = "Nein" })
+    [void](Invoke-Topic "Aussehen ändern" @{ "Welche Farben gefallen dir?" = "Tageslicht"; "Wie soll der Hintergrund aussehen?" = "Deckend (ohne Transparenz)"; "Wie groß soll die Schrift sein?" = "Groß"; "Sollen Panels runde Ecken haben?" = "Nein" })
     Check-Until { $look = (Read-Settings).Appearance; $look.GlassMode -eq "solid" -and $look.ItemFontSize -eq 18 -and -not $look.RoundedCorners } "Background, text size and corners are saved"
     Click-Navigation "Darstellung"; Start-Sleep -Milliseconds 900; Save-Picture "Darstellung danach"
 
@@ -454,7 +461,7 @@ function Test-Topics {
     [void](Send-Keys @(0x1B)); Start-Sleep -Milliseconds 800
     Save-Picture "Sicherungen danach"
 
-    [void](Invoke-Topic "Tastenkürzel wählen" @{ "Welche Tasten zum Ein- und Ausblenden?" = "Strg + Alt + D"; "Welche Tasten holen Panels nach vorn?" = "Strg + Alt + V" })
+    [void](Invoke-Topic "Tastenkürzel wählen" @{ "Welche Tasten zum Ausblenden?" = "Strg + Alt + D"; "Welche Tasten holen Panels nach vorn?" = "Strg + Alt + V" })
     Check-Until { $keys = (Read-Settings).GlobalShortcuts; $keys.HidePanelsHotkey -eq "Ctrl + Alt + D" -and $keys.ForegroundPanelsHotkey -eq "Ctrl + Alt + V" } "The shortcuts are saved"
     [void](Send-Keys @(0x11, 0x12, 0x44)); Check-Until { -not (Get-Panel "Projekte") } "The new shortcut hides the panels"
     [void](Send-Keys @(0x11, 0x12, 0x44)); Check-Until { Get-Panel "Projekte" } "The new shortcut shows them again"
@@ -468,7 +475,7 @@ function Test-Topics {
     [void](Invoke-Topic "Sprache wählen" @{ "Welche Sprache möchtest du?" = "English" })
     Check-Until { (Read-Settings).Language -eq "en" } "The language is saved"
     Click-Page "Set up something else"; Wait-Title "What can I help you with?"; Click-Page "Choose the language"; Click-Page "Next"
-    Click-Page "Deutsch"; Click-Page "Next"; Click-Page "Set up now"; Wait-Title "Geschafft!"
+    Click-Page "Deutsch"; Click-Page "Next"; Wait-Title "Is everything right?"; Click-Page "Set up now"; Wait-Title "Geschafft!"
     Check-Until { (Read-Settings).Language -eq "de" } "The way back to German works from the English assistant"
 
     # The X of the main window follows the answer given above.

@@ -43,6 +43,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.101 | Bedienung | Fehlende Übersetzungen, Datum und Uhrzeit bei Backups, Layouts löschen, „Strg“ und „Umschalt“ in Tastenkürzeln | Beim Schreiben der Anleitungen gefunden | ja, noch ohne Zweig |
 | nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
 | nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
+| nächste | Bedienung | Das Hauptfenster öffnet passend zur Skalierung und nie größer als der freie Bildschirm | Auf kleinen Bildschirmen lag der untere Rand unter der Taskleiste | ja, noch ohne Zweig |
 
 „nächste“ meint die Version nach 2.3.101.
 

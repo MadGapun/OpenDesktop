@@ -108,6 +108,8 @@ The optional `scripts/test-native-ui.ps1` suite creates isolated fixture folders
 
 The optional `scripts/test-native-display.ps1` suite checks DirectWrite, original multi-resolution shortcut icons, zoom limits and persistence, text selection, scrollbar dragging and grip resizing/auto-fit. It writes screenshots and a report under `artifacts/display-tests/`.
 
+`scripts/test-guides.ps1` walks through the introduction and every topic of the assistant in German like a new user, with real mouse clicks, checks what was really set up, and repeats all pages on small screens and with high scaling. It replaces the settings of the current user, so it runs only on GitHub, as the suite `Guides` of the workflow `Verify`. With `log_pictures` the log contains every picture. When a question or its answers change, change them there, too.
+
 See [DEPLOYMENT.md](../DEPLOYMENT.md) for installer and signing options, [CONTRIBUTING.md](../CONTRIBUTING.md) for development, and [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md) for signing policy. Local builds are unsigned unless signing is explicitly configured.
 
 To replace an installed WPF version, use the tested-release migration procedure in [DEPLOYMENT.md](../DEPLOYMENT.md#replace-an-existing-wpf-installation-with-the-native-app). It uninstalls the old application, removes its scheduled startup task, preserves native settings and user files, and installs and starts the standalone Rust release with Windows startup enabled.
