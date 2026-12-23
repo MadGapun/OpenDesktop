@@ -1025,7 +1025,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     (
         "Install updates automatically?",
         "Updates automatisch installieren?",
-        "Vai atjauninājumus instalēt automātiski?",
+        "Vai atjaunināt automātiski?",
     ),
     (
         "New versions then come by themselves.",
