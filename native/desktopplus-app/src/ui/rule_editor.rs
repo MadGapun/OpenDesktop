@@ -196,7 +196,7 @@ pub fn show(
         }
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, &mut data as *mut State<'_> as isize);
         child(hwnd, "STATIC", "Rule name", 900, 0);
-        styled::edit(hwnd, &rule.rule_name, NAME);
+        styled::edit(hwnd, &rule.label(), NAME);
         styled::check(hwnd, "Enabled", ENABLED, rule.enabled);
         for (i, title) in TYPE_LABELS.iter().enumerate() {
             button(hwnd, title, TYPES + i as u16);

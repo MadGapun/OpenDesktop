@@ -386,6 +386,27 @@ impl Default for SortRule {
         }
     }
 }
+impl SortRule {
+    /// The visible name. Included rules follow the language until they are renamed.
+    /// The stored name and the target folder stay the same.
+    pub fn label(&self) -> String {
+        let included = self.is_built_in
+            && default_rules()
+                .iter()
+                .any(|rule| rule.rule_id == self.rule_id && rule.rule_name == self.rule_name);
+        if !included {
+            return self.rule_name.clone();
+        }
+        // "Shortcuts" also means keyboard shortcuts, so the rule has its own phrase.
+        let phrase = format!("Rule: {}", self.rule_name);
+        let label = crate::locale::text(&phrase);
+        if label == phrase {
+            crate::locale::text(&self.rule_name)
+        } else {
+            label
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct AutoSort {
