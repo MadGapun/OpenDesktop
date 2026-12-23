@@ -43,7 +43,8 @@ impl Row {
         Some(Self::new(path, &metadata, extensions))
     }
     fn new(path: PathBuf, metadata: &fs::Metadata, extensions: bool) -> Self {
-        let name = if extensions || metadata.is_dir() {
+        let shown = extensions && hidden_extension(&path).is_none();
+        let name = if shown || metadata.is_dir() {
             path.file_name().unwrap_or(path.as_os_str())
         } else {
             path.file_stem()
@@ -78,6 +79,14 @@ impl Row {
             )
         })
     }
+}
+
+/// The extension of a shortcut. Windows never shows it, not even when file
+/// extensions are switched on.
+pub fn hidden_extension(path: &Path) -> Option<&str> {
+    path.extension()?.to_str().filter(|extension| {
+        extension.eq_ignore_ascii_case("lnk") || extension.eq_ignore_ascii_case("url")
+    })
 }
 
 pub enum Job {
@@ -1087,6 +1096,24 @@ mod tests {
             }
         }
         fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn shortcuts_are_shown_like_on_the_desktop() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        fs::create_dir_all(root.join("Folder.lnk")).unwrap();
+        for name in ["Editor 2.0.lnk", "Web.URL", "report.txt"] {
+            fs::write(root.join(name), "").unwrap();
+        }
+        let shown = |name: &str, extensions| {
+            String::from_utf16_lossy(&Row::read(root.join(name), extensions).unwrap().name)
+        };
+        let names = [true, false].map(|extensions| {
+            ["Editor 2.0.lnk", "Web.URL", "report.txt", "Folder.lnk"]
+                .map(|name| shown(name, extensions))
+        });
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(names[0], ["Editor 2.0", "Web", "report.txt", "Folder.lnk"]);
+        assert_eq!(names[1], ["Editor 2.0", "Web", "report", "Folder.lnk"]);
     }
     #[test]
     #[ignore = "measurement: cargo test --release listing_speed -- --ignored --nocapture"]

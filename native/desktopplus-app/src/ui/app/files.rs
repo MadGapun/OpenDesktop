@@ -1,5 +1,15 @@
 //! Rules for file commands inside a panel.
 use super::*;
+use crate::worker::hidden_extension;
+
+/// The name to edit. Shortcuts are named as the panel shows them.
+pub(super) fn editable_name(path: &Path) -> String {
+    let name = match hidden_extension(path) {
+        Some(_) if !path.is_dir() => path.file_stem(),
+        _ => path.file_name(),
+    };
+    name.unwrap_or_default().to_string_lossy().into_owned()
+}
 
 /// The new path of an item, or why the name cannot be used.
 pub(super) fn renamed(path: &Path, name: &str) -> Result<PathBuf, String> {
@@ -7,6 +17,17 @@ pub(super) fn renamed(path: &Path, name: &str) -> Result<PathBuf, String> {
     if name.is_empty() || name.contains(['\\', '/', ':']) || name == "." || name == ".." {
         return Err("Enter a valid filename.".into());
     }
+    // A shortcut without its extension would no longer open anything.
+    let name = &match hidden_extension(path) {
+        Some(extension)
+            if !path.is_dir()
+                && !hidden_extension(Path::new(name))
+                    .is_some_and(|typed| typed.eq_ignore_ascii_case(extension)) =>
+        {
+            format!("{name}.{extension}")
+        }
+        _ => name.to_owned(),
+    };
     let target = path.with_file_name(name);
     // Windows finds the item itself when only upper and lower case differ.
     let same = path
@@ -54,6 +75,22 @@ mod tests {
         for name in ["", " ", ".", "..", "a/b", "a\\b", "c:d"] {
             assert!(renamed(Path::new("C:\\a.txt"), name).is_err(), "{name}");
         }
+    }
+    #[test]
+    fn a_renamed_shortcut_stays_a_shortcut() {
+        let path = Path::new("C:\\Missing\\Editor.lnk");
+        for (name, expected) in [
+            ("Notes", "Notes.lnk"),
+            ("Notes 2.0", "Notes 2.0.lnk"),
+            ("Notes.LNK", "Notes.LNK"),
+        ] {
+            assert_eq!(renamed(path, name).unwrap(), path.with_file_name(expected));
+        }
+        assert_eq!(editable_name(path), "Editor");
+        assert!(renamed(path, " ").is_err());
+        let text = Path::new("C:\\Missing\\a.txt");
+        assert_eq!(editable_name(text), "a.txt");
+        assert_eq!(renamed(text, "b").unwrap(), text.with_file_name("b"));
     }
     #[test]
     fn commands_that_need_a_real_folder_are_limited_to_folder_panels() {
