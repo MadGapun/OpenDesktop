@@ -33,6 +33,7 @@ struct State<'a> {
     embedded: Option<u16>,
     title: String,
     subtitle: String,
+    accept: &'static str,
 }
 fn state(hwnd: HWND) -> *mut State<'static> {
     unsafe { GetPropW(hwnd, STATE.as_ptr()) as _ }
@@ -59,6 +60,7 @@ pub fn embed(
         embedded: Some(command),
         title: crate::locale::text(title),
         subtitle: crate::locale::text("Make it work your way."),
+        accept: "Save",
     });
     unsafe {
         let instance = GetModuleHandleW(null());
@@ -172,6 +174,17 @@ pub fn show(
     pages: Vec<Page>,
     validate: &Validator<'_>,
 ) -> Option<Answer> {
+    show_with(owner, title, subtitle, pages, "Save", validate)
+}
+/// Like `show`, with another caption for the button that accepts the form.
+pub fn show_with(
+    owner: HWND,
+    title: &str,
+    subtitle: &str,
+    pages: Vec<Page>,
+    accept: &'static str,
+    validate: &Validator<'_>,
+) -> Option<Answer> {
     unsafe {
         let mut fields = Vec::new();
         let mut groups = Vec::new();
@@ -193,6 +206,7 @@ pub fn show(
             embedded: None,
             title: crate::locale::text(title),
             subtitle: subtitle.into(),
+            accept,
         };
         let instance = GetModuleHandleW(null());
         let class = wide("DesktopPlus.Rust.PanelSettings");
@@ -345,7 +359,7 @@ fn create_controls(hwnd: HWND, data: &State<'_>) {
                 }
             }
         }
-        button(hwnd, "Save", IDOK as u16);
+        button(hwnd, data.accept, IDOK as u16);
         button(hwnd, "Cancel", IDCANCEL as u16);
         child(hwnd, "STATIC", "", 802, 0);
         layout_form(hwnd);
