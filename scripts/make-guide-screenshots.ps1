@@ -460,9 +460,9 @@ Try-Picture "restore" {
     $page = Get-Item $main 1128
     Click (Get-Item $page 405); Pause-Step 1500
     Write-Host "  Windows after switching on: $(([Guide]::Windows() | Where-Object Text | ForEach-Object { "[$($_.Class)] $($_.Text)" }) -join '; ')"
-    # Only new items are sorted automatically.
+    # Only new items are sorted, once they have not changed for 30 seconds.
     [IO.File]::WriteAllBytes($file, (New-Object byte[] 4000))
-    [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 30)
+    [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 120)
     Write-Host "  Sorted. Settings: $(Get-Automatic)"
     Click (Get-Item $page 405); Pause-Step 1500
     Write-Host "  Switched off. Settings: $(Get-Automatic)"
@@ -472,9 +472,9 @@ Try-Picture "restore" {
     $question = (Wait-For { [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" -and $_.Process -eq (Get-Process DesktopPlus).Id } | Select-Object -First 1 } "restore question").Handle
     Click (Get-Item $question 6)
     $timer = [Diagnostics.Stopwatch]::StartNew()
-    while ($timer.Elapsed.TotalSeconds -lt 20) {
+    while ($timer.Elapsed.TotalSeconds -lt 45) {
         Write-Host "  $([int]$timer.Elapsed.TotalSeconds) s after restoring: on the desktop $(Test-Path -LiteralPath $file)"
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds 5
     }
     Write-Host "  Settings: $(Get-Automatic)"
     if (-not (Test-Path -LiteralPath $file)) { throw "The restored file was moved away again" }
