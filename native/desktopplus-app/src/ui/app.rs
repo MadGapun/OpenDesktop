@@ -1,6 +1,8 @@
 use super::*;
+mod assistant_flows;
 mod behavior;
 mod files;
+mod first_panel;
 mod preferences;
 mod rules;
 mod tabs;
@@ -326,6 +328,9 @@ pub fn run(
             app.open_panel(&panel)?;
         }
         app.update_main();
+        if app.introduction_due() {
+            app.open_introduction()?;
+        }
         app.configure();
         app.register_hotkeys();
         app.configure_updates();
@@ -1481,6 +1486,8 @@ impl App {
     }
     fn event(&mut self, event: Event) -> Result<(), String> {
         match event {
+            Event::Assistant(action) => self.assistant_action(action)?,
+            Event::Introduction(action) => self.introduction_action(action)?,
             Event::SortRules(action) => self.sort_rule_action(action)?,
             Event::PreferenceSaved(command, answer) => self.save_preference(command, answer)?,
             Event::PreferenceCancelled(command) => {
@@ -1668,6 +1675,7 @@ impl App {
                 if self.windows.contains_key(&hwnd) {
                     self.capture_geometry();
                     self.changed();
+                    self.observe_introduction(hwnd);
                 }
             }
             Event::Search(hwnd) => {
@@ -2090,7 +2098,20 @@ impl App {
             }
             TOGGLE => self.toggle(),
             EXIT => self.exiting = true,
-            OVERVIEW => dashboard::select(self.main, OVERVIEW),
+            OVERVIEW if self.introduction_due() => {
+                if introduction::page(self.main).is_null() {
+                    self.open_introduction()?;
+                }
+            }
+            OVERVIEW => {
+                self.leave_guides();
+                dashboard::select(self.main, OVERVIEW);
+            }
+            ASSISTANT => self.open_assistant(None)?,
+            INTRODUCTION => {
+                self.open_introduction()?;
+                introduction::focus(introduction::page(self.main));
+            }
             GENERAL | THEMES | SHORTCUTS => self.open_preference(command)?,
             LAYOUT_BUILDER => {
                 if self.panel_index(hwnd).is_some() {
@@ -2597,6 +2618,8 @@ impl App {
                 form::relabel(control(self.main, dashboard::form_id(*command)));
             }
         }
+        introduction::refresh(introduction::page(self.main));
+        self.refresh_assistant();
         for hwnd in self.windows.keys() {
             for (id, caption) in [
                 (UP, "Parent folder"),
@@ -2677,6 +2700,8 @@ impl App {
                 form::restyle(control(self.main, dashboard::form_id(*command)));
             }
         }
+        introduction::restyle(introduction::page(self.main));
+        assistant::restyle(assistant::page(self.main));
         for hwnd in self.windows.keys() {
             if let Some(index) = self.panel_index(*hwnd) {
                 VIEWS.with(|views| {
@@ -2713,32 +2738,12 @@ impl App {
                     "Save layout",
                     vec![Field::Text("Layout name".into(), "My layout".into())],
                 ) {
-                    self.capture_geometry();
-                    let layout = Layout {
-                        name: values[0].clone(),
-                        panels: self.settings.windows.clone(),
-                        appearance: self.settings.appearance.clone(),
-                        ..Layout::default()
-                    };
-                    if let Some(existing) = self
-                        .settings
-                        .layouts
-                        .iter_mut()
-                        .find(|layout| layout.name.eq_ignore_ascii_case(&values[0]))
-                    {
-                        *existing = layout;
-                    } else {
-                        self.settings.layouts.push(layout);
-                    }
-                    self.changed();
+                    self.save_layout(values[0].clone());
                 }
             } else if let Some(layout) =
                 self.settings.layouts.get((choice - 1000) as usize).cloned()
             {
-                self.backup("Before applying layout")?;
-                self.settings.windows = layout.panels;
-                self.settings.appearance = layout.appearance;
-                self.reopen()?;
+                self.apply_layout(layout)?;
             }
         }
         Ok(())
@@ -2767,6 +2772,32 @@ impl App {
             self.changed();
         }
     }
+    fn save_layout(&mut self, name: String) {
+        self.capture_geometry();
+        let layout = Layout {
+            name,
+            panels: self.settings.windows.clone(),
+            appearance: self.settings.appearance.clone(),
+            ..Layout::default()
+        };
+        if let Some(existing) = self
+            .settings
+            .layouts
+            .iter_mut()
+            .find(|existing| existing.name.eq_ignore_ascii_case(&layout.name))
+        {
+            *existing = layout;
+        } else {
+            self.settings.layouts.push(layout);
+        }
+        self.changed();
+    }
+    fn apply_layout(&mut self, layout: Layout) -> Result<(), String> {
+        self.backup("Before applying layout")?;
+        self.settings.windows = layout.panels;
+        self.settings.appearance = layout.appearance;
+        self.reopen()
+    }
     fn reopen(&mut self) -> Result<(), String> {
         for (hwnd, window) in self.windows.drain() {
             window.gate.fetch_add(1, Ordering::Relaxed);
@@ -2784,7 +2815,10 @@ impl App {
         }
         self.apply_theme();
         self.relabel();
-        if page != OVERVIEW {
+        if page == INTRODUCTION {
+            self.leave_guides();
+            dashboard::select(self.main, OVERVIEW);
+        } else if !matches!(page, OVERVIEW | ASSISTANT) {
             self.open_preference(page)?;
         }
         for panel in self.settings.windows.clone() {

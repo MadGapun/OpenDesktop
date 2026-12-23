@@ -20,11 +20,9 @@ pub fn error_text() -> String {
     std::io::Error::last_os_error().to_string()
 }
 
-pub fn desktop() -> PathBuf {
+pub fn known_folder(id: &windows_sys::core::GUID) -> Option<PathBuf> {
     let mut path = null_mut();
-    if unsafe { SHGetKnownFolderPath(&FOLDERID_Desktop, 0, null_mut(), &mut path) } >= 0
-        && !path.is_null()
-    {
+    if unsafe { SHGetKnownFolderPath(id, 0, null_mut(), &mut path) } >= 0 && !path.is_null() {
         let mut length = 0;
         unsafe {
             while *path.add(length) != 0 {
@@ -35,13 +33,18 @@ pub fn desktop() -> PathBuf {
         unsafe {
             CoTaskMemFree(path.cast());
         }
-        result
+        Some(result)
     } else {
+        None
+    }
+}
+pub fn desktop() -> PathBuf {
+    known_folder(&FOLDERID_Desktop).unwrap_or_else(|| {
         std::env::var_os("USERPROFILE")
             .map(PathBuf::from)
             .unwrap_or_default()
             .join("Desktop")
-    }
+    })
 }
 
 pub fn open(owner: HWND, path: &Path) -> Result<(), String> {

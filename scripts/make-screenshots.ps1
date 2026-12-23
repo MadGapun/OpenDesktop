@@ -94,6 +94,7 @@ public static class DesktopPlusDemo {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     public static Dictionary<string, IntPtr> Windows(int process) {
         var result = new Dictionary<string, IntPtr>();
@@ -154,6 +155,78 @@ try {
         [void][DesktopPlusDemo]::PostMessage($main, 0x111, [IntPtr]$page[0], [IntPtr]::Zero)
         Wait-Pumping 2200
         Save-Area $page[1] 200 40 1200 740
+    }
+    # The introduction suggests the personal folders, so it needs sample files there.
+    if ($env:GITHUB_ACTIONS -eq "true") {
+        Stop-Process -Id $process.Id -Force; $process.WaitForExit()
+        $personal = [Environment]::GetFolderPath("MyDocuments")
+        Get-ChildItem -LiteralPath $personal -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        New-Files $personal $text.DocumentFiles
+        $introduction = Join-Path $root "introduction"
+        New-Item -ItemType Directory -Path $introduction | Out-Null
+        $introductionSettings = Join-Path $introduction "settings.json"
+        @{ Language = $Language; CloseBehavior = "Exit"; Windows = @() } | ConvertTo-Json | Set-Content -LiteralPath $introductionSettings -Encoding UTF8
+        $process = Start-Process -FilePath $Executable -PassThru -ArgumentList @("--settings", ('"' + $introductionSettings + '"'), "--smoke-test", ('"' + (Join-Path $root "introduction.json") + '"'))
+        Wait-Pumping 2500
+        $main = [DesktopPlusDemo]::Windows($process.Id)["DesktopPlus M"]
+        [void][DesktopPlusDemo]::SetWindowPos($main, $topmost, 60, 50, 1020, 720, 0x50)
+        Wait-Pumping 1500
+        # Child identifiers from native/desktopplus-app/src/ui/introduction.rs.
+        $page = [DesktopPlusDemo]::GetDlgItem($main, 1152)
+        if ($page -eq [IntPtr]::Zero) { throw "The introduction did not open." }
+        Save-Area "05-first-panel-choose.png" 40 30 1060 760
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]510, [IntPtr]::Zero)
+        Wait-Pumping 2500
+        $panel = [DesktopPlusDemo]::Windows($process.Id)[$text.Documents]
+        if (-not $panel) { throw "The introduction did not create the panel." }
+        # Move the panel like a user: new position, then the end of the move.
+        [void][DesktopPlusDemo]::SetWindowPos($panel, $topmost, 1120, 150, 0, 0, 0x51)
+        [void][DesktopPlusDemo]::PostMessage($panel, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-Pumping 2000
+        Save-Area "06-first-panel-try.png" 40 30 1560 760
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]502, [IntPtr]::Zero)
+        Wait-Pumping 1500
+        Save-Area "07-first-panel-done.png" 40 30 1560 760
+
+        # The assistant, opened from the introduction of a new empty workspace.
+        Stop-Process -Id $process.Id -Force; $process.WaitForExit()
+        $loaded = Join-Path $env:USERPROFILE "Downloads"
+        New-Item -ItemType Directory -Force -Path $loaded | Out-Null
+        Get-ChildItem -LiteralPath $loaded -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        New-Files $loaded $text.DownloadFiles
+        $assistant = Join-Path $root "assistant"
+        New-Item -ItemType Directory -Path $assistant | Out-Null
+        $assistantSettings = Join-Path $assistant "settings.json"
+        @{ Language = $Language; CloseBehavior = "Exit"; Windows = @() } | ConvertTo-Json | Set-Content -LiteralPath $assistantSettings -Encoding UTF8
+        $process = Start-Process -FilePath $Executable -PassThru -ArgumentList @("--settings", ('"' + $assistantSettings + '"'), "--smoke-test", ('"' + (Join-Path $root "assistant.json") + '"'))
+        Wait-Pumping 2500
+        $main = [DesktopPlusDemo]::Windows($process.Id)["DesktopPlus M"]
+        [void][DesktopPlusDemo]::SetWindowPos($main, $topmost, 60, 50, 1020, 720, 0x50)
+        Wait-Pumping 800
+        [void][DesktopPlusDemo]::PostMessage([DesktopPlusDemo]::GetDlgItem($main, 1152), 0x111, [IntPtr]506, [IntPtr]::Zero)
+        Wait-Pumping 1200
+        # Child identifiers from native/desktopplus-app/src/ui/assistant.rs.
+        $page = [DesktopPlusDemo]::GetDlgItem($main, 1153)
+        if ($page -eq [IntPtr]::Zero) { throw "The assistant did not open." }
+        Save-Area "08-assistant-folders.png" 40 30 1060 760
+        foreach ($step in 2..6) {
+            [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]641, [IntPtr]::Zero)
+            Wait-Pumping 700
+            if ($step -eq 4) { Save-Area "09-assistant-tidy.png" 40 30 1060 760 }
+            if ($step -eq 6) { Save-Area "10-assistant-summary.png" 40 30 1060 760 }
+        }
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]641, [IntPtr]::Zero)
+        Wait-Pumping 1500
+        $windows = [DesktopPlusDemo]::Windows($process.Id)
+        foreach ($name in $text.Documents, $text.Downloads) {
+            if (-not $windows.ContainsKey($name)) { throw "The assistant did not create the panel $name." }
+            [void][DesktopPlusDemo]::SetWindowPos($windows[$name], $topmost, 0, 0, 0, 0, 0x53)
+        }
+        Wait-Pumping 2500
+        Save-Area "11-assistant-done.png" 0 0 $screen.Width 820
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]640, [IntPtr]::Zero)
+        Wait-Pumping 1000
+        Save-Area "12-assistant-menu.png" 40 30 1060 760
     }
 } finally {
     if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }
