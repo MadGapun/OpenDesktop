@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.102] - 2026-12-23
+
+You can go back to an earlier version, choose where sorted files are stored, and open help or report a problem from the program. Setup, drives and small screens cause less trouble.
+
 ### Added
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
@@ -33,6 +37,10 @@ All notable changes to this project will be documented in this file.
 - Keep the text of panels readable after switching from glass to a solid background. With light colors it disappeared. (#75)
 - Give another panel created in the introduction a free place. It covered the first one. (#76)
 - Match the scroll bars of the settings pages to light colors. (#77)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
 
 ## [2.3.101] - 2026-12-23
 

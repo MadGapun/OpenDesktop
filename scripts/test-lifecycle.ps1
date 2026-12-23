@@ -1010,7 +1010,16 @@ switch ($Suite) {
             foreach ($toggle in 1..2) { [void][DPLife]::PostMessage($main, 0x111, [IntPtr]202, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
             Get-ChildItem -LiteralPath $busy -File | Remove-Item -Force
             if ($app.HasExited) { throw "DesktopPlus crashed in round $Round with code $($app.ExitCode)" }
-            if (-not [DPLife]::Responds($main)) { throw "DesktopPlus stopped responding in round $Round" }
+            $answer = [Diagnostics.Stopwatch]::StartNew()
+            if (-not [DPLife]::Responds($main)) {
+                # Shows where the program waits, and whether it goes on by itself.
+                $debugger = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+                if (Test-Path $debugger) { & $debugger -pv -p $app.Id -y "$(Split-Path -Parent $app.Path);srv*C:\symbols*https://msdl.microsoft.com/download/symbols" -lines -c "~*kn 60;qd" 2>&1 | Out-Host }
+                $recovered = $false
+                foreach ($try in 1..12) { if ([DPLife]::Responds($main)) { $recovered = $true; break } }
+                throw "DesktopPlus stopped responding in round $Round, went on by itself: $recovered, after $([Math]::Round($answer.Elapsed.TotalSeconds)) s"
+            }
+            if ($answer.ElapsedMilliseconds -gt 500) { Write-Host "  Slow answer in round ${Round}: $($answer.ElapsedMilliseconds) ms" }
         }
         foreach ($round in 1..25) { Exercise $round }
         Start-Sleep -Seconds 10

@@ -1,6 +1,6 @@
 [package]
 name = "desktopplus-core"
-version = "2.3.101"
+version = "2.3.102"
 edition = "2024"
 rust-version = "1.85"
 publish = false
