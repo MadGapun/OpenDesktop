@@ -48,7 +48,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
                 (message == WM_PRINTCLIENT).then_some(w as HDC),
                 |dc, area| {
                     with_palette(parent, |p| {
-                        chrome::fill(dc, &area, p.background);
+                        backdrop::fill(parent, hwnd, dc, &area, p.background);
                         unsafe {
                             let pen = CreatePen(
                                 PS_SOLID,

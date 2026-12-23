@@ -7,6 +7,7 @@ mod index;
 mod locale;
 mod metadata;
 mod model;
+mod picture;
 mod settle;
 mod shell;
 mod sort;

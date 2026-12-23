@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Give each panel its own background picture under **Appearance > Colors**: a section you choose, stretched or tiled. A slider tones it down so that names stay readable. The program keeps a copy, so the original can be moved. (#83)
+
 ### Fixed
 
 - Suggest names for new pinned lists, folders, layouts and Recycle Bin panels in the language of the program. Existing names stay. (#80)

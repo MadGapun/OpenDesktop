@@ -102,6 +102,8 @@ pub struct Panel {
     pub preset_name: String,
     pub header_style: Option<HeaderStyle>,
     pub appearance_overrides: AppearanceOverrides,
+    #[serde(rename = "BackgroundPicture", skip_serializing_if = "Option::is_none")]
+    pub picture: Option<Picture>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -132,6 +134,7 @@ impl Default for Panel {
             preset_name: String::new(),
             header_style: None,
             appearance_overrides: AppearanceOverrides::default(),
+            picture: None,
             extra: Map::new(),
         }
     }
@@ -777,6 +780,26 @@ pub fn default_rules() -> Vec<SortRule> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_background_picture_is_stored_only_when_chosen_and_keeps_unknown_values() {
+        let plain = serde_json::to_value(Panel::default()).unwrap();
+        assert!(plain.get("BackgroundPicture").is_none());
+        let panel: Panel = serde_json::from_value(serde_json::json!({
+            "BackgroundPicture": { "Path": "C:\\a.jpg", "Mode": "tile", "Later": 1 }
+        }))
+        .unwrap();
+        let picture = panel.picture.as_ref().unwrap();
+        assert!(picture.shown() && picture.mode == PictureMode::Tile);
+        assert_eq!((picture.dim, picture.zoom), (50, 100));
+        let stored = serde_json::to_value(&panel).unwrap();
+        assert_eq!(stored["BackgroundPicture"]["Later"], 1);
+        // A kind of picture from a later version falls back to the color.
+        let panel: Panel = serde_json::from_value(serde_json::json!({
+            "BackgroundPicture": { "Path": "C:\\a.jpg", "Mode": "video" }
+        }))
+        .unwrap();
+        assert!(!panel.picture.unwrap().shown());
+    }
     #[test]
     fn hidden_tabs_survive_reload_and_active_selection_uses_visible_tabs() {
         let mut panel = Panel {

@@ -97,6 +97,23 @@ pub fn choose_folder(owner: HWND) -> Result<Option<PathBuf>, String> {
     choose_path(owner, true)
 }
 pub fn choose_path(owner: HWND, folder: bool) -> Result<Option<PathBuf>, String> {
+    choose(owner, folder, None)
+}
+pub fn choose_picture(owner: HWND) -> Result<Option<PathBuf>, String> {
+    choose(
+        owner,
+        false,
+        Some((
+            &crate::locale::text("Pictures"),
+            "*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp;*.tif;*.tiff;*.heic",
+        )),
+    )
+}
+fn choose(
+    owner: HWND,
+    folder: bool,
+    filter: Option<(&str, &str)>,
+) -> Result<Option<PathBuf>, String> {
     use windows::{
         Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
         Win32::UI::Shell::*,
@@ -115,6 +132,15 @@ pub fn choose_path(owner: HWND, folder: bool) -> Result<Option<PathBuf>, String>
                     | FOS_PATHMUSTEXIST,
             )
             .map_err(|e| e.to_string())?;
+        if let Some((name, pattern)) = filter {
+            let (name, pattern) = (wide(name), wide(pattern));
+            dialog
+                .SetFileTypes(&[Common::COMDLG_FILTERSPEC {
+                    pszName: windows::core::PCWSTR(name.as_ptr()),
+                    pszSpec: windows::core::PCWSTR(pattern.as_ptr()),
+                }])
+                .map_err(|e| e.to_string())?;
+        }
         if let Err(error) = dialog.Show(Some(windows::Win32::Foundation::HWND(owner))) {
             if error.code().0 as u32 == 0x800704c7 {
                 return Ok(None);

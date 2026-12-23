@@ -463,7 +463,8 @@ pub(super) fn header_layout(hwnd: HWND, width: i32) -> HeaderLayout {
 pub(super) fn frame(hwnd: HWND, print: Option<HDC>) {
     paint(hwnd, print, |dc, bounds| {
         with_palette(hwnd, |p| {
-            fill(dc, &bounds, p.background);
+            backdrop::request(hwnd);
+            backdrop::fill(hwnd, hwnd, dc, &bounds, p.background);
             let w = bounds.right * 96 / unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
             if panel(hwnd) {
                 let (multiple, collapsed, alignment) = VIEWS.with(|views| {
@@ -1605,7 +1606,9 @@ pub(super) fn paint_icon_list(parent: HWND, print: Option<HDC>) {
         // Clear the entire damaged area, including gaps left by old columns.
         // Present background, icons and text in one buffer instead of letting
         // native erasure and custom post-paint expose intermediate frames.
-        with_palette(parent, |p| fill(dc, &bounds, p.background));
+        with_palette(parent, |p| {
+            backdrop::fill(parent, list, dc, &bounds, p.background)
+        });
         draw_icon_grid(parent, dc);
         empty(list, parent, dc);
         if let Some(area) = marquee::rectangle(list) {
@@ -2013,7 +2016,7 @@ fn empty(list: HWND, parent: HWND, dc: HDC) {
                     content.top = content.top.max(row.bottom);
                 }
             }
-            fill(dc, &content, p.background);
+            backdrop::fill(parent, list, dc, &content, p.background);
             let top = top.max(content.top + scale(parent, 12));
             let badge = RECT {
                 left: center - scale(parent, 24),
