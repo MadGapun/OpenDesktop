@@ -17,12 +17,16 @@ $text = if ($Language -eq "de") {
     @{ Documents = "Dokumente"; Projects = "Projekte"; Photos = "Fotos"; Favorites = "Favoriten"; Downloads = "Downloads"
        DocumentFiles = @("Haushaltsplan 2027.xlsx", "Reiseplan Norwegen.docx", "Einkaufsliste.txt", "Garantie Waschmaschine.pdf", "Rezept Apfelkuchen.docx", "Vereinsfest Ablauf.pptx")
        ProjectFiles = @("Gartenhaus Skizze.pdf", "Materialliste.xlsx"); ProjectFolders = @("Gartenhaus", "Modellbahn")
-       DownloadFiles = @("Bedienungsanleitung.pdf", "Musterfirma Logo.zip", "Podcast Folge 12.mp3", "Urlaubsvideo.mp4") }
+       DownloadFiles = @("Bedienungsanleitung.pdf", "Musterfirma Logo.zip", "Podcast Folge 12.mp3", "Urlaubsvideo.mp4")
+       Programs = "Programme"; Papers = "Unterlagen"
+       ProgramLinks = @("Editor", "Rechner", "Paint", "Zeichentabelle", "Bildschirmlupe", "Bildschirmtastatur", "Fernzugriff", "Aufgabenplaner", "Systeminfo", "Farben") }
 } else {
     @{ Documents = "Documents"; Projects = "Projects"; Photos = "Photos"; Favorites = "Favorites"; Downloads = "Downloads"
        DocumentFiles = @("Household budget 2027.xlsx", "Norway travel plan.docx", "Shopping list.txt", "Washing machine warranty.pdf", "Apple pie recipe.docx", "Club party schedule.pptx")
        ProjectFiles = @("Garden shed sketch.pdf", "Material list.xlsx"); ProjectFolders = @("Garden shed", "Model railway")
-       DownloadFiles = @("User manual.pdf", "Sample company logo.zip", "Podcast episode 12.mp3", "Holiday video.mp4") }
+       DownloadFiles = @("User manual.pdf", "Sample company logo.zip", "Podcast episode 12.mp3", "Holiday video.mp4")
+       Programs = "Programs"; Papers = "Papers"
+       ProgramLinks = @("Notepad", "Calculator", "Paint", "Character map", "Magnifier", "Screen keyboard", "Remote access", "Task planner", "System info", "Colors") }
 }
 function New-Folder([string]$Name) { (New-Item -ItemType Directory -Force -Path (Join-Path $root $Name)).FullName }
 function New-Files([string]$Folder, [string[]]$Names) {
@@ -96,6 +100,23 @@ public static class DesktopPlusDemo {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
+    [DllImport("user32.dll", EntryPoint="SendMessageW")] public static extern IntPtr Send(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool SystemParametersInfo(uint action, uint value, string path, uint flags);
+    public static bool Wallpaper(string path) { return SystemParametersInfo(20, 0, path, 3); }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    public static int CloseDialogs() {
+        int count = 0;
+        EnumWindows((window, data) => { var name = new StringBuilder(64); GetClassName(window, name, 64); if (IsWindowVisible(window) && name.ToString() == "#32770") { count++; PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); } return true; }, IntPtr.Zero);
+        return count;
+    }
+    // The list with the icons on the desktop belongs to Progman or to a WorkerW.
+    public static IntPtr DesktopIcons() {
+        var result = IntPtr.Zero;
+        EnumWindows((window, data) => { var view = FindWindowEx(window, IntPtr.Zero, "SHELLDLL_DefView", null); if (view == IntPtr.Zero) return true; result = FindWindowEx(view, IntPtr.Zero, "SysListView32", null); return false; }, IntPtr.Zero);
+        return result;
+    }
     public static Dictionary<string, IntPtr> Windows(int process) {
         var result = new Dictionary<string, IntPtr>();
         EnumWindows((window, data) => { uint owner; GetWindowThreadProcessId(window, out owner);
@@ -227,6 +248,97 @@ try {
         [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]640, [IntPtr]::Zero)
         Wait-Pumping 1000
         Save-Area "12-assistant-menu.png" 40 30 1060 760
+
+        # Background pictures, one per panel.
+        Stop-Process -Id $process.Id -Force; $process.WaitForExit()
+        function Start-Demo([string]$Name, [object[]]$Panels) {
+            $folder = (New-Item -ItemType Directory -Path (Join-Path $root $Name)).FullName
+            $file = Join-Path $folder "settings.json"
+            @{ Language = $Language; CloseBehavior = "Exit"; Windows = $Panels } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $file -Encoding UTF8
+            $script:process = Start-Process -FilePath $Executable -PassThru -ArgumentList @("--settings", ('"' + $file + '"'), "--smoke-test", ('"' + (Join-Path $folder "report.json") + '"'))
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                Wait-Pumping 200
+                $found = [DesktopPlusDemo]::Windows($script:process.Id)
+                if ($timer.ElapsedMilliseconds -gt 10000) { throw "Missing panels: $($found.Keys -join ', ')" }
+            } until ($found.ContainsKey("DesktopPlus M") -and -not ($Panels | Where-Object { -not $found.ContainsKey($_.PanelTitle) }))
+            [void][DesktopPlusDemo]::ShowWindow($found["DesktopPlus M"], 0)
+            foreach ($panel in $Panels) { [void][DesktopPlusDemo]::SetWindowPos($found[$panel.PanelTitle], $topmost, 0, 0, 0, 0, 0x53) }
+            Wait-Pumping 5000
+            $found
+        }
+        function Get-Landscape([int]$Number, [int]$Dim) {
+            @{ Path = (Join-Path $photos ("{0} {1:00}.png" -f $text.Photos, $Number)); Mode = "section"; Dim = $Dim; Zoom = 100; Left = 50; Top = 60 }
+        }
+        $found = Start-Demo "pictures" @(
+            @{ PanelTitle = $text.Documents; FolderPath = $documents; DefaultFolderPath = $documents; ViewMode = "details"; Left = 40; Top = 40; Width = 700; Height = 400; BackgroundPicture = (Get-Landscape 2 45) },
+            @{ PanelTitle = $text.Downloads; FolderPath = $downloads; DefaultFolderPath = $downloads; ViewMode = "icons"; Left = 780; Top = 40; Width = 780; Height = 400; BackgroundPicture = (Get-Landscape 4 40) },
+            @{ PanelTitle = $text.Projects; FolderPath = $projects; DefaultFolderPath = $projects; ViewMode = "icons"; Left = 40; Top = 480; Width = 700; Height = 300; BackgroundPicture = (Get-Landscape 3 40) },
+            @{ PanelTitle = $text.Favorites; PanelType = "List"; PinnedItems = @($projects, (Join-Path $documents $text.DocumentFiles[0])); ViewMode = "icons"; Left = 780; Top = 480; Width = 780; Height = 300; BackgroundPicture = (Get-Landscape 1 40) })
+        Save-Area "13-pictures.png" 0 0 1600 820
+        foreach ($name in $text.Documents, $text.Downloads, $text.Projects, $text.Favorites) { [void][DesktopPlusDemo]::ShowWindow($found[$name], 0) }
+        $main = $found["DesktopPlus M"]
+        [void][DesktopPlusDemo]::SetWindowPos($main, $topmost, 200, 20, 1200, 800, 0x50)
+        [void][DesktopPlusDemo]::PostMessage($main, 0x111, [IntPtr]229, [IntPtr]::Zero)
+        Wait-Pumping 1500
+        # Child identifiers from native/desktopplus-app/src/ui/design.rs: choose the first panel.
+        $page = [DesktopPlusDemo]::GetDlgItem($main, 1129)
+        $scope = [DesktopPlusDemo]::GetDlgItem($page, 810)
+        [void][DesktopPlusDemo]::Send($scope, 0x14E, [IntPtr]1, [IntPtr]::Zero)
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr](0x10000 + 810), $scope)
+        Wait-Pumping 2500
+        Save-Area "14-design-picture.png" 200 20 1200 800
+        Stop-Process -Id $process.Id -Force; $process.WaitForExit()
+
+        # A full desktop, and the same items in four pinned lists. They leave the desktop when they are dragged there.
+        $wallpaper = Join-Path $root "wallpaper.png"
+        $background.BackgroundImage.Save($wallpaper, [Drawing.Imaging.ImageFormat]::Png)
+        [void][DesktopPlusDemo]::Wallpaper($wallpaper)
+        $desktop = [Environment]::GetFolderPath("Desktop")
+        $kept = Join-Path $env:LOCALAPPDATA "DesktopPlus\AutoSortStorage\.DesktopItems"
+        New-Item -ItemType Directory -Force -Path $kept | Out-Null
+        Get-ChildItem -LiteralPath $desktop, "$env:PUBLIC\Desktop", $kept -Force -ErrorAction SilentlyContinue | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force
+        $programs = "notepad.exe", "calc.exe", "mspaint.exe", "charmap.exe", "magnify.exe", "osk.exe", "mstsc.exe", "taskschd.msc", "msinfo32.exe", "colorcpl.exe"
+        $shell = New-Object -ComObject WScript.Shell
+        $links = foreach ($i in 0..($programs.Count - 1)) {
+            $target = Join-Path $env:WINDIR "System32\$($programs[$i])"
+            if (-not (Test-Path -LiteralPath $target)) { Write-Host "Skipping $target"; continue }
+            $link = $shell.CreateShortcut((Join-Path $desktop "$($text.ProgramLinks[$i]).lnk")); $link.TargetPath = $target; $link.Save()
+            "$($text.ProgramLinks[$i]).lnk"
+        }
+        $papers = @($text.DocumentFiles) + $text.ProjectFiles + $text.DownloadFiles
+        New-Files $desktop $papers
+        $pictures = @(Get-ChildItem -LiteralPath $photos | ForEach-Object Name)
+        Copy-Item -Path (Join-Path $photos "*") -Destination $desktop
+        foreach ($name in $text.ProjectFolders) { [void](New-Item -ItemType Directory -Path (Join-Path $desktop $name)) }
+        # Its name would be English in both languages.
+        $hidden = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"
+        New-Item -Path $hidden -Force | Out-Null
+        New-ItemProperty -Path $hidden -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 1 -PropertyType DWord -Force | Out-Null
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+        Wait-Pumping 8000
+        # Fresh runners show a message about the paging file, and closing it opens another window.
+        foreach ($i in 1..5) { if (-not [DesktopPlusDemo]::CloseDialogs()) { break }; Wait-Pumping 800 }
+        (New-Object -ComObject Shell.Application).MinimizeAll()
+        $background.Hide()
+        Wait-Pumping 4000
+        $icons = [DesktopPlusDemo]::DesktopIcons()
+        $random = New-Object Random 7
+        $places = foreach ($x in 0..12) { foreach ($y in 0..6) { ,@((20 + $x * 118), (12 + $y * 112)) } }
+        $places = @($places | Sort-Object { $random.Next() })
+        $count = [int][DesktopPlusDemo]::Send($icons, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)
+        Write-Host "Icons on the desktop: $count"
+        foreach ($i in 0..($count - 1)) { [void][DesktopPlusDemo]::Send($icons, 0x100F, [IntPtr]$i, [IntPtr]($places[$i][0] + 65536 * $places[$i][1])) }
+        Wait-Pumping 2500
+        Save-Area "15-desktop-before.png" 0 0 1600 820
+        foreach ($name in @($links) + $papers + $pictures + $text.ProjectFolders) { Move-Item -LiteralPath (Join-Path $desktop $name) -Destination $kept }
+        [void](Start-Demo "tidy" @(
+            @{ PanelTitle = $text.Programs; PanelType = "List"; PinnedItems = @($links | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 40; Top = 40; Width = 760; Height = 330 },
+            @{ PanelTitle = $text.Papers; PanelType = "List"; PinnedItems = @($papers | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 840; Top = 40; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true },
+            @{ PanelTitle = $text.Photos; PanelType = "List"; PinnedItems = @($pictures | ForEach-Object { Join-Path $kept $_ }); ViewMode = "photos"; Left = 840; Top = 110; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true },
+            @{ PanelTitle = $text.Projects; PanelType = "List"; PinnedItems = @($text.ProjectFolders | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 840; Top = 180; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true }))
+        Save-Area "16-desktop-after.png" 0 0 1600 820
+        Remove-Item -LiteralPath $kept -Recurse -Force
     }
 } finally {
     if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }

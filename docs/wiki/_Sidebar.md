@@ -6,6 +6,7 @@
 - [[Installation]]
 
 **Panels**
+- [[Desktop aufräumen|Desktop-aufräumen]]
 - [[Anlegen und anordnen|Panels]]
 - [[Mit Dateien arbeiten|Dateien]]
 - [[Suchen]]

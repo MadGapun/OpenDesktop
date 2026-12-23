@@ -7,7 +7,7 @@ Nein. Das Programm ist kostenlos und quelloffen.
 Die Dateien sind nicht signiert, denn ein Zertifikat kostet Geld. Was du dann tust, steht unter [[Dein erstes Panel|Erste-Schritte]].
 
 **Meine Dateien sind vom Desktop verschwunden. Sind sie weg?**
-Nein. Wahrscheinlich hat eine Sortierregel sie verschoben. Sie liegen in den Panels. Wie sie zurückkommen, steht unter [[Backups]].
+Nein. Hast du sie in ein Panel gezogen, liegen sie [[dort|Desktop-aufräumen]]. Sonst hat wahrscheinlich eine Sortierregel sie in Panels verschoben. Wie diese zurückkommen, steht unter [[Backups]].
 
 **Alle Panels sind weg.**
 Drücke `Strg + Alt + H`. Hilft das nicht, öffne das Programm über das Symbol neben der Uhr und schalte die Panels in der **Übersicht** wieder ein.
@@ -16,7 +16,7 @@ Drücke `Strg + Alt + H`. Hilft das nicht, öffne das Programm über das Symbol 
 Nein. Das Panel zeigt nur, was im Ordner liegt.
 
 **Ich habe eine Datei in ein Ordner-Panel gezogen. Verschoben oder kopiert?**
-Kopiert. Hältst du beim Loslassen `Umschalt` gedrückt, wird sie verschoben.
+Vom Desktop gezogen: verschoben. Aus einem anderen Ordner: kopiert, mit gedrückter Taste `Umschalt` verschoben.
 
 **Das Programm meldet, dass die Einstellungen beschädigt waren.**
 Es hat den letzten guten Stand geladen. Die beschädigte Datei wurde aufgehoben, die Meldung nennt den Ort.

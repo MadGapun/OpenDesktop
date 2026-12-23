@@ -3,7 +3,9 @@
 # Changes the desktop, AppData and installed programs, so it only runs on disposable GitHub runners.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
-    [Parameter(Mandatory = $true)][string]$OutputDirectory
+    [Parameter(Mandatory = $true)][string]$OutputDirectory,
+    # Try the script with a program that is not published yet. It replaces the installed one.
+    [string]$Unreleased = ""
 )
 $ErrorActionPreference = "Stop"
 if ($env:GITHUB_ACTIONS -ne "true") { throw "This script changes user data and only runs on GitHub runners." }
@@ -230,6 +232,11 @@ $app = Get-Process DesktopPlus
 [void]$app.Handle
 [void][Guide]::PostMessage($main, 0x111, [IntPtr]204, [IntPtr]::Zero)
 if (-not $app.WaitForExit(15000)) { throw "DesktopPlus did not exit" }
+if ($Unreleased) { Copy-Item -LiteralPath $Unreleased -Destination "$env:LOCALAPPDATA\Programs\DesktopPlus\DesktopPlus.exe" -Force }
+# A shortcut that was dragged from the desktop into a list.
+$kept = "$env:LOCALAPPDATA\DesktopPlus\AutoSortStorage\.DesktopItems"
+[void](New-Item -ItemType Directory -Force -Path $kept)
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$kept\Editor.lnk"); $link.TargetPath = "$env:WINDIR\System32\notepad.exe"; $link.Save()
 [void](New-Item -ItemType Directory -Force -Path "$samples\Dokumente\Reisen\Norwegen", "$samples\Dokumente\Rechnungen")
 [IO.File]::WriteAllBytes("$samples\Dokumente\Reisen\Norwegen\Packliste Norwegen.txt", (New-Object byte[] 2100))
 [IO.File]::WriteAllBytes("$samples\Dokumente\Rechnungen\Rechnung Hotel Norwegen.pdf", (New-Object byte[] 90000))
@@ -243,7 +250,8 @@ $settings = @{
     Windows = @(
         (New-Panel "Dokumente" 40 40 700 420 @{ Tabs = @($tabs) }),
         (New-Panel "Downloads" 780 40 480 300 @{ ViewMode = "icons" }),
-        @{ PanelTitle = "Favoriten"; PanelType = "List"; PinnedItems = @("$samples\Projekte", "$samples\Dokumente\Einkaufsliste.txt"); ViewMode = "icons"; Left = 780; Top = 380; Width = 480; Height = 240 }
+        @{ PanelTitle = "Favoriten"; PanelType = "List"; PinnedItems = @("$samples\Projekte", "$samples\Dokumente\Einkaufsliste.txt"); ViewMode = "icons"; Left = 780; Top = 380; Width = 480; Height = 240 },
+        @{ PanelTitle = "Programme"; PanelType = "List"; PinnedItems = @("$kept\Editor.lnk"); ViewMode = "icons"; Left = 1300; Top = 40; Width = 480; Height = 240 }
     )
 }
 [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 10))
@@ -354,6 +362,15 @@ Try-Picture "search" {
     Click (Get-Row $documents 1); Pause-Step 900
     Write-Host "  Rows after a click on a hit: $([Guide]::Send((Get-Item $documents 100), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)), text '$(([Guide]::Children($documents) | Where-Object Id -eq 102).Text)'"
     Click $search; [Windows.Forms.SendKeys]::SendWait("^a{DEL}"); Pause-Step
+}
+
+Try-Picture "put back" {
+    $panel = (Find-Window "Programme" "DesktopPlus.Rust.Window").Handle
+    $list = [Guide]::Bounds((Get-Item $panel 100))
+    Click (New-Rect ($list.Left + 68) ($list.Top + 58) ($list.Left + 76) ($list.Top + 64)) -Right
+    $menu = Get-Menu
+    $area = Join-Area @($panel, $menu); $entry = [Guide]::MenuItem($menu, 240); $area.Bottom = $entry.Bottom + 60
+    Save-Picture "25-put-back.png" $area @(,$entry)
 }
 
 Show-Main
