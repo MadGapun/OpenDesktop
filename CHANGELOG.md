@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Let Windows eject a drive that a panel shows. The panel shows the files again after the drive returns. (#43)
+- Read a folder again if Windows could not report every change in it. (#44)
+- Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
+
 ## [2.3.101] - 2026-12-23
 
 New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.

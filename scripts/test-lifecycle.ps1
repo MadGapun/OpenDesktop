@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust", "Eject")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -46,6 +46,28 @@ public static class DPLife {
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Locate_DevNodeW(out uint node, string id, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Query_And_Remove_SubTreeW(uint node, out uint veto, StringBuilder name, uint length, uint flags);
+    // What "Safely remove" asks Windows to do. Returns an empty text, or what keeps the drive in use.
+    public static string RemoveDrive(string id) {
+        uint node, veto; var name = new StringBuilder(260);
+        var error = CM_Locate_DevNodeW(out node, id, 0); if (error != 0) return "not found, error " + error;
+        error = CM_Query_And_Remove_SubTreeW(node, out veto, name, 260, 2);
+        return error == 0 ? "" : "error " + error + ", kind " + veto + ", " + name;
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint code, IntPtr input, uint inputLength, IntPtr output, uint outputLength, out uint returned, IntPtr overlapped);
+    // What Explorer does first when a stick is ejected.
+    public static bool LockVolume(string volume) {
+        using (var handle = CreateFileW(volume, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+            uint returned;
+            for (var attempt = 0; attempt < 20; attempt++) {
+                if (DeviceIoControl(handle, 0x90018, IntPtr.Zero, 0, IntPtr.Zero, 0, out returned, IntPtr.Zero)) return true;
+                System.Threading.Thread.Sleep(250);
+            }
+            return false;
+        }
+    }
     public static bool Responds(IntPtr window) { IntPtr result; return SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out result) != IntPtr.Zero; }
     public static Dictionary<string, IntPtr> Windows(int process) {
         var result = new Dictionary<string, IntPtr>();
@@ -228,6 +250,65 @@ switch ($Suite) {
         if ($env:GITHUB_STEP_SUMMARY) { "History: $($archives.Count) restore points, $($covering.Count) know the first file's original place" | Add-Content $env:GITHUB_STEP_SUMMARY }
         Check (Test-Path -LiteralPath (Join-Path $storage "Documents\Erste Datei.pdf")) "the first file still exists in the storage folder"
         Check ($covering.Count -ge 1) "the state before the first sort can still be restored"
+    }
+    "Eject" {
+        # A virtual disk stands in for a USB drive.
+        $letter = "V"
+        $image = Join-Path $work "drive.vhdx"
+        $script = Join-Path $work "disk.txt"
+        Set-Content -LiteralPath $script -Encoding ASCII -Value @("create vdisk file=`"$image`" maximum=100 type=expandable", "attach vdisk", "create partition primary", "format fs=ntfs quick label=Stick", "assign letter=$letter")
+        $output = diskpart /s $script
+        if (-not (Test-Path "${letter}:\")) { throw "No virtual drive: $output" }
+        $folder = "${letter}:\Fotos"
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        foreach ($number in 1..3) { New-Sample (Join-Path $folder "Bild $number.txt") }
+        $device = (Get-PnpDevice -Class DiskDrive -PresentOnly | Where-Object InstanceId -like "*VIRTUAL_DISK*" | Select-Object -Last 1).InstanceId
+        Check ([bool]$device) "a virtual drive is connected"
+        function Connect-Drive {
+            pnputil /scan-devices | Out-Null
+            Wait-For { Test-Path $folder } "drive connected again" 60
+        }
+        function Count-Rows($App) {
+            $panel = Get-Named $App.Id "Stick"
+            if ($panel -eq [IntPtr]::Zero) { return -1 }
+            return [int][DPLife]::Send([DPLife]::GetDlgItem($panel, 100), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)
+        }
+        function Start-WithPanel([string]$Path) {
+            Reset-Data
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @(@{ PanelTitle = "Stick"; FolderPath = $folder; DefaultFolderPath = $folder; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+            $started = Start-App $Path
+            Wait-For { (Count-Rows $started) -ge 3 } "files of the drive"
+            # The first scan for the search has started and finished by then.
+            Start-Sleep -Seconds 10
+            return $started
+        }
+        $app = Start-WithPanel (Join-Path $OriginalDirectory "DesktopPlus.exe")
+        Write-Host "  Original while its panel shows the drive: $([DPLife]::RemoveDrive($device))"
+        Stop-App $app
+        if (-not (Test-Path $folder)) { Connect-Drive }
+
+        $app = Start-WithPanel $Executable
+        $rows = Count-Rows $app
+        foreach ($round in 1..3) {
+            $veto = [DPLife]::RemoveDrive($device)
+            Check ($veto -eq "") "round ${round}: Windows may remove the drive while a panel shows it $veto"
+            Check (-not (Test-Path $folder)) "round ${round}: the drive is gone"
+            Check ([DPLife]::Responds((Get-Named $app.Id "Stick"))) "round ${round}: the panel still responds"
+            Connect-Drive
+            Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: files after connecting the drive again" 60
+            New-Sample (Join-Path $folder "Neu $round.txt")
+            $rows++
+            Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: a new file appears by itself" 60
+            Check $true "round ${round}: the panel shows and watches the drive again"
+        }
+        Check ([DPLife]::LockVolume("\\.\${letter}:")) "Windows can lock the volume, as Explorer does before ejecting"
+        New-Sample (Join-Path $folder "Nach der Sperre.txt")
+        $rows++
+        Wait-For { (Count-Rows $app) -eq $rows } "a new file after the lock" 60
+        Check $true "the panel watches the drive again if it stays"
+        Stop-App $app
+        Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", "detach vdisk")
+        diskpart /s $script | Out-Null
     }
     "Install" {
         Reset-Data

@@ -13,6 +13,7 @@ mod startup;
 mod text_encoding;
 mod ui;
 mod update;
+mod watcher;
 mod worker;
 
 /// Visible name of this edition. File names, data folders and internal

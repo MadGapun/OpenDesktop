@@ -122,6 +122,8 @@ const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
 const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
+/// Start of GUID_IO_VOLUME_LOCK, which no other event shares.
+const VOLUME_LOCK: u32 = 0x5070_8874;
 
 enum Event {
     Assistant(assistant::Action),
@@ -179,6 +181,7 @@ struct ViewData {
 }
 thread_local! {
     static TASKBAR_CREATED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static WATCHER: RefCell<Option<crate::watcher::Watcher>> = const { RefCell::new(None) };
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static VIEWS: RefCell<HashMap<usize, ViewData>> = RefCell::new(HashMap::new());
     static PALETTE: RefCell<Palette> = RefCell::new(Palette::new(&Theme::default()));
@@ -1412,6 +1415,26 @@ unsafe extern "system" fn window_proc(
                 ),
             };
             return 0;
+        }
+        // Windows removes a drive only if its folders are closed before the answer.
+        // Explorer locks the volume first and announces that separately.
+        WM_DEVICECHANGE
+            if matches!(wparam as u32, DBT_DEVICEQUERYREMOVE | DBT_CUSTOMEVENT) && lparam != 0 =>
+        {
+            let device = lparam as *const DEV_BROADCAST_HDR;
+            if unsafe { (*device).dbch_devicetype } == DBT_DEVTYP_HANDLE {
+                let device = unsafe { &*device.cast::<DEV_BROADCAST_HANDLE>() };
+                if wparam as u32 == DBT_DEVICEQUERYREMOVE
+                    || device.dbch_eventguid.data1 == VOLUME_LOCK
+                {
+                    WATCHER.with(|watcher| {
+                        if let Some(watcher) = watcher.borrow().as_ref() {
+                            watcher.release(device.dbch_handle as usize);
+                        }
+                    });
+                }
+            }
+            return 1;
         }
         WM_DEVICECHANGE
             if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1

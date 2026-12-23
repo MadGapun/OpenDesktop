@@ -286,6 +286,7 @@ pub fn run(
         theme_frame(main);
         dashboard::create(main);
         let worker = Worker::start(main as usize, store.data.join("SearchIndex"));
+        WATCHER.with(|watcher| *watcher.borrow_mut() = Some(worker.watcher.clone()));
         let mut tray: NOTIFYICONDATAW = std::mem::zeroed();
         tray.cbSize = std::mem::size_of_val(&tray) as u32;
         tray.hWnd = main;
@@ -1333,6 +1334,17 @@ impl App {
                     }
                 }
                 Output::Available(root) => {
+                    if self.settings.desktop_auto_sort.auto_sort_enabled
+                        && self.smoke.is_none()
+                        && root == shell::desktop()
+                    {
+                        // Any of the items can be new.
+                        let now = Instant::now();
+                        for entry in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+                            self.settling.note(&root, &entry.path(), now);
+                        }
+                        self.wait_for_settling();
+                    }
                     let refresh: Vec<_> = self
                         .windows
                         .keys()
@@ -1340,7 +1352,13 @@ impl App {
                         .filter(|hwnd| {
                             self.panel_index(*hwnd).is_some_and(|index| {
                                 let tab = self.settings.windows[index].active();
-                                !tab.pinned() && Path::new(&tab.folder_path) == root
+                                if tab.pinned() {
+                                    tab.pinned_items
+                                        .iter()
+                                        .any(|item| Path::new(item).starts_with(&root))
+                                } else {
+                                    Path::new(&tab.folder_path) == root
+                                }
                             })
                         })
                         .collect();

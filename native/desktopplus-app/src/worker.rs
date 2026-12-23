@@ -1,5 +1,9 @@
-use crate::{index::Index, model::Tab, shell};
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use crate::{
+    index::Index,
+    model::Tab,
+    shell,
+    watcher::{self, Watcher},
+};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::os::windows::{ffi::OsStrExt, fs::MetadataExt};
@@ -110,7 +114,7 @@ pub enum Job {
 
     /// A drive was connected or removed: look again which folders exist.
     CheckFolders,
-    Fs(notify::Result<notify::Event>),
+    Fs(watcher::Event),
     Stop,
 }
 pub enum Output {
@@ -123,7 +127,7 @@ pub enum Output {
     },
     Changed(Vec<(PathBuf, bool)>),
     Indexed(PathBuf),
-    /// A watched folder appeared or disappeared.
+    /// A watched folder appeared, disappeared or has to be read again.
     Available(PathBuf),
     SearchStatus {
         count: u64,
@@ -153,6 +157,7 @@ pub struct Worker {
     pub sender: Sender<Job>,
     pub receiver: Receiver<Output>,
     pub images: ImageLoader,
+    pub watcher: Watcher,
     thread: Option<std::thread::JoinHandle<()>>,
     transfers: Option<std::thread::JoinHandle<()>>,
     stopping: Arc<AtomicBool>,
@@ -165,7 +170,8 @@ impl Worker {
         let (sender, receiver) = mpsc::channel();
         let (outputs, results) = mpsc::channel();
         let images = ImageLoader::new(main, outputs.clone());
-        let changes = sender.clone();
+        let watcher = Watcher::new(main, sender.clone());
+        let folders = watcher.clone();
         let stopping = Arc::new(AtomicBool::new(false));
         let stop = stopping.clone();
         let (transfers, transfer_jobs) = mpsc::channel();
@@ -179,6 +185,7 @@ impl Worker {
         let thread = std::thread::Builder::new()
             .name("DesktopPlus I/O".into())
             .spawn(move || {
+                let watcher = folders;
                 unsafe {
                     windows_sys::Win32::System::Com::CoInitializeEx(
                         std::ptr::null(),
@@ -195,11 +202,7 @@ impl Worker {
                     last_status: None,
                     missing: Missing::default(),
                 };
-                let mut watcher: Option<RecommendedWatcher> =
-                    notify::recommended_watcher(move |event| {
-                        let _ = changes.send(Job::Fs(event));
-                    })
-                    .ok();
+                let mut lost = Lost::default();
                 let mut pending = HashMap::<PathBuf, bool>::new();
                 let mut pending_since = Instant::now();
                 let mut next_step = Instant::now();
@@ -233,14 +236,15 @@ impl Worker {
                     if let Some(retry) = worker.missing.retry {
                         timeout = timeout.min(retry.saturating_duration_since(now));
                     }
+                    if let Some(due) = lost.due() {
+                        timeout = timeout.min(due.saturating_duration_since(now));
+                    }
                     match receiver.recv_timeout(timeout) {
                         Ok(Job::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
                         Ok(Job::Configure(paths)) => {
                             let keep: HashSet<_> = paths.iter().cloned().collect();
                             for root in worker.order.iter().filter(|root| !keep.contains(*root)) {
-                                if let Some(watcher) = &mut watcher {
-                                    let _ = watcher.unwatch(root);
-                                }
+                                watcher.unwatch(root);
                                 worker.indexes.remove(root);
                                 worker.missing.folders.remove(root);
                             }
@@ -249,17 +253,13 @@ impl Worker {
                             for root in &worker.order {
                                 if !worker.indexes.contains_key(root) {
                                     let started = Instant::now();
-                                    if let Some(watcher) = &mut watcher {
-                                        if let Err(error) =
-                                            watcher.watch(root, RecursiveMode::Recursive)
-                                        {
-                                            worker.missing.insert(root);
-                                            worker.missing.checked(started);
-                                            worker.send(Output::Error(format!(
-                                                "Cannot watch {}: {error}",
-                                                root.display()
-                                            )));
-                                        }
+                                    if let Err(error) = watcher.watch(root) {
+                                        worker.missing.insert(root);
+                                        worker.missing.checked(started);
+                                        worker.send(Output::Error(format!(
+                                            "Cannot watch {}: {error}",
+                                            root.display()
+                                        )));
                                     }
                                     worker.indexes.insert(
                                         root.clone(),
@@ -354,39 +354,53 @@ impl Worker {
                         }
                         Ok(Job::CheckFolders) => {
                             for root in worker.order.clone() {
-                                if !root.is_dir() && worker.missing.insert(&root) {
+                                if !root.is_dir() {
+                                    worker.missing.insert(&root);
                                     worker.send(Output::Available(root));
                                 }
                             }
                             worker.missing.retry = Some(Instant::now());
                         }
-                        Ok(Job::Fs(Ok(event))) => {
-                            if matches!(event.kind, notify::EventKind::Access(_)) {
-                                continue;
+                        Ok(Job::Fs(watcher::Event::Changed(paths))) => {
+                            if pending.is_empty() {
+                                pending_since = Instant::now();
                             }
-                            if event.need_rescan() || pending.len() > 4096 {
-                                for index in worker.indexes.values_mut() {
-                                    index.refresh();
-                                }
+                            for (path, structural) in paths {
+                                pending
+                                    .entry(path)
+                                    .and_modify(|value| *value |= structural)
+                                    .or_insert(structural);
+                            }
+                            // Reading everything again is cheaper from here on.
+                            if pending.len() > 4096 {
                                 pending.clear();
-                            } else {
-                                if pending.is_empty() {
-                                    pending_since = Instant::now();
-                                }
-                                let structural = changes_names(event.kind);
-                                for path in event.paths {
-                                    pending
-                                        .entry(path)
-                                        .and_modify(|value| *value |= structural)
-                                        .or_insert(structural);
+                                for root in &worker.order {
+                                    lost.insert(root.clone());
                                 }
                             }
                         }
-                        Ok(Job::Fs(Err(error))) => {
-                            for index in worker.indexes.values_mut() {
-                                index.refresh();
+                        Ok(Job::Fs(watcher::Event::Lost(root))) => lost.insert(root),
+                        Ok(Job::Fs(
+                            event @ (watcher::Event::Gone(_) | watcher::Event::Released(_)),
+                        )) => {
+                            let (root, released) = match event {
+                                watcher::Event::Released(root) => (root, true),
+                                watcher::Event::Gone(root) => (root, false),
+                                _ => unreachable!(),
+                            };
+                            if worker.indexes.contains_key(&root) {
+                                watcher.unwatch(&root);
+                                worker.missing.gone(&root);
+                                // Also closes the folders of a scan in progress.
+                                worker.indexes.remove(&root);
+                                worker.indexes.insert(
+                                    root.clone(),
+                                    Index::open(root.clone(), &worker.directory),
+                                );
+                                if !released && !root.is_dir() {
+                                    worker.send(Output::Available(root));
+                                }
                             }
-                            worker.send(Output::Error(format!("Folder watcher: {error}")));
                         }
                         Err(mpsc::RecvTimeoutError::Timeout) => {
                             if let Some((generation, gate, path, modified, column)) =
@@ -418,6 +432,12 @@ impl Worker {
                         worker.send(Output::Changed(changes));
                         worker.publish_status();
                     }
+                    for root in lost.take() {
+                        if let Some(index) = worker.indexes.get_mut(&root) {
+                            index.refresh();
+                            worker.send(Output::Available(root));
+                        }
+                    }
                     if worker
                         .missing
                         .retry
@@ -425,11 +445,8 @@ impl Worker {
                     {
                         let started = Instant::now();
                         for root in worker.missing.folders.clone() {
-                            if let Some(watcher) = &mut watcher {
-                                let _ = watcher.unwatch(&root);
-                                if watcher.watch(&root, RecursiveMode::Recursive).is_err() {
-                                    continue;
-                                }
+                            if watcher.watch(&root).is_err() {
+                                continue;
                             }
                             worker.missing.folders.remove(&root);
                             if let Some(index) = worker.indexes.get_mut(&root) {
@@ -448,7 +465,9 @@ impl Worker {
                                 .clamp(Duration::from_millis(40), Duration::from_millis(500));
                     }
                 }
-                drop(watcher);
+                for root in &worker.order {
+                    watcher.unwatch(root);
+                }
                 unsafe {
                     windows_sys::Win32::System::Com::CoUninitialize();
                 }
@@ -458,6 +477,7 @@ impl Worker {
             sender,
             receiver: results,
             images,
+            watcher,
             thread: Some(thread),
             transfers: Some(transfer_thread),
             stopping,
@@ -534,7 +554,7 @@ fn transfer_thread(
 }
 
 /// Folders that cannot be watched at the moment, for example on a drive that is
-/// connected later. Windows does not report when a watched folder disappears.
+/// connected later.
 #[derive(Default)]
 struct Missing {
     folders: HashSet<PathBuf>,
@@ -551,11 +571,42 @@ impl Missing {
         }
         new
     }
+    /// Deleted or released for removal: do not reopen it at once.
+    fn gone(&mut self, folder: &Path) {
+        self.folders.insert(folder.to_owned());
+        self.retry = Some(Instant::now() + Self::RETRY);
+    }
     /// An unreachable server can take long to answer. Wait longer after that.
     fn checked(&mut self, started: Instant) {
         self.retry = (!self.folders.is_empty()).then(|| {
             Instant::now() + (started.elapsed() * 20).clamp(Self::RETRY, Duration::from_secs(600))
         });
+    }
+}
+/// Folders with more changes than Windows could report. They are read again once
+/// it is quiet, but during a long copy at least every ten seconds.
+#[derive(Default)]
+struct Lost {
+    folders: HashSet<PathBuf>,
+    first: Option<Instant>,
+    last: Option<Instant>,
+}
+impl Lost {
+    fn insert(&mut self, folder: PathBuf) {
+        let now = Instant::now();
+        self.folders.insert(folder);
+        self.first.get_or_insert(now);
+        self.last = Some(now);
+    }
+    fn due(&self) -> Option<Instant> {
+        Some((self.last? + Duration::from_secs(1)).min(self.first? + Duration::from_secs(10)))
+    }
+    fn take(&mut self) -> HashSet<PathBuf> {
+        if self.due().is_some_and(|due| Instant::now() >= due) {
+            std::mem::take(self).folders
+        } else {
+            HashSet::new()
+        }
     }
 }
 struct Engine {
@@ -567,18 +618,6 @@ struct Engine {
     cursor: usize,
     last_status: Option<(u64, bool, Option<String>)>,
     missing: Missing,
-}
-fn changes_names(kind: notify::EventKind) -> bool {
-    use notify::{EventKind, event::ModifyKind};
-    // Win32 reports writes, size and timestamp changes as Modify(Any).
-    matches!(
-        kind,
-        EventKind::Any
-            | EventKind::Other
-            | EventKind::Create(_)
-            | EventKind::Remove(_)
-            | EventKind::Modify(ModifyKind::Name(_))
-    )
 }
 struct Background(bool);
 impl Background {
@@ -834,25 +873,18 @@ pub fn ordinal(left: &[u16], right: &[u16]) -> std::cmp::Ordering {
 mod tests {
     use super::*;
     #[test]
-    fn writes_do_not_reindex_names_but_creates_deletes_and_renames_do() {
-        use notify::{EventKind, event::*};
-        for kind in [
-            EventKind::Modify(ModifyKind::Any),
-            EventKind::Modify(ModifyKind::Data(DataChange::Any)),
-            EventKind::Modify(ModifyKind::Metadata(MetadataKind::WriteTime)),
-            EventKind::Access(AccessKind::Any),
-        ] {
-            assert!(!changes_names(kind), "{kind:?}");
-        }
-        for kind in [
-            EventKind::Create(CreateKind::Any),
-            EventKind::Remove(RemoveKind::Any),
-            EventKind::Modify(ModifyKind::Name(RenameMode::From)),
-            EventKind::Modify(ModifyKind::Name(RenameMode::To)),
-            EventKind::Any,
-        ] {
-            assert!(changes_names(kind), "{kind:?}");
-        }
+    fn a_long_series_of_lost_changes_is_read_again_in_between() {
+        let start = Instant::now();
+        let mut lost = Lost::default();
+        assert!(lost.due().is_none() && lost.take().is_empty());
+        lost.insert("C:\\a".into());
+        assert!(lost.take().is_empty(), "wait until it is quiet");
+        assert!(lost.due().unwrap() >= start + Duration::from_secs(1));
+        // Still changing after ten seconds.
+        lost.first = Instant::now().checked_sub(Duration::from_secs(10));
+        lost.insert("C:\\b".into());
+        assert_eq!(lost.take().len(), 2);
+        assert!(lost.due().is_none());
     }
     #[test]
     fn status_aggregates_roots_and_does_not_repeat_unchanged_ready_notifications() {
