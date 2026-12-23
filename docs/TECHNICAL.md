@@ -59,7 +59,7 @@ Updates require a newer stable release with a matching Rust/Win32 release manife
 
 After replacing the program, the update helper waits until the new version has shown an answering window for five seconds. If it ends with an error before that, the previous executable and settings are restored, `Updates/failed.json` names the version, and only a manual check offers it again. The helper never ends a program that is still running.
 
-**Use another version…** lists the stable releases of this edition (from 2.3.100, last position 100 or higher) and the versions in `Updates/Versions`. Each update first saves the running executable, its SHA-256 and the settings there; the three latest are kept. Downloads of older versions pass the same checks as updates. Settings are kept when going back, because every version preserves fields it does not know. Versions before this feature do not know that they were chosen on purpose, so going back switches **Automatically install updates** off.
+**Use another version…** lists the stable releases of this edition (from 2.3.100, last position 100 or higher) and the versions in `Updates/Versions`. Each update first saves the running executable, its SHA-256 and the settings there; the three latest are kept. Downloads of older versions pass the same checks as updates. Settings are kept when going back. Older versions preserve fields they do not know at the top level and in panels, tabs, theme, layouts, rules and shortcuts, but not in `DesktopAutoSort`, `HeaderControls` and `AppearanceOverrides`, so put new settings elsewhere. Versions before this feature do not know that they were chosen on purpose, so going back switches **Automatically install updates** off.
 
 ## Efficiency
 
