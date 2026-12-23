@@ -443,6 +443,9 @@ switch ($Suite) {
         Check ((Get-FileHash -LiteralPath $exe).Hash -eq $originalHash) "going back to the original works with the same settings"
         Install $Installer
         $uninstaller = (Get-ChildItem -LiteralPath $target -Filter "unins*.exe" | Select-Object -First 1).FullName
+        $item = Join-Path $storage ".DesktopItems\Symbol.lnk"
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $item) | Out-Null; New-Sample $item
+        $itemHash = (Get-FileHash -LiteralPath $item).Hash
         $p = Start-Process -FilePath $uninstaller -ArgumentList $silent -PassThru -Wait
         Wait-For { -not (Test-Path -LiteralPath $exe) } "removing the program"
         Start-Sleep -Seconds 2
@@ -450,6 +453,7 @@ switch ($Suite) {
         Check (@(Entries).Count -eq 0) "uninstalling removes the entry under Apps"
         Check (-not (Get-ScheduledTask -TaskName "DesktopPlus Startup" -ErrorAction SilentlyContinue)) "uninstalling removes the startup task"
         Check (Test-Path -LiteralPath (Join-Path $folder "Datei.txt")) "uninstalling keeps the user's files"
+        Check ((Get-FileHash -LiteralPath (Join-Path $desktop "Symbol.lnk")).Hash -eq $itemHash -and -not (Test-Path -LiteralPath $item)) "uninstalling returns icons from lists to the desktop"
         Check (Test-Path -LiteralPath $settingsFile) "uninstalling keeps the settings for a later installation"
     }
     "UpdateOriginal" {
@@ -1015,7 +1019,7 @@ switch ($Suite) {
         $kept = Join-Path $storage ".DesktopItems"
         $shelf = Join-Path $work "Ablage"; New-Item -ItemType Directory -Path $shelf | Out-Null
         $shell = New-Object -ComObject WScript.Shell
-        function New-Link([string]$Path) { $link = $shell.CreateShortcut($Path); $link.TargetPath = Join-Path $env:WINDIR "System32\notepad.exe"; $link.Description = [Guid]::NewGuid(); $link.Save(); (Get-FileHash -LiteralPath $Path).Hash }
+        function New-Link([string]$Path) { $link = $shell.CreateShortcut($Path); $link.TargetPath = Join-Path $env:WINDIR "System32\notepad.exe"; $link.Description = [Guid]::NewGuid().ToString(); $link.Save(); (Get-FileHash -LiteralPath $Path).Hash }
         function Same([string]$Path, [string]$Hash) { (Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -ErrorAction SilentlyContinue).Hash -eq $Hash }
         $own = Join-Path $desktop "Eigenes.lnk"; $shared = Join-Path $public "Gemeinsam.lnk"; $stays = Join-Path $public "Bleibt.lnk"; $letter = Join-Path $desktop "Br${ae}f.txt"
         $ownHash = New-Link $own; $sharedHash = New-Link $shared; $staysHash = New-Link $stays
@@ -1161,7 +1165,7 @@ switch ($Suite) {
             Stop-App $app
             Check (Same (Join-Path $kept "Gelistet.lnk") $listedHash) "version $($older.Name) shows the moved item"
         }
-        $process = Start-Process -FilePath $Executable -ArgumentList "--return-desktop-items" -PassThru -Wait
+        $process = Start-Process -FilePath $Executable -ArgumentList "--configure-startup", "return-desktop-items" -PassThru -Wait
         Check ($process.ExitCode -eq 0 -and (Same (Join-Path $desktop "Gelistet.lnk") $listedHash)) "uninstalling returns the items to the desktop"
         Check (@(Get-ChildItem -LiteralPath $kept -Force).Count -eq 0) "nothing is left behind"
     }

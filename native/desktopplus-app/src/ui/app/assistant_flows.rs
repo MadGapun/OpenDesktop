@@ -430,7 +430,7 @@ fn questions(
                 title: tr("What should the panel show?"),
                 hint: tr("Choose what you need on your desktop."),
                 why: tr(
-                    "A folder panel shows a real folder. A pinned list collects files from everywhere and only refers to them, so the originals stay where they are.",
+                    "A folder panel shows a real folder. A pinned list collects files from everywhere and only refers to them. What you drag in from the desktop leaves the desktop.",
                 ),
                 choices: vec![
                     choice("folder", "Folder panel", "Shows one folder", "\u{e8b7}"),
@@ -791,7 +791,7 @@ fn questions(
                 &[
                     (
                         "Copy a file",
-                        "Simply drag files into the panel. The originals stay where they are.",
+                        "Simply drag files into the panel. The originals stay where they are, but items from the desktop move into the panel.",
                         "\u{e8c8}",
                     ),
                     (
@@ -817,7 +817,7 @@ fn questions(
                     ),
                     (
                         "In a pinned list",
-                        "Only the entry is removed. The original file is kept.",
+                        "Only the entry is removed. The original file is kept. Items from the desktop return to it.",
                         "\u{e718}",
                     ),
                 ],

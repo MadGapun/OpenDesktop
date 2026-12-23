@@ -433,9 +433,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Izvēlies, kas tev vajadzīgs uz darbvirsmas.",
     ),
     (
-        "A folder panel shows a real folder. A pinned list collects files from everywhere and only refers to them, so the originals stay where they are.",
-        "Ein Ordner-Panel zeigt einen echten Ordner. Eine angeheftete Liste sammelt Dateien von überall und verweist nur darauf. Die Originale bleiben, wo sie sind.",
-        "Mapes panelis rāda īstu mapi. Piesprausts saraksts apkopo failus no jebkurienes un tikai norāda uz tiem. Oriģināli paliek savās vietās.",
+        "A folder panel shows a real folder. A pinned list collects files from everywhere and only refers to them. What you drag in from the desktop leaves the desktop.",
+        "Ein Ordner-Panel zeigt einen echten Ordner. Eine angeheftete Liste sammelt Dateien von überall und verweist nur darauf. Was du vom Desktop hineinziehst, verschwindet vom Desktop.",
+        "Mapes panelis rāda īstu mapi. Piesprausts saraksts apkopo failus no jebkurienes un tikai norāda uz tiem. Tas, ko ievelc no darbvirsmas, no tās pazūd.",
     ),
     (
         "Shows one folder",
@@ -838,9 +838,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Kopēt failu",
     ),
     (
-        "Simply drag files into the panel. The originals stay where they are.",
-        "Ziehe Dateien einfach in das Panel. Die Originale bleiben, wo sie sind.",
-        "Vienkārši ievelc failus panelī. Oriģināli paliek savās vietās.",
+        "Simply drag files into the panel. The originals stay where they are, but items from the desktop move into the panel.",
+        "Ziehe Dateien einfach in das Panel. Die Originale bleiben, wo sie sind. Nur was vom Desktop kommt, wandert in das Panel.",
+        "Vienkārši ievelc failus panelī. Oriģināli paliek savās vietās, bet vienumi no darbvirsmas tiek pārvietoti panelī.",
     ),
     (
         "Move a file",
@@ -888,9 +888,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Piespraustā sarakstā",
     ),
     (
-        "Only the entry is removed. The original file is kept.",
-        "Nur der Eintrag wird entfernt. Die Originaldatei bleibt erhalten.",
-        "Tiek noņemts tikai ieraksts. Oriģinālais fails paliek.",
+        "Only the entry is removed. The original file is kept. Items from the desktop return to it.",
+        "Nur der Eintrag wird entfernt. Die Originaldatei bleibt erhalten. Was vom Desktop kam, liegt danach wieder dort.",
+        "Tiek noņemts tikai ieraksts. Oriģinālais fails paliek. Vienumi no darbvirsmas atgriežas tajā.",
     ),
     (
         "Save the current layout",

@@ -32,7 +32,7 @@ use crate::{
     shell::{self, wide},
     worker::Row,
 };
-pub use app::{restore_before_uninstall, run};
+pub use app::{restore_before_uninstall, return_desktop_items, run};
 use std::{
     cell::RefCell,
     collections::{HashMap, VecDeque},
@@ -104,6 +104,7 @@ const EMPTY_RECYCLE: u16 = 236;
 const WINDOWS_MENU: u16 = 237;
 const COLUMNS: u16 = 238;
 const SEARCH_TOGGLE: u16 = 239;
+const PUT_BACK: u16 = 240;
 const PANEL_HEADER_HEIGHT: i32 = 48;
 const MOVE_PANEL: u16 = 241;
 const RESIZE_GRIP: u16 = 242;
@@ -461,7 +462,7 @@ fn confirm(owner: HWND, text: &str) -> bool {
             owner,
             wide(crate::locale::text(text)).as_ptr(),
             wide(crate::APP_NAME).as_ptr(),
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND,
         ) == IDYES
     }
 }

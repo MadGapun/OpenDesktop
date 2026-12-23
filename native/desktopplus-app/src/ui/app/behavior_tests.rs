@@ -85,6 +85,7 @@ impl Fixture {
                 smoke_errors: Vec::new(),
                 settling: Default::default(),
                 displays_changing: false,
+                kept_items: HashSet::new(),
             },
             hwnd,
         }
