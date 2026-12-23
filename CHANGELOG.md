@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
+- Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
 - Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
 
 ### Fixed

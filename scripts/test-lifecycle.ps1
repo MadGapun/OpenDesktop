@@ -2,10 +2,11 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
+    [string]$OlderDirectory = "",
     [string]$ExpectedVersion = "",
     [string]$ExpectedExecutable = "",
     [int]$Minutes = 8
@@ -45,9 +46,7 @@ public static class DPLife {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SetText(IntPtr window, uint message, IntPtr w, string text);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
-    [StructLayout(LayoutKind.Sequential)] struct Area { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Area area);
-    public static string Place(IntPtr window) { Area area; GetWindowRect(window, out area); return area.Left + "," + area.Top + " " + (area.Right - area.Left) + "x" + (area.Bottom - area.Top); }
+    public static string Place(IntPtr window) { var area = Bounds(window); return area.Left + "," + area.Top + " " + (area.Right - area.Left) + "x" + (area.Bottom - area.Top); }
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Locate_DevNodeW(out uint node, string id, uint flags);
     [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Query_And_Remove_SubTreeW(uint node, out uint veto, StringBuilder name, uint length, uint flags);
@@ -70,6 +69,29 @@ public static class DPLife {
             }
             return false;
         }
+    }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+    [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref IconId id, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct IconId { public int Size; public IntPtr Window; public int Id; public Guid Guid; }
+    public static Rect Bounds(IntPtr window) { Rect rect; GetWindowRect(window, out rect); return rect; }
+    public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2); }
+    public static string Describe(IntPtr window) { var name = new StringBuilder(256); GetClassName(window, name, 256); var text = new StringBuilder(256); GetWindowText(window, text, 256); return name + "|" + text; }
+    public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); }
+    public static void Button(bool down) { mouse_event(down ? 2u : 4u, 0, 0, 0, IntPtr.Zero); }
+    public static void Key(byte key, bool down) { keybd_event(key, 0, down ? 0u : 2u, IntPtr.Zero); }
+    public static bool HasTrayIcon(IntPtr window) { var id = new IconId { Window = window, Id = 1 }; id.Size = Marshal.SizeOf(id); Rect rect; return Shell_NotifyIconGetRect(ref id, out rect) == 0; }
+    public static IntPtr Menu(int process) {
+        var result = IntPtr.Zero;
+        EnumWindows((window, data) => { uint owner; GetWindowThreadProcessId(window, out owner); var name = new StringBuilder(256); GetClassName(window, name, 256);
+            if (owner == process && name.ToString() == "#32768" && IsWindowVisible(window)) { result = window; return false; } return true; }, IntPtr.Zero);
+        return result;
     }
     public static bool Responds(IntPtr window) { IntPtr result; return SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out result) != IntPtr.Zero; }
     public static Dictionary<string, IntPtr> Windows(int process) {
@@ -435,31 +457,115 @@ switch ($Suite) {
         Check ($message -like "*Invalid or ambiguous release asset URL*") "the original cannot update since the repository was renamed"
     }
     "Update" {
-        # The previous release of this edition updates itself to the published one.
+        # Every earlier release of this edition updates itself to the published one.
+        $earlier = Get-ChildItem -Directory -LiteralPath $OlderDirectory | Where-Object { [version]$_.Name -lt [version]$ExpectedVersion }
+        foreach ($release in $earlier) {
+            Write-Host "From $($release.Name):"
+            $work = Join-Path ([IO.Path]::GetTempPath()) ("dp-" + [Guid]::NewGuid().ToString("N"))
+            New-Item -ItemType Directory -Path $work | Out-Null
+            Reset-Data
+            $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath (Join-Path $release.FullName "DesktopPlus.exe") -Destination $exe
+            $oldHash = (Get-FileHash -LiteralPath $exe).Hash
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+            $app = Start-App $exe
+            $errorFile = Join-Path $updates "last-check-error.txt"
+            Wait-For { (Test-Path -LiteralPath $errorFile) -or (Test-Path -LiteralPath (Join-Path $updates "pending.json")) } "automatic update check" 180
+            if (Test-Path -LiteralPath $errorFile) { throw "Update check failed: $([IO.File]::ReadAllText($errorFile))" }
+            $pending = [IO.File]::ReadAllText((Join-Path $updates "pending.json")) | ConvertFrom-Json
+            Check ($pending.version -eq $ExpectedVersion) "version $ExpectedVersion was found, downloaded and verified"
+            Check ((Get-FileHash -LiteralPath $exe).Hash -eq $oldHash) "the running program is not touched"
+            Stop-App $app
+            $starter = Start-Process -FilePath $exe -PassThru
+            $result = Join-Path $updates "last-result.txt"
+            Wait-For { Test-Path -LiteralPath $result } "installation at the next start" 60
+            Check ([IO.File]::ReadAllText($result) -eq "Installed $ExpectedVersion") "the update was installed at the next start"
+            Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "the program is now identical to the published file"
+            Wait-For { @(Get-Process DesktopPlus -ErrorAction SilentlyContinue).Count -eq 1 } "restart" 30
+            $app = Get-Process DesktopPlus; [void]$app.Handle
+            Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the update"
+            Check $true "the new version runs and shows the same panels"
+            Check (@(Get-ChildItem -LiteralPath $work -Filter "*.previous.exe").Count -eq 1) "the previous version is kept beside the program"
+            Send-Command $app 204
+            Check ($app.WaitForExit(15000)) "the updated program exits normally"
+        }
+        if (-not $earlier) { throw "No earlier release to update from" }
+    }
+    "Files" {
+        # The commands of the panel menu with real files, the real clipboard and the real Recycle Bin.
         Reset-Data
-        $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
-        $oldHash = (Get-FileHash -LiteralPath $exe).Hash
-        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
-        $app = Start-App $exe
-        $errorFile = Join-Path $updates "last-check-error.txt"
-        Wait-For { (Test-Path -LiteralPath $errorFile) -or (Test-Path -LiteralPath (Join-Path $updates "pending.json")) } "automatic update check" 180
-        if (Test-Path -LiteralPath $errorFile) { throw "Update check failed: $([IO.File]::ReadAllText($errorFile))" }
-        $pending = [IO.File]::ReadAllText((Join-Path $updates "pending.json")) | ConvertFrom-Json
-        Check ($pending.version -eq $ExpectedVersion) "version $ExpectedVersion was found, downloaded and verified"
-        Check ((Get-FileHash -LiteralPath $exe).Hash -eq $oldHash) "the running program is not touched"
+        $folders = @{}
+        foreach ($name in "Quelle", "Umzug", "Ziel", "Weg") { $folders[$name] = Join-Path $work $name; New-Item -ItemType Directory -Path $folders[$name] | Out-Null }
+        $letter = Join-Path $folders.Quelle "Br${ae}f.txt"; $moving = Join-Path $folders.Umzug "Umzug.txt"
+        $gone = Join-Path $folders.Weg "Weg $([Guid]::NewGuid().ToString('N')).txt"; $pinned = Join-Path $work "Angeheftet.txt"
+        foreach ($path in $letter, $moving, $gone, $pinned) { New-Sample $path }
+        function Hash([string]$Path) { (Get-FileHash -LiteralPath $Path).Hash }
+        $letterHash = Hash $letter; $movingHash = Hash $moving; $goneHash = Hash $gone
+        $left = 20
+        $panels = foreach ($name in "Quelle", "Umzug", "Ziel", "Weg") { @{ PanelTitle = $name; FolderPath = $folders[$name]; DefaultFolderPath = $folders[$name]; Left = $left; Top = 40; Width = 300; Height = 260 }; $left += 320 }
+        $panels += @{ PanelTitle = "Liste"; PanelType = "List"; PinnedItems = @($pinned); Left = 20; Top = 340; Width = 300; Height = 260 }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @($panels) }
+        $app = Start-App $Executable
+        function List([string]$Title) { [DPLife]::GetDlgItem((Get-Named $app.Id $Title), 100) }
+        function Rows([string]$Title) { [int][DPLife]::Send((List $Title), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) }
+        function Panel-Command([string]$Title, [int]$Command) { [void][DPLife]::PostMessage((Get-Named $app.Id $Title), 0x111, [IntPtr]$Command, [IntPtr]::Zero) }
+        function Select-First([string]$Title) {
+            $list = List $Title
+            foreach ($key in 0x28, 0x24, 0x20) {
+                if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -eq 1) { break }
+                foreach ($message in 0x100, 0x101) { [void][DPLife]::Send($list, $message, [IntPtr]$key, [IntPtr]::Zero) }
+            }
+            if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -ne 1) { throw "Nothing selected in $Title" }
+        }
+        # Types a name into the dialog that a command opens and confirms it.
+        function Answer-Name([string]$Name) {
+            $script:form = [IntPtr]::Zero
+            Wait-For {
+                foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) {
+                    if ($entry.Key -notlike "*|DesktopPlus" -and [DPLife]::IsWindowVisible($entry.Value) -and [DPLife]::GetDlgItem([DPLife]::GetDlgItem($entry.Value, 801), 1000) -ne [IntPtr]::Zero) { $script:form = $entry.Value }
+                }
+                $script:form -ne [IntPtr]::Zero
+            } "dialog for the name"
+            [void][DPLife]::SetText([DPLife]::GetDlgItem([DPLife]::GetDlgItem($script:form, 801), 1000), 0xC, [IntPtr]::Zero, $Name)
+            [void][DPLife]::PostMessage($script:form, 0x111, [IntPtr]1, [IntPtr]::Zero)
+        }
+        foreach ($name in "Quelle", "Umzug", "Weg", "Liste") { Wait-For { (Rows $name) -eq 1 } "file in $name" }
+
+        Select-First "Quelle"; Panel-Command "Quelle" 207; Start-Sleep -Milliseconds 500; Panel-Command "Ziel" 209
+        $copy = Join-Path $folders.Ziel (Split-Path -Leaf $letter)
+        Wait-For { Test-Path -LiteralPath $copy } "copy"
+        Wait-For { (Rows "Ziel") -eq 1 } "copy in the panel"
+        Check ((Hash $copy) -eq $letterHash -and (Hash $letter) -eq $letterHash) "copy and paste: the copy is identical, the source stays"
+
+        Select-First "Umzug"; Panel-Command "Umzug" 208; Start-Sleep -Milliseconds 500; Panel-Command "Ziel" 209
+        $moved = Join-Path $folders.Ziel "Umzug.txt"
+        Wait-For { (Test-Path -LiteralPath $moved) -and -not (Test-Path -LiteralPath $moving) } "move"
+        Check ((Hash $moved) -eq $movingHash) "cut and paste: the file is moved unchanged"
+        Wait-For { (Rows "Umzug") -eq 0 -and (Rows "Ziel") -eq 2 } "both panels after the move"
+        Check $true "cut and paste: both panels show the change"
+
+        Select-First "Quelle"; Panel-Command "Quelle" 211; Answer-Name "Neu ${ue}ber.txt"
+        $renamed = Join-Path $folders.Quelle "Neu ${ue}ber.txt"
+        Wait-For { Test-Path -LiteralPath $renamed } "new name"
+        Check ((Hash $renamed) -eq $letterHash -and -not (Test-Path -LiteralPath $letter)) "rename: only the name changes"
+
+        Panel-Command "Umzug" 225; Answer-Name "Neuer $japanese"
+        Wait-For { Test-Path -LiteralPath (Join-Path $folders.Umzug "Neuer $japanese") -PathType Container } "new folder"
+        Wait-For { (Rows "Umzug") -eq 1 } "new folder in the panel"
+        Check $true "new folder: it is created and shown"
+
+        Select-First "Weg"; Panel-Command "Weg" 210
+        Wait-For { -not (Test-Path -LiteralPath $gone) } "delete"
+        $bin = (New-Object -ComObject Shell.Application).Namespace(0xA)
+        Wait-For { @($bin.Items() | Where-Object { (Test-Path -LiteralPath $_.Path -PathType Leaf) -and (Hash $_.Path) -eq $goneHash }).Count -eq 1 } "file in the Recycle Bin"
+        Check $true "delete: the file is unchanged in the Recycle Bin"
+
+        Select-First "Liste"; Panel-Command "Liste" 210
+        Wait-For { (Rows "Liste") -eq 0 } "removing from the list"
+        Check (Test-Path -LiteralPath $pinned) "pinned list: removing an entry keeps the file"
         Stop-App $app
-        $starter = Start-Process -FilePath $exe -PassThru
-        $result = Join-Path $updates "last-result.txt"
-        Wait-For { Test-Path -LiteralPath $result } "installation at the next start" 60
-        Check ([IO.File]::ReadAllText($result) -eq "Installed $ExpectedVersion") "the update was installed at the next start"
-        Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "the program is now identical to the published file"
-        Wait-For { @(Get-Process DesktopPlus -ErrorAction SilentlyContinue).Count -eq 1 } "restart" 30
-        $app = Get-Process DesktopPlus; [void]$app.Handle
-        Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the update"
-        Check $true "the new version runs and shows the same panels"
-        Check (@(Get-ChildItem -LiteralPath $work -Filter "*.previous.exe").Count -eq 1) "the previous version is kept beside the program"
-        Send-Command $app 204
-        Check ($app.WaitForExit(15000)) "the updated program exits normally"
+        $list = (Read-Settings).Windows | Where-Object PanelTitle -eq "Liste"
+        $entries = if ($list.Tabs) { $list.Tabs[0].PinnedItems } else { $list.PinnedItems }
+        Check (@($entries).Count -eq 0) "pinned list: the removal is saved"
     }
     "Versions" {
         # Switches a newer build back to the published version, then installs a program that cannot start.
@@ -537,6 +643,184 @@ switch ($Suite) {
         $app = Start-App $exe
         Start-Sleep -Seconds 1
         Check (-not (Get-Box $app.Id)) "the message appears only once"
+        Stop-App $app
+    }
+    "Input" {
+        # Real mouse movements and key presses: dragging files, the global shortcuts and the tray menu.
+        Reset-Data
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $shell = New-Object -ComObject Shell.Application
+        $shell.MinimizeAll(); Start-Sleep -Seconds 1
+        $folders = @{}
+        foreach ($name in "Quelle", "Ziel", "Umzug", "Fenster") { $folders[$name] = Join-Path $work $name; New-Item -ItemType Directory -Path $folders[$name] | Out-Null }
+        $file = Join-Path $folders.Quelle "Datei.txt"; $outside = Join-Path $folders.Fenster "Von aussen.txt"
+        New-Sample $file; New-Sample $outside
+        $fileHash = (Get-FileHash -LiteralPath $file).Hash; $outsideHash = (Get-FileHash -LiteralPath $outside).Hash
+        function Same([string]$Path, [string]$Hash) { (Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -ErrorAction SilentlyContinue).Hash -eq $Hash }
+        $left = 20
+        $panels = foreach ($name in "Quelle", "Ziel", "Umzug") { @{ PanelTitle = $name; FolderPath = $folders[$name]; DefaultFolderPath = $folders[$name]; Left = $left; Top = 40; Width = 300; Height = 300 }; $left += 320 }
+        $panels += @{ PanelTitle = "Liste"; PanelType = "List"; PinnedItems = @(); Left = 20; Top = 380; Width = 300; Height = 300 }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @($panels) }
+        $app = Start-App $Executable
+        # Closing the main window leaves the program running beside the clock.
+        $main = Get-Named $app.Id "DesktopPlus"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window"
+        Check (-not $app.HasExited) "closing the main window keeps the program running"
+        function List([string]$Title) { [DPLife]::GetDlgItem((Get-Named $app.Id $Title), 100) }
+        function Rows([string]$Title) { [int][DPLife]::Send((List $Title), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) }
+        function First-Row([string]$Title) {
+            $list = List $Title; $rect = [DPLife]::Bounds($list); $top = $rect.Top
+            $header = [DPLife]::Send($list, 0x101F, [IntPtr]::Zero, [IntPtr]::Zero)
+            if ($header -ne [IntPtr]::Zero -and [DPLife]::IsWindowVisible($header)) { $top = [DPLife]::Bounds($header).Bottom }
+            @(($rect.Left + 50), ($top + 12))
+        }
+        function Middle([string]$Title) { $rect = [DPLife]::Bounds((List $Title)); @([int](($rect.Left + $rect.Right) / 2), ($rect.Bottom - 40)) }
+        function Assert-At($Point, [IntPtr]$Window) {
+            $found = [DPLife]::At($Point[0], $Point[1])
+            if ($found -ne $Window) { throw "Another window is at $($Point -join ','): $([DPLife]::Describe($found))" }
+        }
+        # Keys are pressed once the drag is running, as people do it.
+        function Drag($From, $To, [byte[]]$Keys = @()) {
+            [DPLife]::Move($From[0], $From[1]); Start-Sleep -Milliseconds 200
+            [DPLife]::Button($true); Start-Sleep -Milliseconds 150
+            foreach ($step in 1..20) {
+                [DPLife]::Move([int]($From[0] + ($To[0] - $From[0]) * $step / 20), [int]($From[1] + ($To[1] - $From[1]) * $step / 20)); Start-Sleep -Milliseconds 30
+                if ($step -eq 10) { foreach ($key in $Keys) { [DPLife]::Key($key, $true) } }
+            }
+            Start-Sleep -Milliseconds 300
+            [DPLife]::Button($false); Start-Sleep -Milliseconds 300
+            foreach ($key in $Keys) { [DPLife]::Key($key, $false) }
+        }
+        function Drag-Panels([string]$Source, [string]$Target, [byte[]]$Keys = @()) {
+            Wait-For { (Rows $Source) -eq 1 } "file in $Source"
+            $from = First-Row $Source; $to = Middle $Target
+            Assert-At $from (Get-Named $app.Id $Source); Assert-At $to (Get-Named $app.Id $Target)
+            Drag $from $to $Keys
+        }
+        Drag-Panels "Quelle" "Ziel"
+        Wait-For { Same (Join-Path $folders.Ziel "Datei.txt") $fileHash } "copy by dragging"
+        Check (Same $file $fileHash) "dragging to another panel copies, the source stays"
+        Drag-Panels "Quelle" "Ziel" @(0x11, 0x10)
+        Wait-For { Test-Path -LiteralPath (Join-Path $folders.Ziel "Datei.txt.lnk") } "shortcut by dragging"
+        Check ((New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $folders.Ziel "Datei.txt.lnk")).TargetPath -like "*\Quelle\Datei.txt" -and (Same $file $fileHash)) "dragging with Ctrl+Shift creates a shortcut"
+        Drag-Panels "Quelle" "Umzug" @(0x10)
+        $moved = Join-Path $folders.Umzug "Datei.txt"
+        Wait-For { (Same $moved $fileHash) -and -not (Test-Path -LiteralPath $file) } "move by dragging"
+        Check $true "dragging with Shift moves"
+        Drag-Panels "Umzug" "Liste"
+        Wait-For { (Rows "Liste") -eq 1 } "pinning by dragging"
+        Check (Same $moved $fileHash) "dragging to a list pins the file, it stays where it is"
+
+        Start-Process explorer.exe -ArgumentList "`"$($folders.Fenster)`""
+        $script:window = $null
+        Wait-For { $script:window = @($shell.Windows() | Where-Object { $_.LocationName -eq "Fenster" })[0]; $null -ne $script:window } "Explorer window" 40
+        $window = $script:window
+        $window.Left = 1000; $window.Top = 40; $window.Width = 860; $window.Height = 620
+        $explorer = [IntPtr][long]$window.HWND
+        $root = [Windows.Automation.AutomationElement]::FromHandle($explorer)
+        function Find-Element([string]$Type, [string]$Name) {
+            $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::$Type)
+            $root.FindAll([Windows.Automation.TreeScope]::Descendants, $condition) | Where-Object { $_.Current.Name -like $Name } | Select-Object -First 1
+        }
+        $script:item = $null
+        Wait-For { $script:item = Find-Element "ListItem" "Von aussen*"; $null -ne $script:item } "file in Explorer" 40
+        Start-Sleep -Seconds 1
+        $box = (Find-Element "ListItem" "Von aussen*").Current.BoundingRectangle
+        $from = @([int]($box.Left + [Math]::Min(60, $box.Width / 2)), [int]($box.Top + $box.Height / 2)); $to = Middle "Quelle"
+        Assert-At $from $explorer; Assert-At $to (Get-Named $app.Id "Quelle")
+        Drag $from $to
+        Wait-For { Same (Join-Path $folders.Quelle "Von aussen.txt") $outsideHash } "file from Explorer"
+        Check (Same $outside $outsideHash) "dragging from Explorer to a panel copies, the source stays"
+        $view = [DPLife]::Bounds($explorer); $to = @([int]($view.Left + ($view.Right - $view.Left) * 0.6), ($view.Bottom - 120)); $from = First-Row "Umzug"
+        Assert-At $from (Get-Named $app.Id "Umzug"); Assert-At $to $explorer
+        Drag $from $to @(0x11)
+        Wait-For { Same (Join-Path $folders.Fenster "Datei.txt") $fileHash } "file in Explorer"
+        Check (Same $moved $fileHash) "dragging from a panel to Explorer with Ctrl copies"
+
+        function Press([byte[]]$Keys) { foreach ($key in $Keys) { [DPLife]::Key($key, $true); Start-Sleep -Milliseconds 40 } }
+        function Release([byte[]]$Keys) { foreach ($key in $Keys) { [DPLife]::Key($key, $false); Start-Sleep -Milliseconds 40 } }
+        $names = "Quelle", "Ziel", "Umzug", "Liste"
+        function Shown { @($names | Where-Object { [DPLife]::IsWindowVisible((Get-Named $app.Id $_)) }).Count }
+        $window.Left = 20; $window.Top = 40
+        $panel = Get-Named $app.Id "Ziel"; $point = Middle "Ziel"
+        Wait-For { [DPLife]::At($point[0], $point[1]) -eq $explorer } "Explorer in front of the panels"
+        Press 0x11, 0x12, 0x46
+        try { Wait-For { [DPLife]::At($point[0], $point[1]) -eq $panel } "panels in front" 5; Check $true "holding Ctrl+Alt+F brings the panels to the front" }
+        finally { Release 0x46, 0x12, 0x11 }
+        Wait-For { [DPLife]::At($point[0], $point[1]) -eq $explorer } "panels back behind the window" 5
+        Check $true "releasing Ctrl+Alt+F puts them back behind other windows"
+        $window.Quit()
+        Press 0x11, 0x12, 0x48; Release 0x48, 0x12, 0x11
+        Wait-For { (Shown) -eq 0 } "hidden panels" 5
+        Press 0x11, 0x12, 0x48; Release 0x48, 0x12, 0x11
+        Wait-For { (Shown) -eq 4 } "shown panels" 5
+        Check $true "Ctrl+Alt+H hides all panels and shows them again"
+
+        # Windows may keep new icons in the overflow, so the click itself is sent as the message the taskbar would send.
+        Check ([DPLife]::HasTrayIcon($main)) "the icon beside the clock is registered"
+        function Pick-Tray([double]$Position) {
+            [DPLife]::Move(900, 500)
+            [void][DPLife]::PostMessage($main, 0x8001, [IntPtr]::Zero, [IntPtr]0x205)
+            Wait-For { [DPLife]::Menu($app.Id) -ne [IntPtr]::Zero } "tray menu" 5
+            Start-Sleep -Milliseconds 400
+            $rect = [DPLife]::Bounds([DPLife]::Menu($app.Id))
+            [DPLife]::Move([int](($rect.Left + $rect.Right) / 2), [int]($rect.Top + ($rect.Bottom - $rect.Top) * $Position)); Start-Sleep -Milliseconds 200
+            [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false)
+        }
+        Pick-Tray 0.5
+        Wait-For { (Shown) -eq 0 } "panels hidden through the tray menu" 5
+        Pick-Tray 0.5
+        Wait-For { (Shown) -eq 4 } "panels shown through the tray menu" 5
+        Check $true "the tray menu hides and shows the panels"
+        Pick-Tray 0.83
+        Check ($app.WaitForExit(15000) -and $app.ExitCode -eq 0) "the tray menu ends the program"
+    }
+    "Help" {
+        # F1 and the problem report open the real browser. Nothing is sent to GitHub.
+        Reset-Data
+        $project = "https://github.com/MadGapun/OpenDesktop"
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @() }
+        $app = Start-App $Executable
+        $main = Get-Named $app.Id "DesktopPlus"
+        # The command line of a browser shows the address that it was asked to open.
+        function Get-Opened([string]$Address) { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='firefox.exe'" | Where-Object { "$($_.CommandLine)".Contains($Address) }).Count -gt 0 }
+        function Close-Browser { Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+        function Press-F1 {
+            $rect = [DPLife]::Bounds($main)
+            [DPLife]::Move(($rect.Left + 200), ($rect.Top + 12)); Start-Sleep -Milliseconds 100
+            [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false); Start-Sleep -Milliseconds 400
+            [DPLife]::Key(0x70, $true); Start-Sleep -Milliseconds 60; [DPLife]::Key(0x70, $false)
+        }
+        foreach ($entry in @(203, "Allgemein"), @(229, "Aussehen")) {
+            Send-Command $app $entry[0]; Start-Sleep -Milliseconds 700
+            Press-F1
+            $address = "$project/wiki/$($entry[1])"
+            Wait-For { Get-Opened $address } "browser with $address" 30
+            Check ((Invoke-WebRequest $address).StatusCode -eq 200) "F1 opens the guide page $($entry[1]) in the browser, and the page exists"
+            Close-Browser
+        }
+        Send-Command $app 232
+        $caption = "Fehler melden $([char]0x2026)"
+        Wait-For { [DPLife]::Child($main, $caption) -ne [IntPtr]::Zero } "button for reports"
+        function Get-Box { ([DPLife]::Windows($app.Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value }
+        function Open-Report([int]$Answer) {
+            [void][DPLife]::PostMessage([DPLife]::Child($main, $caption), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+            Wait-For { Get-Box } "question before the report"
+            [void][DPLife]::PostMessage((Get-Box), 0x111, [IntPtr]$Answer, [IntPtr]::Zero)
+            Wait-For { -not (Get-Box) } "closed question"
+        }
+        Open-Report 7; Start-Sleep -Seconds 3
+        Check (-not (Get-Opened "/issues/new")) "answering no opens nothing"
+        Open-Report 6
+        $form = "$project/issues/new?template=bug_report.yml&app_version=DesktopPlus%20M%20$ExpectedVersion&windows_version=Windows%20"
+        Wait-For { Get-Opened $form } "browser with the report form" 30
+        Check $true "the report form opens with the versions of the program and of Windows"
+        # GitHub shows the form only after signing in and must keep the values until then.
+        $target = [Uri]::UnescapeDataString((Invoke-WebRequest $form).BaseResponse.RequestMessage.RequestUri.AbsoluteUri)
+        Write-Host "  GitHub leads to: $target"
+        Check ($target -like "*login?return_to=*template=bug_report.yml*app_version=DesktopPlus*$ExpectedVersion*windows_version=*") "GitHub asks to sign in and keeps the values"
+        Close-Browser
         Stop-App $app
     }
     "Robust" {
