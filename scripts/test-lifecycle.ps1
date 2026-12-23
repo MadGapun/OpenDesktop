@@ -2,10 +2,11 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Files", "Soak", "Robust")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
+    [string]$OlderDirectory = "",
     [string]$ExpectedVersion = "",
     [string]$ExpectedExecutable = "",
     [int]$Minutes = 8
@@ -288,31 +289,115 @@ switch ($Suite) {
         Check ($message -like "*Invalid or ambiguous release asset URL*") "the original cannot update since the repository was renamed"
     }
     "Update" {
-        # The previous release of this edition updates itself to the published one.
+        # Every earlier release of this edition updates itself to the published one.
+        $earlier = Get-ChildItem -Directory -LiteralPath $OlderDirectory | Where-Object { [version]$_.Name -lt [version]$ExpectedVersion }
+        foreach ($release in $earlier) {
+            Write-Host "From $($release.Name):"
+            $work = Join-Path ([IO.Path]::GetTempPath()) ("dp-" + [Guid]::NewGuid().ToString("N"))
+            New-Item -ItemType Directory -Path $work | Out-Null
+            Reset-Data
+            $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
+            $oldHash = (Get-FileHash -LiteralPath $exe).Hash
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+            $app = Start-App $exe
+            $errorFile = Join-Path $updates "last-check-error.txt"
+            Wait-For { (Test-Path -LiteralPath $errorFile) -or (Test-Path -LiteralPath (Join-Path $updates "pending.json")) } "automatic update check" 180
+            if (Test-Path -LiteralPath $errorFile) { throw "Update check failed: $([IO.File]::ReadAllText($errorFile))" }
+            $pending = [IO.File]::ReadAllText((Join-Path $updates "pending.json")) | ConvertFrom-Json
+            Check ($pending.version -eq $ExpectedVersion) "version $ExpectedVersion was found, downloaded and verified"
+            Check ((Get-FileHash -LiteralPath $exe).Hash -eq $oldHash) "the running program is not touched"
+            Stop-App $app
+            $starter = Start-Process -FilePath $exe -PassThru
+            $result = Join-Path $updates "last-result.txt"
+            Wait-For { Test-Path -LiteralPath $result } "installation at the next start" 60
+            Check ([IO.File]::ReadAllText($result) -eq "Installed $ExpectedVersion") "the update was installed at the next start"
+            Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "the program is now identical to the published file"
+            Wait-For { @(Get-Process DesktopPlus -ErrorAction SilentlyContinue).Count -eq 1 } "restart" 30
+            $app = Get-Process DesktopPlus; [void]$app.Handle
+            Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the update"
+            Check $true "the new version runs and shows the same panels"
+            Check (@(Get-ChildItem -LiteralPath $work -Filter "*.previous.exe").Count -eq 1) "the previous version is kept beside the program"
+            Send-Command $app 204
+            Check ($app.WaitForExit(15000)) "the updated program exits normally"
+        }
+        if (-not $earlier) { throw "No earlier release to update from" }
+    }
+    "Files" {
+        # The commands of the panel menu with real files, the real clipboard and the real Recycle Bin.
         Reset-Data
-        $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
-        $oldHash = (Get-FileHash -LiteralPath $exe).Hash
-        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
-        $app = Start-App $exe
-        $errorFile = Join-Path $updates "last-check-error.txt"
-        Wait-For { (Test-Path -LiteralPath $errorFile) -or (Test-Path -LiteralPath (Join-Path $updates "pending.json")) } "automatic update check" 180
-        if (Test-Path -LiteralPath $errorFile) { throw "Update check failed: $([IO.File]::ReadAllText($errorFile))" }
-        $pending = [IO.File]::ReadAllText((Join-Path $updates "pending.json")) | ConvertFrom-Json
-        Check ($pending.version -eq $ExpectedVersion) "version $ExpectedVersion was found, downloaded and verified"
-        Check ((Get-FileHash -LiteralPath $exe).Hash -eq $oldHash) "the running program is not touched"
+        $folders = @{}
+        foreach ($name in "Quelle", "Umzug", "Ziel", "Weg") { $folders[$name] = Join-Path $work $name; New-Item -ItemType Directory -Path $folders[$name] | Out-Null }
+        $letter = Join-Path $folders.Quelle "Br${ae}f.txt"; $moving = Join-Path $folders.Umzug "Umzug.txt"
+        $gone = Join-Path $folders.Weg "Weg $([Guid]::NewGuid().ToString('N')).txt"; $pinned = Join-Path $work "Angeheftet.txt"
+        foreach ($path in $letter, $moving, $gone, $pinned) { New-Sample $path }
+        function Hash([string]$Path) { (Get-FileHash -LiteralPath $Path).Hash }
+        $letterHash = Hash $letter; $movingHash = Hash $moving; $goneHash = Hash $gone
+        $left = 20
+        $panels = foreach ($name in "Quelle", "Umzug", "Ziel", "Weg") { @{ PanelTitle = $name; FolderPath = $folders[$name]; DefaultFolderPath = $folders[$name]; Left = $left; Top = 40; Width = 300; Height = 260 }; $left += 320 }
+        $panels += @{ PanelTitle = "Liste"; PanelType = "List"; PinnedItems = @($pinned); Left = 20; Top = 340; Width = 300; Height = 260 }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @($panels) }
+        $app = Start-App $Executable
+        function List([string]$Title) { [DPLife]::GetDlgItem((Get-Named $app.Id $Title), 100) }
+        function Rows([string]$Title) { [int][DPLife]::Send((List $Title), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) }
+        function Panel-Command([string]$Title, [int]$Command) { [void][DPLife]::PostMessage((Get-Named $app.Id $Title), 0x111, [IntPtr]$Command, [IntPtr]::Zero) }
+        function Select-First([string]$Title) {
+            $list = List $Title
+            foreach ($key in 0x28, 0x24, 0x20) {
+                if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -eq 1) { break }
+                foreach ($message in 0x100, 0x101) { [void][DPLife]::Send($list, $message, [IntPtr]$key, [IntPtr]::Zero) }
+            }
+            if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -ne 1) { throw "Nothing selected in $Title" }
+        }
+        # Types a name into the dialog that a command opens and confirms it.
+        function Answer-Name([string]$Name) {
+            $script:form = [IntPtr]::Zero
+            Wait-For {
+                foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) {
+                    if ($entry.Key -notlike "*|DesktopPlus" -and [DPLife]::IsWindowVisible($entry.Value) -and [DPLife]::GetDlgItem([DPLife]::GetDlgItem($entry.Value, 801), 1000) -ne [IntPtr]::Zero) { $script:form = $entry.Value }
+                }
+                $script:form -ne [IntPtr]::Zero
+            } "dialog for the name"
+            [void][DPLife]::SetText([DPLife]::GetDlgItem([DPLife]::GetDlgItem($script:form, 801), 1000), 0xC, [IntPtr]::Zero, $Name)
+            [void][DPLife]::PostMessage($script:form, 0x111, [IntPtr]1, [IntPtr]::Zero)
+        }
+        foreach ($name in "Quelle", "Umzug", "Weg", "Liste") { Wait-For { (Rows $name) -eq 1 } "file in $name" }
+
+        Select-First "Quelle"; Panel-Command "Quelle" 207; Start-Sleep -Milliseconds 500; Panel-Command "Ziel" 209
+        $copy = Join-Path $folders.Ziel (Split-Path -Leaf $letter)
+        Wait-For { Test-Path -LiteralPath $copy } "copy"
+        Wait-For { (Rows "Ziel") -eq 1 } "copy in the panel"
+        Check ((Hash $copy) -eq $letterHash -and (Hash $letter) -eq $letterHash) "copy and paste: the copy is identical, the source stays"
+
+        Select-First "Umzug"; Panel-Command "Umzug" 208; Start-Sleep -Milliseconds 500; Panel-Command "Ziel" 209
+        $moved = Join-Path $folders.Ziel "Umzug.txt"
+        Wait-For { (Test-Path -LiteralPath $moved) -and -not (Test-Path -LiteralPath $moving) } "move"
+        Check ((Hash $moved) -eq $movingHash) "cut and paste: the file is moved unchanged"
+        Wait-For { (Rows "Umzug") -eq 0 -and (Rows "Ziel") -eq 2 } "both panels after the move"
+        Check $true "cut and paste: both panels show the change"
+
+        Select-First "Quelle"; Panel-Command "Quelle" 211; Answer-Name "Neu ${ue}ber.txt"
+        $renamed = Join-Path $folders.Quelle "Neu ${ue}ber.txt"
+        Wait-For { Test-Path -LiteralPath $renamed } "new name"
+        Check ((Hash $renamed) -eq $letterHash -and -not (Test-Path -LiteralPath $letter)) "rename: only the name changes"
+
+        Panel-Command "Umzug" 225; Answer-Name "Neuer $japanese"
+        Wait-For { Test-Path -LiteralPath (Join-Path $folders.Umzug "Neuer $japanese") -PathType Container } "new folder"
+        Wait-For { (Rows "Umzug") -eq 1 } "new folder in the panel"
+        Check $true "new folder: it is created and shown"
+
+        Select-First "Weg"; Panel-Command "Weg" 210
+        Wait-For { -not (Test-Path -LiteralPath $gone) } "delete"
+        $bin = (New-Object -ComObject Shell.Application).Namespace(0xA)
+        Wait-For { @($bin.Items() | Where-Object { (Test-Path -LiteralPath $_.Path -PathType Leaf) -and (Hash $_.Path) -eq $goneHash }).Count -eq 1 } "file in the Recycle Bin"
+        Check $true "delete: the file is unchanged in the Recycle Bin"
+
+        Select-First "Liste"; Panel-Command "Liste" 210
+        Wait-For { (Rows "Liste") -eq 0 } "removing from the list"
+        Check (Test-Path -LiteralPath $pinned) "pinned list: removing an entry keeps the file"
         Stop-App $app
-        $starter = Start-Process -FilePath $exe -PassThru
-        $result = Join-Path $updates "last-result.txt"
-        Wait-For { Test-Path -LiteralPath $result } "installation at the next start" 60
-        Check ([IO.File]::ReadAllText($result) -eq "Installed $ExpectedVersion") "the update was installed at the next start"
-        Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "the program is now identical to the published file"
-        Wait-For { @(Get-Process DesktopPlus -ErrorAction SilentlyContinue).Count -eq 1 } "restart" 30
-        $app = Get-Process DesktopPlus; [void]$app.Handle
-        Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the update"
-        Check $true "the new version runs and shows the same panels"
-        Check (@(Get-ChildItem -LiteralPath $work -Filter "*.previous.exe").Count -eq 1) "the previous version is kept beside the program"
-        Send-Command $app 204
-        Check ($app.WaitForExit(15000)) "the updated program exits normally"
+        $list = (Read-Settings).Windows | Where-Object PanelTitle -eq "Liste"
+        $entries = if ($list.Tabs) { $list.Tabs[0].PinnedItems } else { $list.PinnedItems }
+        Check (@($entries).Count -eq 0) "pinned list: the removal is saved"
     }
     "Robust" {
         Reset-Data
