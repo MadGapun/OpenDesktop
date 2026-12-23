@@ -520,8 +520,13 @@ switch ($Suite) {
         $left = 20
         $panels = foreach ($name in "Quelle", "Ziel", "Umzug") { @{ PanelTitle = $name; FolderPath = $folders[$name]; DefaultFolderPath = $folders[$name]; Left = $left; Top = 40; Width = 300; Height = 300 }; $left += 320 }
         $panels += @{ PanelTitle = "Liste"; PanelType = "List"; PinnedItems = @(); Left = 20; Top = 380; Width = 300; Height = 300 }
-        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @($panels) }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @($panels) }
         $app = Start-App $Executable
+        # Closing the main window leaves the program running beside the clock.
+        $main = Get-Named $app.Id "DesktopPlus"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window"
+        Check (-not $app.HasExited) "closing the main window keeps the program running"
         function List([string]$Title) { [DPLife]::GetDlgItem((Get-Named $app.Id $Title), 100) }
         function Rows([string]$Title) { [int][DPLife]::Send((List $Title), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) }
         function First-Row([string]$Title) {
@@ -613,7 +618,6 @@ switch ($Suite) {
         Check $true "Ctrl+Alt+H hides all panels and shows them again"
 
         # Windows may keep new icons in the overflow, so the click itself is sent as the message the taskbar would send.
-        $main = Get-Named $app.Id "DesktopPlus"
         Check ([DPLife]::HasTrayIcon($main)) "the icon beside the clock is registered"
         function Pick-Tray([double]$Position) {
             [DPLife]::Move(900, 500)
