@@ -62,6 +62,16 @@ pub fn run(
             }
         }
     }
+    // A panel would lose its folder if sorting moved it.
+    let shown: Vec<_> = settings
+        .windows
+        .iter()
+        .flat_map(|panel| panel.tabs.as_deref().unwrap_or_default())
+        .filter(|tab| !tab.pinned())
+        .flat_map(|tab| [&tab.folder_path, &tab.default_folder_path])
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .collect();
     let mut plan = Vec::new();
     let mut reserved = HashSet::new();
     let mut links: HashMap<PathBuf, HashMap<String, PathBuf>> = HashMap::new();
@@ -124,7 +134,13 @@ pub fn run(
                 continue;
             }
         };
-        for entry in entries.filter_map(Result::ok) {
+        let entries: Vec<_> = entries.filter_map(Result::ok).collect();
+        let downloading = entries.iter().any(|entry| {
+            Path::new(&entry.file_name())
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("part"))
+        });
+        for entry in entries {
             let path = entry.path();
             let name = entry.file_name();
             if matches!(
@@ -143,6 +159,14 @@ pub fn run(
             if metadata.is_dir() && metadata.file_attributes() & (4 | 0x400) != 0 {
                 continue;
             }
+            // Hidden files belong to other programs, like the marker of an open
+            // Word document. Firefox reserves the final name of a download with an
+            // empty file while the contents arrive in a .part file.
+            if metadata.is_file()
+                && (metadata.file_attributes() & (2 | 4) != 0 || downloading && metadata.len() == 0)
+            {
+                continue;
+            }
             let Some(rule) = resolve(&rules, &path, metadata.is_dir()) else {
                 continue;
             };
@@ -153,7 +177,8 @@ pub fn run(
             if report
                 .targets
                 .values()
-                .any(|target| target.starts_with(&path))
+                .chain(&shown)
+                .any(|folder| contains(&path, folder))
             {
                 continue;
             }
@@ -271,6 +296,10 @@ pub fn run(
             .push((movement.from, item.canonical.unwrap_or(movement.to)));
         let _ = item.target;
     }
+    if report.moved + report.duplicates == 0 {
+        // Nothing to undo. A file that is always in use must not fill the history.
+        let _ = fs::remove_file(&archive_path);
+    }
     Ok(report)
 }
 /// Resolve a sample name using exactly the same enabled rules as a real sort.
@@ -285,6 +314,10 @@ pub fn matching_rule<'a>(
         directory,
     )
 }
+
+/// Files that a browser or Office is still writing. Only a rule that names the
+/// extension moves them, the rule for everything else does not.
+const UNFINISHED: [&str; 5] = [".crdownload", ".opdownload", ".part", ".partial", ".tmp"];
 
 fn resolve<'a>(rules: &[&'a SortRule], path: &Path, directory: bool) -> Option<&'a SortRule> {
     if directory {
@@ -314,7 +347,22 @@ fn resolve<'a>(rules: &[&'a SortRule], path: &Path, directory: bool) -> Option<&
                 .find(|rule| matches(rule))
                 .copied()
         })
-        .or_else(|| rules.iter().find(|rule| rule.catch_all).copied())
+        .or_else(|| {
+            rules
+                .iter()
+                .find(|rule| rule.catch_all && !UNFINISHED.contains(&&*extension.to_lowercase()))
+                .copied()
+        })
+}
+/// Whether a folder is `parent` or lies inside it, in any spelling.
+fn contains(parent: &Path, folder: &Path) -> bool {
+    let mut folder = folder.components();
+    parent.components().all(|part| {
+        folder.next().is_some_and(|other| {
+            part.as_os_str().to_string_lossy().to_lowercase()
+                == other.as_os_str().to_string_lossy().to_lowercase()
+        })
+    })
 }
 fn sanitize(name: &str) -> String {
     let value: String = name
@@ -561,5 +609,134 @@ mod tests {
             "new"
         );
         fs::remove_dir_all(root).unwrap();
+    }
+    struct Desk {
+        root: PathBuf,
+        desktop: PathBuf,
+        settings: Settings,
+    }
+    impl Desk {
+        fn new() -> Self {
+            let root = std::env::temp_dir().join(crate::model::new_id());
+            let desktop = root.join("Desktop");
+            fs::create_dir_all(&desktop).unwrap();
+            let mut settings = Settings::default();
+            settings.normalize();
+            Self {
+                root,
+                desktop,
+                settings,
+            }
+        }
+        fn sort(&self) -> Report {
+            run(
+                &self.settings,
+                std::slice::from_ref(&self.desktop),
+                &self.root.join("storage"),
+                &self.root.join("backups"),
+            )
+            .unwrap()
+        }
+    }
+    impl Drop for Desk {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+    #[test]
+    fn folders_shown_in_a_panel_stay_where_the_panel_expects_them() {
+        let mut desk = Desk::new();
+        for name in ["Projects", "Archive/2026", "Home/Inbox", "Unused"] {
+            fs::create_dir_all(desk.desktop.join(name)).unwrap();
+        }
+        let mut panel = crate::model::Panel::folder(&desk.desktop.join("Projects"));
+        panel.panel_title = "My work".into();
+        panel.tabs.as_mut().unwrap()[0].tab_name = "My work".into();
+        // A nested folder and the spelling of another program.
+        let nested = desk
+            .desktop
+            .join("Archive/2026")
+            .to_string_lossy()
+            .to_uppercase();
+        let mut tab = crate::model::Tab::folder(Path::new(&nested));
+        tab.tab_name = "Old".into();
+        panel.tabs.as_mut().unwrap().push(tab);
+        // Only the home folder of this tab is on the desktop.
+        let mut tab = crate::model::Tab::folder(&desk.desktop.join("Home"));
+        tab.folder_path = desk.root.to_string_lossy().into_owned();
+        tab.tab_name = "Elsewhere".into();
+        panel.tabs.as_mut().unwrap().push(tab);
+        desk.settings.windows.push(panel);
+        let report = desk.sort();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        for name in ["Projects", "Archive/2026", "Home/Inbox"] {
+            assert!(desk.desktop.join(name).is_dir(), "{name} was moved");
+        }
+        assert_eq!(report.moved, 1);
+        assert!(desk.root.join("storage/Folders/Unused").is_dir());
+    }
+    #[test]
+    fn unfinished_downloads_and_hidden_files_stay_on_the_desktop() {
+        use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
+        let desk = Desk::new();
+        let write = |name: &str, text: &str| fs::write(desk.desktop.join(name), text).unwrap();
+        write("Unconfirmed 12.crdownload", "half");
+        write("k3Jd.pdf.part", "half");
+        write("invoice.pdf", ""); // Firefox reserves the final name like this.
+        write("~WRD0001.tmp", "half");
+        write("~$letter.docx", "owner"); // Word marks an open document like this.
+        write("letter.docx", "text");
+        write("no rule.xyz", "text");
+        let owner = shell::wide(desk.desktop.join("~$letter.docx"));
+        assert_ne!(
+            unsafe { SetFileAttributesW(owner.as_ptr(), FILE_ATTRIBUTE_HIDDEN) },
+            0
+        );
+        let report = desk.sort();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let mut left: Vec<_> = fs::read_dir(&desk.desktop)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "Unconfirmed 12.crdownload",
+                "invoice.pdf",
+                "k3Jd.pdf.part",
+                "~$letter.docx",
+                "~WRD0001.tmp",
+            ]
+        );
+        // An empty file is sorted like any other when nothing is downloading.
+        fs::remove_file(desk.desktop.join("k3Jd.pdf.part")).unwrap();
+        assert_eq!(desk.sort().moved, 1);
+        // A rule of one's own for such an extension still counts.
+        let rules = [SortRule {
+            extensions: vec![".tmp".into()],
+            ..SortRule::default()
+        }];
+        assert!(matching_rule(&rules, Path::new("a.tmp"), false).is_some());
+    }
+    #[test]
+    fn a_sort_that_moves_nothing_leaves_no_restore_point() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let desk = Desk::new();
+        let path = desk.desktop.join("open.pdf");
+        fs::write(&path, "open").unwrap();
+        let open = fs::File::options()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        for _ in 0..3 {
+            let report = desk.sort();
+            assert_eq!((report.moved, report.errors.len()), (0, 1));
+        }
+        assert!(backup::list(&desk.root.join("backups")).unwrap().is_empty());
+        drop(open);
+        assert_eq!(desk.sort().moved, 1);
+        assert_eq!(backup::list(&desk.root.join("backups")).unwrap().len(), 1);
     }
 }

@@ -103,6 +103,8 @@ pub enum Job {
         column: usize,
     },
 
+    /// A drive was connected or removed: look again which folders exist.
+    CheckFolders,
     Fs(notify::Result<notify::Event>),
     Stop,
 }
@@ -116,6 +118,8 @@ pub enum Output {
     },
     Changed(Vec<(PathBuf, bool)>),
     Indexed(PathBuf),
+    /// A watched folder appeared or disappeared.
+    Available(PathBuf),
     SearchStatus {
         count: u64,
         preparing: bool,
@@ -145,16 +149,28 @@ pub struct Worker {
     pub receiver: Receiver<Output>,
     pub images: ImageLoader,
     thread: Option<std::thread::JoinHandle<()>>,
+    transfers: Option<std::thread::JoinHandle<()>>,
     stopping: Arc<AtomicBool>,
 }
 impl Worker {
     pub fn start(main: usize, directory: PathBuf) -> Self {
+        Self::start_with(main, directory, Box::new(shell::transfer))
+    }
+    fn start_with(main: usize, directory: PathBuf, transfer: Box<TransferFn>) -> Self {
         let (sender, receiver) = mpsc::channel();
         let (outputs, results) = mpsc::channel();
         let images = ImageLoader::new(main, outputs.clone());
         let changes = sender.clone();
         let stopping = Arc::new(AtomicBool::new(false));
         let stop = stopping.clone();
+        let (transfers, transfer_jobs) = mpsc::channel();
+        let transfer_thread = transfer_thread(
+            main,
+            transfer_jobs,
+            outputs.clone(),
+            stopping.clone(),
+            transfer,
+        );
         let thread = std::thread::Builder::new()
             .name("DesktopPlus I/O".into())
             .spawn(move || {
@@ -172,6 +188,7 @@ impl Worker {
                     order: Vec::new(),
                     cursor: 0,
                     last_status: None,
+                    missing: Missing::default(),
                 };
                 let mut watcher: Option<RecommendedWatcher> =
                     notify::recommended_watcher(move |event| {
@@ -208,6 +225,9 @@ impl Worker {
                                 .saturating_duration_since(now),
                         );
                     }
+                    if let Some(retry) = worker.missing.retry {
+                        timeout = timeout.min(retry.saturating_duration_since(now));
+                    }
                     match receiver.recv_timeout(timeout) {
                         Ok(Job::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
                         Ok(Job::Configure(paths)) => {
@@ -217,15 +237,19 @@ impl Worker {
                                     let _ = watcher.unwatch(root);
                                 }
                                 worker.indexes.remove(root);
+                                worker.missing.folders.remove(root);
                             }
                             worker.order = paths;
                             worker.order.dedup();
                             for root in &worker.order {
                                 if !worker.indexes.contains_key(root) {
+                                    let started = Instant::now();
                                     if let Some(watcher) = &mut watcher {
                                         if let Err(error) =
                                             watcher.watch(root, RecursiveMode::Recursive)
                                         {
+                                            worker.missing.insert(root);
+                                            worker.missing.checked(started);
                                             worker.send(Output::Error(format!(
                                                 "Cannot watch {}: {error}",
                                                 root.display()
@@ -296,12 +320,12 @@ impl Worker {
                             sources,
                             destination,
                         }) => {
-                            worker.send(Output::Done(shell::transfer(
-                                owner as _,
+                            let _ = transfers.send(Transfer {
+                                owner,
                                 action,
-                                &sources,
-                                destination.as_deref(),
-                            )));
+                                sources,
+                                destination,
+                            });
                         }
                         Ok(Job::Sort {
                             settings,
@@ -321,6 +345,14 @@ impl Worker {
                             column,
                         }) => {
                             metadata.push_back((generation, gate, path, modified, column));
+                        }
+                        Ok(Job::CheckFolders) => {
+                            for root in worker.order.clone() {
+                                if !root.is_dir() && worker.missing.insert(&root) {
+                                    worker.send(Output::Available(root));
+                                }
+                            }
+                            worker.missing.retry = Some(Instant::now());
                         }
                         Ok(Job::Fs(Ok(event))) => {
                             if matches!(event.kind, notify::EventKind::Access(_)) {
@@ -370,14 +402,36 @@ impl Worker {
                     {
                         let changes: Vec<_> = pending.drain().collect();
                         for index in worker.indexes.values_mut() {
-                            for (path, structural) in &changes {
-                                if *structural && path.starts_with(&index.root) {
-                                    index.change(path);
-                                }
-                            }
+                            index.change_all(
+                                changes
+                                    .iter()
+                                    .filter(|(_, structural)| *structural)
+                                    .map(|(path, _)| path.as_path()),
+                            );
                         }
                         worker.send(Output::Changed(changes));
                         worker.publish_status();
+                    }
+                    if worker
+                        .missing
+                        .retry
+                        .is_some_and(|retry| Instant::now() >= retry)
+                    {
+                        let started = Instant::now();
+                        for root in worker.missing.folders.clone() {
+                            if let Some(watcher) = &mut watcher {
+                                let _ = watcher.unwatch(&root);
+                                if watcher.watch(&root, RecursiveMode::Recursive).is_err() {
+                                    continue;
+                                }
+                            }
+                            worker.missing.folders.remove(&root);
+                            if let Some(index) = worker.indexes.get_mut(&root) {
+                                index.refresh();
+                            }
+                            worker.send(Output::Available(root));
+                        }
+                        worker.missing.checked(started);
                     }
                     if Instant::now() >= next_step {
                         let started = Instant::now();
@@ -399,6 +453,7 @@ impl Worker {
             receiver: results,
             images,
             thread: Some(thread),
+            transfers: Some(transfer_thread),
             stopping,
         }
     }
@@ -409,12 +464,94 @@ impl Drop for Worker {
         let _ = self.sender.send(Job::Stop);
         // Requests are bounded/cooperative. Do not leave background writers
         // running after the application has released its single-instance lock.
-        if let Some(thread) = self.thread.take() {
+        // The I/O worker owns the queue of the transfer thread, so it ends first.
+        for thread in [self.thread.take(), self.transfers.take()]
+            .into_iter()
+            .flatten()
+        {
             let _ = thread.join();
         }
     }
 }
 
+struct Transfer {
+    owner: usize,
+    action: shell::FileAction,
+    sources: Vec<PathBuf>,
+    destination: Option<PathBuf>,
+}
+type TransferFn = dyn Fn(
+        windows_sys::Win32::Foundation::HWND,
+        shell::FileAction,
+        &[PathBuf],
+        Option<&Path>,
+    ) -> Result<(), String>
+    + Send;
+/// Copying can take minutes or wait for an answer in a Windows dialog. Panels
+/// have to stay usable meanwhile. Transfers still run one after another.
+fn transfer_thread(
+    main: usize,
+    jobs: Receiver<Transfer>,
+    outputs: Sender<Output>,
+    stopping: Arc<AtomicBool>,
+    transfer: Box<TransferFn>,
+) -> std::thread::JoinHandle<()> {
+    use windows_sys::Win32::System::Com::*;
+    std::thread::Builder::new()
+        .name("DesktopPlus transfers".into())
+        .spawn(move || {
+            let initialized =
+                unsafe { CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0 };
+            for job in jobs {
+                if stopping.load(Ordering::Relaxed) {
+                    break;
+                }
+                let result = transfer(
+                    job.owner as _,
+                    job.action,
+                    &job.sources,
+                    job.destination.as_deref(),
+                );
+                if outputs.send(Output::Done(result)).is_ok() {
+                    unsafe {
+                        PostMessageW(main as _, WAKE, 0, 0);
+                    }
+                }
+            }
+            if initialized {
+                unsafe {
+                    CoUninitialize();
+                }
+            }
+        })
+        .expect("Cannot create transfer worker")
+}
+
+/// Folders that cannot be watched at the moment, for example on a drive that is
+/// connected later. Windows does not report when a watched folder disappears.
+#[derive(Default)]
+struct Missing {
+    folders: HashSet<PathBuf>,
+    retry: Option<Instant>,
+}
+impl Missing {
+    const RETRY: Duration = Duration::from_secs(15);
+    /// The first attempt follows at once. It also closes the old watch, which
+    /// would otherwise keep the name of a deleted folder occupied.
+    fn insert(&mut self, folder: &Path) -> bool {
+        let new = self.folders.insert(folder.to_owned());
+        if new {
+            self.retry = Some(Instant::now());
+        }
+        new
+    }
+    /// An unreachable server can take long to answer. Wait longer after that.
+    fn checked(&mut self, started: Instant) {
+        self.retry = (!self.folders.is_empty()).then(|| {
+            Instant::now() + (started.elapsed() * 20).clamp(Self::RETRY, Duration::from_secs(600))
+        });
+    }
+}
 struct Engine {
     main: usize,
     outputs: Sender<Output>,
@@ -423,6 +560,7 @@ struct Engine {
     order: Vec<PathBuf>,
     cursor: usize,
     last_status: Option<(u64, bool, Option<String>)>,
+    missing: Missing,
 }
 fn changes_names(kind: notify::EventKind) -> bool {
     use notify::{EventKind, event::ModifyKind};
@@ -522,7 +660,12 @@ impl Engine {
             }
         } else {
             fs::read_dir(root)
-                .map_err(|e| format!("Cannot open {}: {e}", root.display()))
+                .map_err(|e| {
+                    if self.indexes.contains_key(root) {
+                        self.missing.insert(root);
+                    }
+                    format!("Cannot open {}: {e}", root.display())
+                })
                 .map(|entries| {
                     entries
                         .filter_map(Result::ok)
@@ -717,6 +860,7 @@ mod tests {
             order: roots.clone(),
             cursor: 0,
             last_status: None,
+            missing: Missing::default(),
         };
         for root in &roots {
             fs::create_dir_all(root).unwrap();
@@ -764,5 +908,132 @@ mod tests {
         ));
         // Drop open files before removing the fixture on Windows.
         drop(engine);
+    }
+    fn list_job(folder: &Path, generation: u64) -> Job {
+        Job::List {
+            window: 1,
+            generation,
+            gate: Arc::new(AtomicU64::new(generation)),
+            tab: Box::new(Tab::folder(folder)),
+            query: String::new(),
+            sort: 0,
+            descending: false,
+        }
+    }
+    fn wait_for(worker: &Worker, seconds: u64, accept: impl Fn(&Output) -> bool) -> Option<Output> {
+        let end = Instant::now() + Duration::from_secs(seconds);
+        while let Ok(output) = worker
+            .receiver
+            .recv_timeout(end.saturating_duration_since(Instant::now()))
+        {
+            if accept(&output) {
+                return Some(output);
+            }
+        }
+        None
+    }
+    #[test]
+    fn panels_keep_loading_while_files_are_copied_and_quitting_waits_for_the_copy() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("report.txt"), "test").unwrap();
+        let (release, blocked) = mpsc::channel::<()>();
+        let copied = Arc::new(AtomicU64::new(0));
+        let count = copied.clone();
+        let worker = Worker::start_with(
+            0,
+            root.join("cache"),
+            Box::new(move |_, _, _, _| {
+                let _ = blocked.recv_timeout(Duration::from_secs(5));
+                count.fetch_add(1, Ordering::Relaxed);
+                Ok(())
+            }),
+        );
+        worker
+            .sender
+            .send(Job::Transfer {
+                owner: 0,
+                action: shell::FileAction::Copy,
+                sources: Vec::new(),
+                destination: None,
+            })
+            .unwrap();
+        worker.sender.send(list_job(&root, 1)).unwrap();
+        let rows = wait_for(&worker, 2, |output| matches!(output, Output::Rows { .. }));
+        release.send(()).unwrap();
+        let done = wait_for(&worker, 5, |output| matches!(output, Output::Done(Ok(()))));
+        // A copy in progress is finished, not cut off, when the program quits.
+        worker
+            .sender
+            .send(Job::Transfer {
+                owner: 0,
+                action: shell::FileAction::Copy,
+                sources: Vec::new(),
+                destination: None,
+            })
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            let _ = release.send(());
+        });
+        drop(worker);
+        fs::remove_dir_all(root).unwrap();
+        assert!(rows.is_some(), "the panel waited for the copy");
+        assert!(done.is_some());
+        assert_eq!(copied.load(Ordering::Relaxed), 2);
+    }
+    #[test]
+    fn a_folder_that_appears_later_is_shown_and_watched() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        let folder = root.join("drive");
+        fs::create_dir_all(&root).unwrap();
+        let worker = Worker::start(0, root.join("cache"));
+        let changed = |name: &str| {
+            let path = folder.join(name);
+            move |output: &Output| matches!(output, Output::Changed(paths) if paths.iter().any(|(changed, _)| *changed == path))
+        };
+        // Not connected yet when the program starts.
+        worker
+            .sender
+            .send(Job::Configure(vec![folder.clone()]))
+            .unwrap();
+        worker.sender.send(list_job(&folder, 1)).unwrap();
+        let first = wait_for(&worker, 5, |output| {
+            matches!(output, Output::Rows { error: Some(_), .. })
+        });
+        fs::create_dir(&folder).unwrap();
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let shown = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::write(folder.join("one.txt"), "test").unwrap();
+        let one = wait_for(&worker, 5, changed("one.txt"));
+        // Disconnected and connected again while the program is running.
+        let away = root.join("away");
+        fs::rename(&folder, &away).unwrap();
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let gone = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::rename(&away, &folder).unwrap();
+        worker.sender.send(Job::CheckFolders).unwrap();
+        let back = wait_for(
+            &worker,
+            5,
+            |output| matches!(output, Output::Available(path) if *path == folder),
+        );
+        fs::write(folder.join("two.txt"), "test").unwrap();
+        let two = wait_for(&worker, 5, changed("two.txt"));
+        drop(worker);
+        fs::remove_dir_all(root).unwrap();
+        assert!(first.is_some());
+        assert!(shown.is_some() && one.is_some(), "first connection");
+        assert!(gone.is_some(), "disconnection");
+        assert!(back.is_some() && two.is_some(), "second connection");
     }
 }

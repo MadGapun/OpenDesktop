@@ -198,6 +198,9 @@ pub fn transfer(
 }
 
 pub fn clipboard_set(owner: HWND, paths: &[PathBuf], cut: bool) -> Result<(), String> {
+    if paths.is_empty() {
+        return Ok(());
+    }
     let mut names: Vec<u16> = paths.iter().flat_map(wide).collect();
     names.push(0);
     let size = std::mem::size_of::<DROPFILES>() + names.len() * 2;
@@ -783,5 +786,16 @@ pub fn drag_out(
             windows::Win32::System::Com::CoTaskMemFree(Some(pidl.cast()));
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn copying_nothing_keeps_the_clipboard() {
+        let before = unsafe { GetClipboardSequenceNumber() };
+        clipboard_set(null_mut(), &[], false).unwrap();
+        assert_eq!(unsafe { GetClipboardSequenceNumber() }, before);
     }
 }

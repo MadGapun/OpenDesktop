@@ -22,8 +22,18 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Wiki | Anleitung für Laien, die Seiten liegen in `docs/wiki` und werden mit `wiki.yml` veröffentlicht | Schritt für Schritt auf Deutsch | noch offen |
 | 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1` und `scripts/make-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
 | 2.3.100 | Hilfe | „Hilfe“ öffnet die Seite dieser Fassung, im deutschen Infobereich steht „DesktopPlus M öffnen“ | Fragen zu dieser Fassung sollen nicht beim Original landen | nein, nur hier |
+| nächste | Sortieren | Ordner, die ein Panel anzeigt, werden nicht verschoben | Danach zeigte das Panel ins Leere | ja, noch ohne Zweig |
+| nächste | Sortieren | Unfertige Downloads sowie versteckte Dateien und Systemdateien bleiben auf dem Desktop | Laufende Downloads wurden mitten im Laden verschoben | ja, noch ohne Zweig |
+| nächste | Wiederherstellung | Nach dem Wiederherstellen ist das automatische Sortieren aus, mit Hinweis | Es räumte die zurückgeholten Dateien nach Sekunden wieder weg | ja, noch ohne Zweig |
+| nächste | Wiederherstellung | Selbst angelegte Backups bleiben, bis man sie löscht. Sortieren ohne Wirkung legt keines an, ein gesperrtes altes verhindert kein neues | Wichtige Stände wurden verdrängt oder fehlten | ja, noch ohne Zweig |
+| nächste | Kopieren | Kopieren und Verschieben läuft neben der Anzeige | Eine große Kopie hielt alle Panels an | ja, noch ohne Zweig |
+| nächste | Laufwerke | Ordner auf Laufwerken, die später erscheinen, werden angezeigt und beobachtet | Das Panel blieb leer oder veraltet | ja, noch ohne Zweig |
+| nächste | Suche | Viele Änderungen werden in einem Durchgang übernommen | Jede einzelne durchsuchte bisher das ganze Verzeichnis | ja, noch ohne Zweig |
+| nächste | Dateibefehle | Kopieren ohne Auswahl lässt die Zwischenablage in Ruhe, reine Groß- und Kleinschreibung lässt sich ändern, Befehle ohne echten Ordner sind gesperrt | Kleine Fehler, durch Tests belegt | ja, noch ohne Zweig |
 
-An der Bedienung wurde bisher nichts geändert.
+„nächste“ meint die Version nach 2.3.100.
+
+Die Bedienung ist sonst unverändert.
 
 ## Vorschläge an das Original
 
@@ -46,4 +56,4 @@ An der Bedienung wurde bisher nichts geändert.
 
 ---
 
-**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. The user interface is unchanged. Both editions share the same settings.
+**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. The next version sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. The user interface is otherwise unchanged. Both editions share the same settings.

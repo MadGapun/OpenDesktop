@@ -79,6 +79,11 @@ pub fn configure(code: &str, directory: &Path) {
                 "Update fehlgeschlagen:",
                 "Atjaunināšana neizdevās:",
             ),
+            (
+                "Automatic sorting is now off so that restored files stay on the desktop. You can switch it on again under Sort rules.",
+                "Das automatische Sortieren ist jetzt aus, damit die wiederhergestellten Dateien auf dem Desktop bleiben. Unter „Sortierregeln“ kannst du es wieder einschalten.",
+                "Automātiskā kārtošana tagad ir izslēgta, lai atjaunotie faili paliktu uz darbvirsmas. To var atkal ieslēgt kārtošanas kārtulās.",
+            ),
             ("Appearance", "Darstellung", "Izskats"),
             ("Design studio", "Design-Studio", "Dizaina studija"),
             (

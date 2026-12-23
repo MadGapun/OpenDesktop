@@ -6,7 +6,7 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 
 ![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/04-sort-rules.png)
 
-> **Zeigt ein Panel einen Ordner, der auf dem Desktop liegt?** Dann schalte vorher die Regeln **Folders** und **Other** aus. Sonst wird auch dieser Ordner verschoben, und das Panel findet ihn nicht mehr.
+> **Zeigt ein Panel einen Ordner, der auf dem Desktop liegt?** In Version 2.3.100 schalte dann vorher die Regeln **Folders** und **Other** aus. Sonst wird auch dieser Ordner verschoben, und das Panel findet ihn nicht mehr.
 
 ## Erst testen, dann sortieren
 
@@ -43,14 +43,24 @@ Möchtest du Verknüpfungen auf dem Desktop behalten, schalte **Shortcuts** aus.
 
 Eigene Regeln haben Vorrang vor den mitgelieferten.
 
+## Was auf dem Desktop bleibt
+
+Ab der Version nach 2.3.100 bleiben diese Dinge immer liegen:
+
+- Ordner, die ein Panel gerade anzeigt
+- versteckte Dateien und Systemdateien
+- unfertige Downloads, außer eine eigene Regel nennt ihre Endung
+
 ## Alles wieder zurück
 
 Vor jedem Sortieren merkt sich das Programm, wo deine Dateien lagen.
 
-1. Schalte **Automatisch sortieren** aus, sonst räumt das Programm die Dateien nach wenigen Sekunden wieder weg.
+1. In Version 2.3.100: Schalte **Automatisch sortieren** aus, sonst räumt das Programm die Dateien nach wenigen Sekunden wieder weg.
 2. Klicke links auf **Backups**.
 3. Wähle einen Stand aus und klicke auf **Dieses Backup wiederherstellen**.
 
-Es werden fünf Stände aufgehoben. Der Stand von vor dem allerersten Sortieren bleibt immer dabei.
+Es werden fünf automatische Stände aufgehoben. Der Stand von vor dem allerersten Sortieren bleibt immer dabei.
+
+Ab der Version nach 2.3.100 bleiben selbst angelegte Backups, bis du sie löschst. Nach dem Wiederherstellen ist **Automatisch sortieren** aus, damit die Dateien liegen bleiben. Du kannst es danach wieder einschalten.
 
 Ein Backup merkt sich nur **Orte und Einstellungen, nicht den Inhalt**. Gelöschte Dateien holt es nicht zurück und es ersetzt keine Datensicherung.

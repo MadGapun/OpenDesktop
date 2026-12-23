@@ -142,6 +142,7 @@ enum Event {
     Metadata(usize, PathBuf, u64, usize),
     Columns(usize),
     TaskbarCreated,
+    DrivesChanged,
 
     Hover(usize),
     Zoom(usize, i32),
@@ -1352,6 +1353,12 @@ unsafe extern "system" fn window_proc(
                 ),
             };
             return 0;
+        }
+        WM_DEVICECHANGE
+            if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1
+                && matches!(wparam as u32, DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) =>
+        {
+            emit(Event::DrivesChanged);
         }
         WM_CLOSE => {
             emit(Event::Close(hwnd as usize));

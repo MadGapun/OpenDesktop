@@ -59,7 +59,7 @@ Updates require a newer stable release with a matching Rust/Win32 release manife
 
 The UI blocks on the Windows message queue when idle; it has no continuous render loop. File listings and search work run on a background worker, and obsolete requests are cancelled. Virtual lists request visible cells instead of creating a widget for every file. Thumbnail and metadata caches are bounded.
 
-Search starts using a saved index immediately. Initial scans start after five seconds and perform up to 64 enumeration steps or eight milliseconds of work, followed by a 40 ms pause. Directory links, junctions and protected system folders are skipped. Ranking retains at most 80 matches. Index storage targets 24 MiB per root and 64 MiB total before falling back to disk, excluding visible row data and transient buffers. Direct file events update in-memory indexes; subtree changes and lost events schedule a cooperative reconciliation. Index changes are saved atomically.
+Search starts using a saved index immediately. Initial scans start after five seconds and perform up to 64 enumeration steps or eight milliseconds of work, followed by a 40 ms pause. Directory links, junctions and protected system folders are skipped. Ranking retains at most 80 matches. Index storage targets 24 MiB per root and 64 MiB total before falling back to disk, excluding visible row data and transient buffers. Direct file events update in-memory indexes; subtree changes and lost events schedule a cooperative reconciliation. Index changes are saved atomically. File transfers run one after another on their own thread. Missing folders are checked again when a drive is connected and at growing intervals of 15 seconds to 10 minutes.
 
 These design choices reduce overhead. They are not a guarantee of a particular speedup over WPF; compare equivalent folders, views and workloads when benchmarking.
 
@@ -73,7 +73,7 @@ On first normal launch, the application imports `%APPDATA%\DesktopPlus_Settings.
 | Caches, languages and restore points | `%LOCALAPPDATA%\DesktopPlus\Native\` |
 | Sorted desktop files | `%LOCALAPPDATA%\DesktopPlus\AutoSortStorage\` |
 
-Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five native restore points are retained, always including the one from before the first sort; legacy backups remain available.
+Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five automatic restore points are retained, always including the one from before the first sort. Restore points made by hand are kept until deleted. Restoring switches automatic sorting off; legacy backups remain available.
 
 The repository contains only the Rust application and core. The former C#/WPF application is available in Git history and the v1.x tags; importing its settings and restore archives remains supported.
 
