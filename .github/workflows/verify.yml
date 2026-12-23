@@ -69,10 +69,14 @@ jobs:
       - name: Build the candidate
         if: ${{ !inputs.published }}
         shell: pwsh
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: none
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
         run: |
           choco install innosetup --yes --no-progress | Select-Object -Last 3
           powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version ${{ steps.version.outputs.version }}
           if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          Get-ChildItem target -Recurse -Filter *esktop*lus.pdb | ForEach-Object { Write-Host $_.FullName; if ($_.FullName -notlike "*deps*") { Copy-Item $_.FullName files/candidate/ } }
           Copy-Item artifacts/publish/win-x64/DesktopPlus.exe, artifacts/installer/DesktopPlus-Setup-${{ steps.version.outputs.version }}.exe files/candidate/
 
       - name: Download the published release
@@ -133,7 +137,8 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ needs.build.outputs.version }}"
-          $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
+          $parameters = @{ Suite = ("${{ matrix.suite }}" -replace "-.*"); Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
+          if ("${{ matrix.suite }}" -like "Soak-Old*") { $parameters.Executable = "files/older/2.3.101/DesktopPlus.exe" }
           switch ("${{ matrix.suite }}") {
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
             "Eject" { $parameters.OriginalDirectory = "files/original-230" }

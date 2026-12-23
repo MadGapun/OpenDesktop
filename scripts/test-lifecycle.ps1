@@ -1010,7 +1010,17 @@ switch ($Suite) {
             foreach ($toggle in 1..2) { [void][DPLife]::PostMessage($main, 0x111, [IntPtr]202, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
             Get-ChildItem -LiteralPath $busy -File | Remove-Item -Force
             if ($app.HasExited) { throw "DesktopPlus crashed in round $Round with code $($app.ExitCode)" }
-            if (-not [DPLife]::Responds($main)) { throw "DesktopPlus stopped responding in round $Round" }
+            $answer = [Diagnostics.Stopwatch]::StartNew()
+            if (-not [DPLife]::Responds($main)) {
+                $load = Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average
+                Write-Host "  No answer in round $Round, processor load $($load.Average) %"
+                $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+                Write-Host "  cdb: $(Test-Path $cdb)"
+                $folder = Split-Path -Parent $app.Path
+                if (Test-Path $cdb) { foreach ($take in 1..2) { & $cdb -pv -p $app.Id -y "$folder;srv*C:\symbols*https://msdl.microsoft.com/download/symbols" -lines -c "~*kn 60;!locks;qd" 2>&1 | ForEach-Object { Write-Host "STACK $_" }; Start-Sleep -Seconds 5 } }
+                foreach ($try in 1..20) { if ([DPLife]::Responds($main)) { break } }
+                throw "DesktopPlus stopped responding in round $Round, answer after $([Math]::Round($answer.Elapsed.TotalSeconds)) s: $([DPLife]::Responds($main))"
+            }
         }
         foreach ($round in 1..25) { Exercise $round }
         Start-Sleep -Seconds 10
