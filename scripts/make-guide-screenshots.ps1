@@ -487,22 +487,23 @@ Try-Picture "general" {
 }
 Hide-Main
 Try-Picture "tray" {
-    Move-Pointer ($screen.Right - 200) ($screen.Bottom - 60)
+    Move-Pointer ($screen.Right - 200) ($screen.Bottom - 49)
     [void][Guide]::PostMessage($main, 0x8001, [IntPtr]::Zero, [IntPtr]0x205)
     $menu = Get-Menu
-    Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 260) $screen.Right $screen.Bottom)
+    Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 210) $screen.Right $screen.Bottom)
 }
 # Checks the workaround described in the guide: does restoring switch automatic sorting on again?
 Try-Picture "restore" {
     Show-Main
     $desktop = [Environment]::GetFolderPath("Desktop")
     $file = Join-Path $desktop "Rechnung Muster.pdf"
-    [IO.File]::WriteAllBytes($file, (New-Object byte[] 4000))
     function Get-Automatic { [regex]::Match([IO.File]::ReadAllText($settingsFile), '"AutoSortEnabled":\s*\w+').Value }
     Send-Command $main 228
     $page = Get-Item $main 1128
     Click (Get-Item $page 405); Pause-Step 1500
     Write-Host "  Windows after switching on: $(([Guide]::Windows() | Where-Object Text | ForEach-Object { "[$($_.Class)] $($_.Text)" }) -join '; ')"
+    # Only new items are sorted automatically.
+    [IO.File]::WriteAllBytes($file, (New-Object byte[] 4000))
     [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 30)
     Write-Host "  Sorted. Settings: $(Get-Automatic)"
     Click (Get-Item $page 405); Pause-Step 1500
