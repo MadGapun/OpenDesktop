@@ -185,8 +185,17 @@ foreach ($folder in $files.Keys) {
     [void](New-Item -ItemType Directory -Force -Path "$samples\$folder")
     foreach ($name in $files[$folder]) { $size = [int]($size * 1.4); [IO.File]::WriteAllBytes("$samples\$folder\$name", (New-Object byte[] $size)) }
 }
-# Fresh runners sometimes show a message of Windows, for example about the paging file.
-[Guide]::Windows() | Where-Object Class -eq "#32770" | ForEach-Object { [void][Guide]::PostMessage($_.Handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+# Fresh runners sometimes show a message about the paging file, and closing it opens "Performance Options".
+function Close-Foreign {
+    foreach ($i in 1..5) {
+        $own = @(Get-Process DesktopPlus -ErrorAction SilentlyContinue | ForEach-Object Id)
+        $foreign = [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" -and $_.Process -notin $own }
+        if (-not $foreign) { return }
+        $foreign | ForEach-Object { Write-Host "Closing '$($_.Text)'"; [void][Guide]::PostMessage($_.Handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+        Start-Sleep -Milliseconds 800
+    }
+}
+Close-Foreign
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Pause-Step 1500
 
@@ -259,6 +268,7 @@ function Save-Dialog([string]$Name, [IntPtr]$Dialog, [object[]]$Marks = @()) { S
 $script:failed = @()
 function Try-Picture([string]$Name, [scriptblock]$Action) {
     Write-Host "- $Name"
+    Close-Foreign
     try { & $Action } catch {
         Write-Host "  FAILED $Name at line $($_.InvocationInfo.ScriptLineNumber): $_"; $script:failed += $Name
         Save-Picture "failed-$Name.png" $screen
