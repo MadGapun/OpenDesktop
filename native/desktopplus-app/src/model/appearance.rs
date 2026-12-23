@@ -59,6 +59,71 @@ impl GlassMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PictureMode {
+    Section,
+    Stretch,
+    Tile,
+    #[default]
+    #[serde(other)]
+    None,
+}
+impl PictureMode {
+    pub const ALL: [Self; 4] = [Self::None, Self::Section, Self::Stretch, Self::Tile];
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|v| *v == self).unwrap_or(0)
+    }
+    pub fn from_index(index: usize) -> Self {
+        Self::ALL.get(index).copied().unwrap_or_default()
+    }
+    pub fn captions() -> Vec<String> {
+        [
+            "Color only",
+            "Picture: choose a section",
+            "Picture: stretched",
+            "Picture: tiled",
+        ]
+        .map(String::from)
+        .to_vec()
+    }
+}
+
+/// The background picture of a panel. Earlier versions keep it as an unknown value.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Picture {
+    pub path: String,
+    pub mode: PictureMode,
+    /// How much of the background color covers the picture, in percent.
+    pub dim: u8,
+    /// Size of the picture, or of a tile, in percent.
+    pub zoom: u16,
+    /// Place of the section, from 0 (left, top) to 100 (right, bottom).
+    pub left: u8,
+    pub top: u8,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+impl Default for Picture {
+    fn default() -> Self {
+        Self {
+            path: String::new(),
+            mode: PictureMode::None,
+            dim: 50,
+            zoom: 100,
+            left: 50,
+            top: 50,
+            extra: Map::new(),
+        }
+    }
+}
+impl Picture {
+    pub fn shown(&self) -> bool {
+        self.mode != PictureMode::None && !self.path.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct HeaderControls {
@@ -153,6 +218,10 @@ impl Settings {
         theme.rounded_corners = self.appearance.rounded_corners;
         theme.header_controls = self.appearance.header_controls.clone();
         panel.appearance_overrides.apply(&mut theme);
+        if panel.picture.as_ref().is_some_and(Picture::shown) {
+            // Glass decides by color which pixels are see-through.
+            theme.glass_mode = GlassMode::Solid;
+        }
         theme
     }
 }

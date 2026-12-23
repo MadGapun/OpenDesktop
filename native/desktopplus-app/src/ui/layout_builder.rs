@@ -1,11 +1,20 @@
 //! The theme and each panel use the same editor and validation rules.
 use super::*;
-use crate::model::{AppearanceOverrides, GlassMode, HeaderAlignment, Panel, Settings};
+use crate::model::{
+    AppearanceOverrides, GlassMode, HeaderAlignment, Panel, Picture, PictureMode, Settings,
+};
 use form::{Input, Page};
 
 const SEARCH: &[&str] = &["button", "always", "hidden"];
 const SETTINGS: &[&str] = &["always", "expandedonly", "hidden"];
 const PARENT: &[&str] = &["header", "item", "none"];
+/// Allowed values, also used by the sliders.
+pub const PICTURE_RANGES: [(&str, (u16, u16)); 4] = [
+    ("dim", (0, 90)),
+    ("zoom", (100, 400)),
+    ("left", (0, 100)),
+    ("top", (0, 100)),
+];
 pub const LEGACY_KEYS: &[&str] = &[
     "HeaderContentAlignment",
     "SearchVisibilityMode",
@@ -186,15 +195,35 @@ impl Editor {
                 ),
             ));
         }
-        colors.extend([
-            (
-                "background",
-                text(
-                    "Background color",
-                    theme.background_color.clone(),
-                    overrides.background_color.clone(),
-                ),
+        colors.push((
+            "background",
+            text(
+                "Background color",
+                theme.background_color.clone(),
+                overrides.background_color.clone(),
             ),
+        ));
+        if let Some(panel) = panel {
+            let picture = panel.picture.clone().unwrap_or_default();
+            colors.push((
+                "picture_mode",
+                Input::Choice(
+                    "Background".into(),
+                    PictureMode::captions(),
+                    picture.mode.index(),
+                ),
+            ));
+            for (key, label, value) in [
+                ("picture", "Picture", picture.path),
+                ("dim", "Tone down picture", picture.dim.to_string()),
+                ("zoom", "Picture size", picture.zoom.to_string()),
+                ("left", "Section: left to right", picture.left.to_string()),
+                ("top", "Section: top to bottom", picture.top.to_string()),
+            ] {
+                colors.push((key, Input::Text(label.into(), value)));
+            }
+        }
+        colors.extend([
             (
                 "header",
                 text(
@@ -419,6 +448,14 @@ impl Editor {
                 return Err(error.into());
             }
         }
+        if self.panel {
+            for (key, (min, max)) in PICTURE_RANGES {
+                let value = self.get(values, key);
+                if !value.is_empty() && !value.parse().is_ok_and(|v| (min..=max).contains(&v)) {
+                    return Err("Picture values must be whole numbers within the slider.".into());
+                }
+            }
+        }
         Ok(())
     }
     fn overrides(&self, values: &[String]) -> AppearanceOverrides {
@@ -454,6 +491,20 @@ impl Editor {
                 .map(|v| (*v).into()),
         }
     }
+    fn picture(&self, values: &[String], previous: Option<&Picture>) -> Option<Picture> {
+        let default = Picture::default();
+        let number = |key, default: u16| self.get(values, key).parse().unwrap_or(default);
+        let picture = Picture {
+            path: self.get(values, "picture").trim_matches('"').into(),
+            mode: PictureMode::from_index(self.get(values, "picture_mode").parse().unwrap_or(0)),
+            dim: number("dim", default.dim.into()) as u8,
+            zoom: number("zoom", default.zoom),
+            left: number("left", default.left.into()) as u8,
+            top: number("top", default.top.into()) as u8,
+            extra: previous.map(|p| p.extra.clone()).unwrap_or_default(),
+        };
+        (picture != default).then_some(picture)
+    }
     pub fn apply_theme(&self, settings: &mut Settings, values: &[String]) {
         self.overrides(values).apply(&mut settings.appearance);
         settings.appearance.header_style = self
@@ -473,6 +524,7 @@ impl Editor {
         } else {
             panel.header_style = self.selected(values, "style").map(HeaderStyle::from_index);
             panel.appearance_overrides = self.overrides(values);
+            panel.picture = self.picture(values, panel.picture.as_ref());
             panel.preset_name = self
                 .get(values, "preset")
                 .parse::<usize>()
@@ -537,6 +589,7 @@ pub fn reset(panel: &mut Panel) {
     panel.header_style = None;
     panel.preset_name.clear();
     panel.appearance_overrides = AppearanceOverrides::default();
+    panel.picture = None;
     clear_legacy(panel);
 }
 

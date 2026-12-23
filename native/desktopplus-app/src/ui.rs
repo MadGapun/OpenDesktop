@@ -1,5 +1,6 @@
 mod app;
 mod assistant;
+mod backdrop;
 mod chrome;
 mod content;
 mod dashboard;
@@ -1308,8 +1309,13 @@ unsafe extern "system" fn window_proc(
             chrome::frame(hwnd, Some(wparam as HDC));
             return 0;
         }
+        backdrop::READY => {
+            backdrop::receive();
+            return 0;
+        }
         WM_NCDESTROY => {
             glass::release(hwnd);
+            backdrop::release(hwnd);
             icon_grid::forget(hwnd);
             chrome::release(hwnd);
         }

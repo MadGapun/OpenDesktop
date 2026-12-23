@@ -316,10 +316,10 @@ fn rebuild(hwnd: HWND) {
                 let label = label.split(" (").next().unwrap_or(label);
                 child(body, "STATIC", label, 2000 + index as i32, 0);
                 styled::edit(body, value, id);
-                if is_color(key) || key == "font" {
+                if is_color(key) || matches!(key, "font" | "picture") {
                     button(
                         body,
-                        if key == "font" {
+                        if !is_color(key) {
                             "Choose…"
                         } else {
                             "Pick color"
@@ -359,8 +359,12 @@ fn rebuild(hwnd: HWND) {
                             control(body, id),
                             EM_SETCUEBANNER,
                             1,
-                            wide(format!("{}: {inherited}", crate::locale::text("Inherited")))
-                                .as_ptr() as isize,
+                            wide(if is_picture(key) {
+                                inherited
+                            } else {
+                                format!("{}: {inherited}", crate::locale::text("Inherited"))
+                            })
+                            .as_ptr() as isize,
                         );
                     }
                 }
@@ -401,7 +405,31 @@ unsafe extern "system" fn slider_proc(
 fn is_color(key: &str) -> bool {
     matches!(key, "background" | "header" | "text" | "muted" | "accent")
 }
+fn is_picture(key: &str) -> bool {
+    key == "picture"
+        || layout_builder::PICTURE_RANGES
+            .iter()
+            .any(|(name, _)| *name == key)
+}
+/// Settings of the picture appear only where they have an effect.
+fn used(draft: &Draft, key: &str) -> bool {
+    let mode = draft.value("picture_mode").unwrap_or("0");
+    let mode = crate::model::PictureMode::from_index(mode.parse().unwrap_or(0));
+    use crate::model::PictureMode::*;
+    match key {
+        "picture" | "dim" => mode != None,
+        "zoom" => matches!(mode, Section | Tile),
+        "left" | "top" => mode == Section,
+        _ => true,
+    }
+}
 fn number_range(key: &str) -> Option<(i32, i32, i32)> {
+    if let Some((_, (min, max))) = layout_builder::PICTURE_RANGES
+        .iter()
+        .find(|(name, _)| *name == key)
+    {
+        return Some(((*min).into(), (*max).into(), 1));
+    }
     match key {
         "opacity" => Some((10, 100, 1)),
         "item_size" => Some((9, 24, 2)),
@@ -419,7 +447,13 @@ fn inherited_value(draft: &Draft, key: &str) -> String {
     }
     panel.appearance_overrides = Default::default();
     let theme = draft.settings.panel_theme(&panel);
+    let picture = crate::model::Picture::default();
     match key {
+        "picture" => crate::locale::text("No picture chosen"),
+        "dim" => picture.dim.to_string(),
+        "zoom" => picture.zoom.to_string(),
+        "left" => picture.left.to_string(),
+        "top" => picture.top.to_string(),
         "background" => theme.background_color,
         "header" => theme.header_color,
         "text" => theme.text_color,
@@ -496,7 +530,10 @@ fn layout_fields(hwnd: HWND) {
         .sum();
     let end = start + data.draft.editor.pages[data.page].fields.len();
     let row_height = if data.page == 2 { 78 } else { 88 };
-    data.extent = (end - start) as i32 * row_height + if data.page == 2 { 58 } else { 0 };
+    let rows = (start..end)
+        .filter(|index| used(&data.draft, data.draft.editor.key(*index)))
+        .count();
+    data.extent = rows as i32 * row_height + if data.page == 2 { 58 } else { 0 };
     data.offset = data.offset.clamp(0, (data.extent - height).max(0));
     unsafe {
         SetScrollInfo(
@@ -529,7 +566,7 @@ fn layout_fields(hwnd: HWND) {
         .flat_map(|p| &p.fields)
         .enumerate()
     {
-        if !(start..end).contains(&index) {
+        if !(start..end).contains(&index) || !used(&data.draft, data.draft.editor.key(index)) {
             for base in [1000, 2000, 3000, 4000, 5000] {
                 place(body, base + index as i32, None);
             }
@@ -554,7 +591,7 @@ fn layout_fields(hwnd: HWND) {
                 } else {
                     let picker = if is_color(key) {
                         56
-                    } else if key == "font" {
+                    } else if matches!(key, "font" | "picture") {
                         88
                     } else {
                         0
@@ -607,7 +644,9 @@ fn update_preview(hwnd: HWND) {
             }
             set_text(
                 control(hwnd, FEEDBACK),
-                &crate::locale::text(if unsafe { (*pointer).dirty } {
+                &crate::locale::text(if backdrop::failed(control(hwnd, PREVIEW)) {
+                    "This picture cannot be shown. The panel uses its color."
+                } else if unsafe { (*pointer).dirty } {
                     "Unsaved changes · preview only"
                 } else {
                     "Changes appear here before you save."
@@ -784,6 +823,15 @@ fn command(hwnd: HWND, w: WPARAM) {
             choose_color(hwnd, index);
         } else if key == "font" {
             choose_font(hwnd, index);
+        } else if key == "picture" {
+            match shell::choose_picture(hwnd) {
+                Ok(Some(path)) => set_text(
+                    control(control(hwnd, BODY), 1000 + index as i32),
+                    &path.to_string_lossy(),
+                ),
+                Ok(None) => {}
+                Err(error) => set_text(control(hwnd, FEEDBACK), &error),
+            }
         }
     } else if (5000..6000).contains(&id) {
         set_text(control(control(hwnd, BODY), id - 4000), "");
@@ -819,6 +867,9 @@ fn command(hwnd: HWND, w: WPARAM) {
             unsafe {
                 SetFocus(control(control(hwnd, BODY), id));
             }
+        }
+        if key == "picture_mode" {
+            layout_fields(hwnd);
         }
         if let Some((min, max, scale)) = number_range(&key) {
             let number = value.parse::<f64>().ok().or_else(|| {

@@ -1270,6 +1270,7 @@ impl App {
         }
     }
     fn outputs(&mut self) {
+        self.pictures_kept();
         while let Ok(output) = self.worker.receiver.try_recv() {
             match output {
                 Output::Rows {
@@ -1692,6 +1693,7 @@ impl App {
             Event::DisplaysChanged => self.displays_changing(),
             Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
             Event::DrivesChanged => {
+                backdrop::retry();
                 let _ = self.worker.sender.send(Job::CheckFolders);
             }
             Event::TaskbarCreated | Event::Timer(TRAY_RETRY_TIMER) => {

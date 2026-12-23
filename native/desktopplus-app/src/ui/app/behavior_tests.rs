@@ -344,3 +344,57 @@ fn collapse_button_still_closes_temporary_hover_expansion() {
     assert!(fixture.app.settings.windows[0].is_collapsed);
     assert!(fixture.app.windows[&fixture.hwnd].hover_restore.is_none());
 }
+
+#[test]
+fn saving_a_design_keeps_color_and_picture_of_one_panel() {
+    let mut fixture = Fixture::new(false, "header");
+    let folder = crate::picture::tests::folder();
+    let path = folder.join("desktop.bmp");
+    crate::picture::tests::bmp(&path, 40, 40, |_, _| 0x336699);
+    let mut draft = fixture.app.settings.clone();
+    draft.windows[0].appearance_overrides.background_color = Some("#123456".into());
+    draft.windows[0].picture = Some(crate::model::Picture {
+        path: path.to_string_lossy().into_owned(),
+        mode: crate::model::PictureMode::Section,
+        ..Default::default()
+    });
+    fixture.app.save_design(draft);
+    let hwnd = fixture.hwnd as HWND;
+    assert_eq!(with_palette(hwnd, |p| p.background), color("#123456", 0));
+    assert_ne!(
+        with_palette(fixture.app.main, |p| p.background),
+        color("#123456", 0)
+    );
+    let started = Instant::now();
+    let stored = loop {
+        fixture.app.pictures_kept();
+        let stored = PathBuf::from(
+            &fixture.app.settings.windows[0]
+                .picture
+                .as_ref()
+                .unwrap()
+                .path,
+        );
+        if stored != path {
+            break stored;
+        }
+        assert!(started.elapsed().as_secs() < 20, "The picture was not kept");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    assert!(stored.starts_with(fixture.app.store.data.join("Pictures")));
+    // Sorting the desktop moves the original. The panel does not notice.
+    std::fs::remove_file(&path).unwrap();
+    set_collapsed_for_test(hwnd, false);
+    unsafe { SetWindowPos(hwnd, null_mut(), 0, 0, 440, 400, SWP_NOMOVE | SWP_NOZORDER) };
+    backdrop::settle(hwnd);
+    assert!(!backdrop::failed(hwnd));
+    backdrop::release(hwnd);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+fn set_collapsed_for_test(hwnd: HWND, collapsed: bool) {
+    VIEWS.with(|views| {
+        if let Some(view) = views.borrow_mut().get_mut(&(hwnd as usize)) {
+            view.collapsed = collapsed;
+        }
+    });
+}

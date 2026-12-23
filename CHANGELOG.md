@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - What you drag from the desktop into a panel leaves the desktop. A pinned list keeps it, a folder panel moves it into its folder. Hold `Ctrl` to keep the earlier behavior. Dragging from other folders works as before. (#82)
 - Items return to the desktop when you remove them from the list, with **Put back on the desktop**, or when their panel or tab is removed. Uninstalling returns all of them. Nothing is overwritten. (#82)
 - Ask before moving icons from the desktop of all users, because they disappear for everyone. Without permission they stay and the list refers to them. (#82)
+- Give each panel its own background picture under **Appearance > Colors**: a section you choose, stretched or tiled. A slider tones it down so that names stay readable. The program keeps a copy, so the original can be moved. (#83)
 
 ### Fixed
 

@@ -21,7 +21,7 @@ unsafe extern "system" fn label_proc(
             (message == WM_PRINTCLIENT).then_some(w as HDC),
             |dc, bounds| {
                 with_palette(parent, |p| {
-                    chrome::fill(dc, &bounds, p.background);
+                    backdrop::fill(parent, hwnd, dc, &bounds, p.background);
                     let font = unsafe { SendMessageW(hwnd, WM_GETFONT, 0, 0) } as HFONT;
                     chrome::label(
                         dc,
@@ -29,7 +29,7 @@ unsafe extern "system" fn label_proc(
                         bounds,
                         font,
                         if matches!(unsafe { GetDlgCtrlID(hwnd) }, SUBTITLE | SOURCE | STATUS) {
-                            p.muted
+                            backdrop::muted(parent, p)
                         } else {
                             p.text
                         },

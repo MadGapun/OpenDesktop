@@ -49,6 +49,7 @@ impl App {
                 panel.header_style = updated.header_style;
                 panel.appearance_overrides = updated.appearance_overrides.clone();
                 panel.preset_name = updated.preset_name.clone();
+                panel.picture = updated.picture.clone();
                 layout_builder::copy_legacy(panel, updated);
             }
         }
@@ -56,7 +57,49 @@ impl App {
         for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
             self.refresh(hwnd);
         }
+        self.keep_pictures();
         self.changed();
+    }
+    /// Copies chosen pictures into the program's data. The original can be moved
+    /// afterwards, for example by sorting the desktop.
+    fn keep_pictures(&self) {
+        let folder = self.store.data.join("Pictures");
+        let mut asked = Vec::new();
+        for panel in &self.settings.windows {
+            if let Some(picture) = panel.picture.as_ref().filter(|p| p.shown()) {
+                let path = PathBuf::from(&picture.path);
+                if !path.starts_with(&folder) && !asked.contains(&path) {
+                    backdrop::keep(self.main, path.clone(), folder.clone());
+                    asked.push(path);
+                }
+            }
+        }
+    }
+    pub(super) fn pictures_kept(&mut self) {
+        let mut changed = false;
+        for (from, to) in backdrop::kept() {
+            for panel in &mut self.settings.windows {
+                if let Some(picture) = &mut panel.picture {
+                    if Path::new(&picture.path) == from {
+                        picture.path = to.to_string_lossy().into_owned();
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if changed {
+            for (hwnd, window) in &self.windows {
+                if let Some(panel) = self
+                    .settings
+                    .windows
+                    .iter()
+                    .find(|panel| panel.panel_id == window.id)
+                {
+                    backdrop::set(*hwnd as _, panel.picture.as_ref());
+                }
+            }
+            self.changed();
+        }
     }
 
     pub(super) fn open_preference(&mut self, command: u16) -> Result<(), String> {
