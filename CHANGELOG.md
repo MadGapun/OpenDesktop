@@ -27,6 +27,12 @@ All notable changes to this project will be documented in this file.
 - Read a folder again if Windows could not report every change in it. (#44)
 - Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
 - Translate the reasons in the list of backups. (#61)
+- Open the main window in the size that fits the scaling of the screen, and never larger than the room beside the taskbar. On small screens "Next" lay below it. (#66)
+- Go on with every click on "Next" in the assistant, however quickly it follows. A double click never confirms the summary. (#67)
+- Show the texts of the assistant and the names in the navigation completely in narrow windows. (#68)
+- Keep the text of panels readable after switching from glass to a solid background. With light colors it disappeared. (#75)
+- Give another panel created in the introduction a free place. It covered the first one. (#76)
+- Match the scroll bars of the settings pages to light colors. (#77)
 
 ## [2.3.101] - 2026-12-23
 

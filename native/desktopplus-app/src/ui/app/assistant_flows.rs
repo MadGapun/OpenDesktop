@@ -544,7 +544,7 @@ fn questions(
         Flow::AddTab => {
             let choices = folders(session, "folder");
             vec![
-                panel_question(settings, "Which panel should get another folder?"),
+                panel_question(settings, "Which panel gets another folder?"),
                 Question {
                     key: "folder",
                     label: "Folder",
@@ -611,7 +611,7 @@ fn questions(
                 Question {
                     key: "glass",
                     label: "Background",
-                    title: tr("How should the background of panels look?"),
+                    title: tr("How should panel backgrounds look?"),
                     hint: tr("Glass lets your wallpaper shine through."),
                     why: tr(
                         "A solid background is the easiest to read and needs the least computing power.",
@@ -887,7 +887,7 @@ fn questions(
             let hide = shortcut_question(
                 "hide",
                 "Show / hide panels",
-                "Which keys should show and hide all panels?",
+                "Which keys show and hide panels?",
                 "This clears your desktop in a second and brings everything back just as fast.",
                 &current.hide_panels_hotkey,
                 &[
@@ -904,7 +904,7 @@ fn questions(
                 shortcut_question(
                     "front",
                     "Bring to the front",
-                    "Which keys should bring panels to the front?",
+                    "Which keys bring panels to the front?",
                     "As long as you hold these keys, your panels lie in front of all other windows.",
                     &current.foreground_panels_hotkey,
                     &[
@@ -922,7 +922,7 @@ fn questions(
             Question {
                 key: "close",
                 label: "Close button",
-                title: tr("What should the X of the main window do?"),
+                title: tr("What should the window's X do?"),
                 hint: tr("This is about the window you are looking at right now."),
                 why: tr("If the program ends, all panels disappear until you start it again."),
                 choices: vec![
@@ -1007,7 +1007,13 @@ fn menu(settings: &Settings) -> Question {
 }
 
 /// Finds free places for new panels, column by column from the right edge.
-fn free_places(work: RECT, size: (i32, i32), gap: i32, taken: &[RECT], count: usize) -> Vec<RECT> {
+pub(super) fn free_places(
+    work: RECT,
+    size: (i32, i32),
+    gap: i32,
+    taken: &[RECT],
+    count: usize,
+) -> Vec<RECT> {
     let (width, height) = (
         size.0.min(work.right - work.left - 2 * gap),
         size.1.min(work.bottom - work.top - 2 * gap),
@@ -1046,7 +1052,7 @@ fn free_places(work: RECT, size: (i32, i32), gap: i32, taken: &[RECT], count: us
     }
     result
 }
-fn overlaps(a: RECT, b: RECT) -> bool {
+pub(super) fn overlaps(a: RECT, b: RECT) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 

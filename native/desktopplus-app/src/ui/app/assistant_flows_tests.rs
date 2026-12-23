@@ -133,6 +133,31 @@ fn check_layout(hwnd: HWND) {
             "{id} leaves the page: {}",
             text(handle)
         );
+        if matches!(id, TITLE | SUBTITLE | 650) {
+            let mut needed = RECT {
+                right: area.right - area.left,
+                ..RECT::default()
+            };
+            unsafe {
+                let dc = GetDC(handle);
+                let font = chrome::font(hwnd, if id == TITLE { 2 } else { 0 });
+                let old = SelectObject(dc, font);
+                DrawTextW(
+                    dc,
+                    wide(text(handle)).as_ptr(),
+                    -1,
+                    &mut needed,
+                    DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX,
+                );
+                SelectObject(dc, old);
+                ReleaseDC(handle, dc);
+            }
+            assert!(
+                needed.bottom <= area.bottom - area.top,
+                "{id} is cut off: {}",
+                text(handle)
+            );
+        }
         for (other, taken) in &areas {
             assert!(!overlaps(area, *taken), "{id} covers {other}");
         }
@@ -486,4 +511,24 @@ fn preview_assistant() {
         );
         capture(&mut workspace, format!("result-{flow:?}"));
     }
+}
+
+#[test]
+fn a_quick_second_click_goes_on_but_never_confirms() {
+    let (mut workspace, _) = furnished();
+    workspace.0.open_assistant(Some(Flow::Setup)).unwrap();
+    let hwnd = page(&workspace);
+    let (card, back, forward) = (600, 640, 641);
+    let double = |id| assistant::counts_as_click(hwnd, id, BN_DOUBLECLICKED);
+    assert!(double(back) && double(forward));
+    // A double click on a card must not take the answer back.
+    assert!(!double(card));
+    assert!(assistant::counts_as_click(hwnd, card, BN_CLICKED));
+    let count = workspace.0.questions(&workspace.0.session()).len();
+    for _ in 0..count {
+        next(&mut workspace);
+    }
+    assert_eq!(title(&workspace), tr("Is everything right?"));
+    assert!(double(back) && !double(forward));
+    assert!(assistant::counts_as_click(hwnd, forward, BN_CLICKED));
 }

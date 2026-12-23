@@ -1445,6 +1445,22 @@ unsafe extern "system" fn window_proc(
                     },
                 ),
             };
+            if main {
+                // With high scaling the smallest size can exceed a small screen.
+                let mut monitor: MONITORINFO = unsafe { std::mem::zeroed() };
+                monitor.cbSize = std::mem::size_of_val(&monitor) as u32;
+                let found = unsafe {
+                    GetMonitorInfoW(
+                        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                        &mut monitor,
+                    )
+                };
+                if found != 0 {
+                    let (work, least) = (monitor.rcWork, &mut info.ptMinTrackSize);
+                    least.x = least.x.min(work.right - work.left);
+                    least.y = least.y.min(work.bottom - work.top);
+                }
+            }
             return 0;
         }
         // Windows removes a drive only if its folders are closed before the answer.

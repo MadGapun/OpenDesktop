@@ -50,6 +50,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Backups | Die Gründe in der Backup-Liste sind übersetzt | Sie blieben englisch | ja, noch ohne Zweig |
 | nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
 | nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
+| nächste | Bedienung | Das Hauptfenster öffnet passend zur Skalierung und nie größer als der freie Bildschirm | Auf kleinen Bildschirmen lag der untere Rand unter der Taskleiste | ja, noch ohne Zweig |
+| nächste | Darstellung | Texte bleiben lesbar, wenn man von Glas auf deckend wechselt, und Bildlaufleisten passen zu hellen Farben | Auf hellen Panels verschwanden die Dateinamen | ja, noch ohne Zweig |
 | nächste | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
 | nächste | Fehler melden | Öffnet ein vorbereitetes Formular bei GitHub, nur mit Programm- und Windows-Version. Meldungen gehen an diese Fassung | Es gab keinen Weg aus dem Programm heraus | nur zum Teil, Links gehören zu dieser Fassung |
 
