@@ -25,6 +25,11 @@ All notable changes to this project will be documented in this file.
 - Keep the clipboard when copying without a selection.
 - Allow changing only the upper and lower case of a name.
 - Do not start New folder, Rename or pasting copied files where there is no real folder, in pinned lists and the Recycle Bin.
+- Select an icon by its whole visible name. The lowest part of a two-line name did not react in icon view.
+- Show large folders faster. The details of every file were read a second time.
+- Remove files left behind by earlier updates. The previous program and the newest update files stay.
+- Ask Windows to warn before it deletes for good where no Recycle Bin exists.
+- Never use folder names reserved by Windows, such as COM2, as a sort target.
 
 ## [2.3.100] - 2026-12-22
 
