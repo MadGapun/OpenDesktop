@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -82,6 +82,14 @@ public static class DPLife {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct IconId { public int Size; public IntPtr Window; public int Id; public Guid Guid; }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    // The window with the icons on the desktop belongs to Progman or to a WorkerW.
+    public static IntPtr DesktopView() {
+        var result = IntPtr.Zero;
+        EnumWindows((window, data) => { var view = FindWindowEx(window, IntPtr.Zero, "SHELLDLL_DefView", null); if (view == IntPtr.Zero) return true; result = view; return false; }, IntPtr.Zero);
+        return result;
+    }
+    public static IntPtr DesktopIcons() { return FindWindowEx(DesktopView(), IntPtr.Zero, "SysListView32", null); }
     public static Rect Bounds(IntPtr window) { Rect rect; GetWindowRect(window, out rect); return rect; }
     public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2); }
     public static string Describe(IntPtr window) { var name = new StringBuilder(256); GetClassName(window, name, 256); var text = new StringBuilder(256); GetWindowText(window, text, 256); return name + "|" + text; }
@@ -997,6 +1005,165 @@ switch ($Suite) {
         Check ((Place $app) -eq $far) "the original still starts with these settings"
         Stop-App $app
         Check (@((Read-Settings).PanelPlaces).Count -eq 2) "the original keeps the additional places"
+    }
+    "Desktop" {
+        # Real drags from the real desktop: what comes from there moves into the panel.
+        Reset-Data
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+        $public = [Environment]::GetFolderPath("CommonDesktopDirectory")
+        foreach ($place in $desktop, $public) { Get-ChildItem -LiteralPath $place -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force }
+        $kept = Join-Path $storage ".DesktopItems"
+        $shelf = Join-Path $work "Ablage"; New-Item -ItemType Directory -Path $shelf | Out-Null
+        $shell = New-Object -ComObject WScript.Shell
+        function New-Link([string]$Path) { $link = $shell.CreateShortcut($Path); $link.TargetPath = Join-Path $env:WINDIR "System32\notepad.exe"; $link.Description = [Guid]::NewGuid(); $link.Save(); (Get-FileHash -LiteralPath $Path).Hash }
+        function Same([string]$Path, [string]$Hash) { (Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -ErrorAction SilentlyContinue).Hash -eq $Hash }
+        $own = Join-Path $desktop "Eigenes.lnk"; $shared = Join-Path $public "Gemeinsam.lnk"; $stays = Join-Path $public "Bleibt.lnk"; $letter = Join-Path $desktop "Br${ae}f.txt"
+        $ownHash = New-Link $own; $sharedHash = New-Link $shared; $staysHash = New-Link $stays
+        New-Sample $letter; $letterHash = (Get-FileHash -LiteralPath $letter).Hash
+        (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @(
+            @{ PanelTitle = "Programme"; PanelType = "List"; PinnedItems = @(); Left = 900; Top = 40; Width = 400; Height = 300 },
+            @{ PanelTitle = "Ablage"; FolderPath = $shelf; DefaultFolderPath = $shelf; Left = 1340; Top = 40; Width = 400; Height = 300 }) }
+        $app = Start-App $Executable
+        function Hide-Main { $main = Get-Named $app.Id "DesktopPlus"; [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window" }
+        Hide-Main
+        function List([string]$Title) { [DPLife]::GetDlgItem((Get-Named $app.Id $Title), 100) }
+        function Rows([string]$Title) { [int][DPLife]::Send((List $Title), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) }
+        function Panel-Command([string]$Title, [int]$Command) { [void][DPLife]::PostMessage((Get-Named $app.Id $Title), 0x111, [IntPtr]$Command, [IntPtr]::Zero) }
+        function Middle([string]$Title) { $rect = [DPLife]::Bounds((List $Title)); @([int](($rect.Left + $rect.Right) / 2), ($rect.Bottom - 40)) }
+        function First-Row([string]$Title) {
+            $list = List $Title; $rect = [DPLife]::Bounds($list); $top = $rect.Top
+            $header = [DPLife]::Send($list, 0x101F, [IntPtr]::Zero, [IntPtr]::Zero)
+            if ($header -ne [IntPtr]::Zero -and [DPLife]::IsWindowVisible($header)) { $top = [DPLife]::Bounds($header).Bottom }
+            @(($rect.Left + 50), ($top + 12))
+        }
+        function Select-First([string]$Title) {
+            $list = List $Title
+            foreach ($key in 0x28, 0x24, 0x20) {
+                if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -eq 1) { break }
+                foreach ($message in 0x100, 0x101) { [void][DPLife]::Send($list, $message, [IntPtr]$key, [IntPtr]::Zero) }
+            }
+            if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -ne 1) { throw "Nothing selected in $Title" }
+        }
+        function Get-Icon([string]$Name) {
+            $root = [Windows.Automation.AutomationElement]::FromHandle([DPLife]::DesktopIcons())
+            $root.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$Name*" } | Select-Object -First 1
+        }
+        function Drag($From, $To, [byte[]]$Keys = @()) {
+            [DPLife]::Move($From[0], $From[1]); Start-Sleep -Milliseconds 200
+            [DPLife]::Button($true); Start-Sleep -Milliseconds 150
+            foreach ($step in 1..20) {
+                [DPLife]::Move([int]($From[0] + ($To[0] - $From[0]) * $step / 20), [int]($From[1] + ($To[1] - $From[1]) * $step / 20)); Start-Sleep -Milliseconds 30
+                if ($step -eq 10) { foreach ($key in $Keys) { [DPLife]::Key($key, $true) } }
+            }
+            Start-Sleep -Milliseconds 300
+            [DPLife]::Button($false); Start-Sleep -Milliseconds 300
+            foreach ($key in $Keys) { [DPLife]::Key($key, $false) }
+        }
+        function Drag-Icon([string]$Name, [string]$Panel, [byte[]]$Keys = @()) {
+            Wait-For { Get-Icon $Name } "icon $Name on the desktop" 40
+            Start-Sleep -Seconds 1
+            $box = (Get-Icon $Name).Current.BoundingRectangle; $to = Middle $Panel
+            $from = @([int]($box.Left + $box.Width / 2), [int]($box.Top + [Math]::Min(24, $box.Height / 2)))
+            if ([DPLife]::At($to[0], $to[1]) -ne (Get-Named $app.Id $Panel)) { throw "Panel $Panel is covered by $([DPLife]::Describe([DPLife]::At($to[0], $to[1])))" }
+            Drag $from $to $Keys
+        }
+        function Answer([int]$Button, [string]$Text) {
+            $script:box = $null
+            Wait-For { $script:box = ([DPLife]::Windows($app.Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value; $script:box } "question"
+            $shown = [DPLife]::Texts($script:box)
+            Check ($shown -like "*$Text*") "the question explains the desktop of all users: $($shown -replace '\s+', ' ')"
+            [void][DPLife]::PostMessage($script:box, 0x111, [IntPtr]$Button, [IntPtr]::Zero)
+        }
+
+        # Windows: right-click on the desktop, View, Show desktop icons.
+        function Get-Picture([IntPtr]$Window) {
+            $rect = [DPLife]::Bounds($Window); $bitmap = New-Object Drawing.Bitmap ($rect.Right - $rect.Left - 40), 60
+            $graphics = [Drawing.Graphics]::FromImage($bitmap); $graphics.CopyFromScreen($rect.Left + 20, $rect.Top + 10, 0, 0, $bitmap.Size); $graphics.Dispose()
+            $bitmap
+        }
+        $before = Get-Picture (Get-Named $app.Id "Programme")
+        [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7402, [IntPtr]::Zero)
+        Wait-For { -not [DPLife]::IsWindowVisible([DPLife]::DesktopIcons()) } "hidden desktop icons"
+        Start-Sleep -Seconds 2
+        foreach ($name in "Programme", "Ablage") { $point = Middle $name; Check ([DPLife]::IsWindowVisible((Get-Named $app.Id $name)) -and [DPLife]::At($point[0], $point[1]) -eq (Get-Named $app.Id $name)) "panel $name stays visible while Windows hides the desktop icons" }
+        $after = Get-Picture (Get-Named $app.Id "Programme"); $different = 0
+        foreach ($x in 0..($before.Width - 1)) { foreach ($y in 0, 15, 30, 45) { if ([Math]::Abs($before.GetPixel($x, $y).G - $after.GetPixel($x, $y).G) -gt 40) { $different++ } } }
+        Check ($different -lt $before.Width * 4 * 0.05) "the panel looks the same on the screen ($different different points)"
+        [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7402, [IntPtr]::Zero)
+        Wait-For { [DPLife]::IsWindowVisible([DPLife]::DesktopIcons()) } "desktop icons are back"
+
+        Drag-Icon "Eigenes" "Programme"
+        Wait-For { (Rows "Programme") -eq 1 } "shortcut in the list"
+        Wait-For { -not (Test-Path -LiteralPath $own) } "shortcut leaves the desktop"
+        Check (Same (Join-Path $kept "Eigenes.lnk") $ownHash) "a shortcut dragged into a list disappears from the desktop and is kept unchanged"
+        Wait-For { -not (Get-Icon "Eigenes") } "icon disappears"
+        Check $true "its icon is gone from the desktop"
+        Start-Sleep -Seconds 1
+        Stop-App $app; $app = Start-App $Executable; Hide-Main
+        Wait-For { (Rows "Programme") -eq 1 } "list after a restart"
+        Check (-not (Test-Path -LiteralPath $own)) "it stays in the list after a restart"
+
+        Select-First "Programme"; Panel-Command "Programme" 210
+        Wait-For { Same $own $ownHash } "shortcut back on the desktop"
+        Wait-For { (Rows "Programme") -eq 0 } "empty list"
+        Check $true "removing it from the list puts it back on the desktop"
+
+        Drag-Icon "Eigenes" "Programme" @(0x11)
+        Wait-For { (Rows "Programme") -eq 1 } "reference in the list"
+        Start-Sleep -Seconds 1
+        Check (Same $own $ownHash) "dragging with Ctrl only adds a reference"
+        Drag-Icon "Eigenes" "Programme"
+        Wait-For { -not (Test-Path -LiteralPath $own) } "shortcut with an earlier reference"
+        Start-Sleep -Seconds 1
+        Check ((Rows "Programme") -eq 1) "an earlier reference follows, there is no second entry"
+
+        # Back with the mouse, like any file.
+        $from = First-Row "Programme"
+        Drag $from @(600, 500)
+        Wait-For { Same $own $ownHash } "shortcut dragged back"
+        Wait-For { (Rows "Programme") -eq 0 } "list after dragging back"
+        Check (-not (Test-Path -LiteralPath (Join-Path $kept "Eigenes.lnk"))) "dragging it back to the desktop removes it from the list"
+
+        Drag-Icon "Br${ae}f" "Ablage"
+        Wait-For { -not (Test-Path -LiteralPath $letter) } "file leaves the desktop"
+        Check (Same (Join-Path $shelf "Br${ae}f.txt") $letterHash) "a file dragged into a folder panel moves into that folder"
+
+        Drag-Icon "Bleibt" "Programme"
+        Answer 7 "alle Benutzer"
+        Wait-For { (Rows "Programme") -eq 1 } "reference to the shared shortcut"
+        Check (Same $stays $staysHash) "answering No keeps a shared shortcut on the desktop, the list refers to it"
+        Drag-Icon "Gemeinsam" "Programme"
+        Answer 6 "alle Benutzer"
+        Wait-For { -not (Test-Path -LiteralPath $shared) } "shared shortcut leaves the desktop"
+        Wait-For { (Rows "Programme") -eq 2 } "shared shortcut in the list"
+        Check (Same (Join-Path $kept "Gemeinsam.lnk") $sharedHash) "answering Yes moves the shared shortcut"
+
+        # An occupied name is never overwritten, and removing the panel returns everything.
+        $newHash = New-Link (Join-Path $desktop "Gemeinsam.lnk")
+        Panel-Command "Programme" 230
+        Wait-For { Same (Join-Path $desktop "Gemeinsam (1).lnk") $sharedHash } "shortcut returned from the removed panel"
+        Check (Same (Join-Path $desktop "Gemeinsam.lnk") $newHash) "removing the panel returns its items without overwriting anything"
+        Check (Same $stays $staysHash) "an item that was only referred to is not touched"
+        Stop-App $app
+
+        # A crash between moving and saving must not hide anything.
+        New-Item -ItemType Directory -Force -Path $kept | Out-Null
+        $listedHash = New-Link (Join-Path $kept "Gelistet.lnk"); $lostHash = New-Link (Join-Path $kept "Verloren.lnk")
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @(@{ PanelTitle = "Programme"; PanelType = "List"; PinnedItems = @((Join-Path $kept "Gelistet.lnk")); Left = 900; Top = 40; Width = 400; Height = 300 }) }
+        $app = Start-App $Executable
+        Wait-For { Same (Join-Path $desktop "Verloren.lnk") $lostHash } "item without a list"
+        Check (Same (Join-Path $kept "Gelistet.lnk") $listedHash) "an item that no list shows returns to the desktop at the start, listed ones stay"
+        Stop-App $app
+        foreach ($older in Get-ChildItem -LiteralPath $OlderDirectory -Directory) {
+            $app = Start-App (Join-Path $older.FullName "DesktopPlus.exe")
+            Wait-For { (Rows "Programme") -eq 1 } "list in version $($older.Name)"
+            Stop-App $app
+            Check (Same (Join-Path $kept "Gelistet.lnk") $listedHash) "version $($older.Name) shows the moved item"
+        }
+        $process = Start-Process -FilePath $Executable -ArgumentList "--return-desktop-items" -PassThru -Wait
+        Check ($process.ExitCode -eq 0 -and (Same (Join-Path $desktop "Gelistet.lnk") $listedHash)) "uninstalling returns the items to the desktop"
+        Check (@(Get-ChildItem -LiteralPath $kept -Force).Count -eq 0) "nothing is left behind"
     }
     "Soak" {
         Reset-Data
