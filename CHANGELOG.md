@@ -38,6 +38,10 @@ You can go back to an earlier version, choose where sorted files are stored, and
 - Give another panel created in the introduction a free place. It covered the first one. (#76)
 - Match the scroll bars of the settings pages to light colors. (#77)
 
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
+
 ## [2.3.101] - 2026-12-23
 
 New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.
