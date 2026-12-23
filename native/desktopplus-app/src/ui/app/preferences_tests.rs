@@ -101,6 +101,8 @@ impl Drop for Workspace {
 #[test]
 fn tabs_keep_drafts_and_save_or_cancel_only_their_own_values() {
     let mut workspace = Workspace::new();
+    // An empty overview would show the introduction instead.
+    workspace.0.introduction_finished();
     workspace.0.open_preference(THEMES).unwrap();
     set_text(workspace.field(THEMES, 0), "invalid");
     workspace.click(THEMES, IDOK);
