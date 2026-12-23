@@ -41,7 +41,7 @@ pub fn work<T: Send + 'static>(
             return Err(shell::error_text());
         }
         theme_frame(hwnd);
-        let label = child(hwnd, "STATIC", "Please wait…", 0, 0);
+        let label = child(hwnd, "STATIC", &crate::locale::text("Please wait…"), 0, 0);
         MoveWindow(label, 24, 24, 440, 32, 1);
         let mut disabled = Vec::<HWND>::new();
         unsafe extern "system" fn collect(hwnd: HWND, data: LPARAM) -> i32 {

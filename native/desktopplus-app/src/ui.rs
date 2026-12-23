@@ -415,7 +415,7 @@ fn message(owner: HWND, text: &str) {
     unsafe {
         MessageBoxW(
             owner,
-            wide(text).as_ptr(),
+            wide(crate::locale::text(text)).as_ptr(),
             wide(crate::APP_NAME).as_ptr(),
             MB_OK | MB_ICONINFORMATION,
         );
@@ -425,7 +425,7 @@ fn confirm(owner: HWND, text: &str) -> bool {
     unsafe {
         MessageBoxW(
             owner,
-            wide(text).as_ptr(),
+            wide(crate::locale::text(text)).as_ptr(),
             wide(crate::APP_NAME).as_ptr(),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         ) == IDYES
@@ -854,6 +854,54 @@ fn date_text(ticks: u64) -> String {
         }
     }
 }
+/// Local date and time of `seconds` since 1970, in the format chosen in Windows.
+fn time_text(seconds: u64) -> String {
+    use windows_sys::Win32::{Globalization::*, System::Time::*};
+    let ticks = seconds
+        .saturating_mul(10_000_000)
+        .saturating_add(116_444_736_000_000_000);
+    let time = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut utc = SYSTEMTIME::default();
+    let mut local = SYSTEMTIME::default();
+    let mut date = [0u16; 80];
+    let mut clock = [0u16; 80];
+    unsafe {
+        // Unlike FileTimeToLocalFileTime, this uses the daylight saving time of that day.
+        if FileTimeToSystemTime(&time, &mut utc) == 0
+            || SystemTimeToTzSpecificLocalTime(null(), &utc, &mut local) == 0
+        {
+            return seconds.to_string();
+        }
+        let days = GetDateFormatEx(
+            null(),
+            DATE_SHORTDATE,
+            &local,
+            null(),
+            date.as_mut_ptr(),
+            date.len() as i32,
+            null(),
+        );
+        let hours = GetTimeFormatEx(
+            null(),
+            TIME_NOSECONDS,
+            &local,
+            null(),
+            clock.as_mut_ptr(),
+            clock.len() as i32,
+        );
+        if days == 0 || hours == 0 {
+            return seconds.to_string();
+        }
+        format!(
+            "{} {}",
+            String::from_utf16_lossy(&date[..days as usize - 1]),
+            String::from_utf16_lossy(&clock[..hours as usize - 1])
+        )
+    }
+}
 fn display_info(hwnd: HWND, notification: *mut NMLVDISPINFOW) {
     let notification = unsafe { &mut *notification };
     let item = &mut notification.item;
@@ -1081,6 +1129,10 @@ unsafe extern "system" fn list_proc(
             VK_F2 => Some(RENAME),
             VK_F5 => Some(REFRESH),
             VK_BACK => Some(UP),
+            VK_ESCAPE if chrome::panel(parent as _) => {
+                emit(Event::SearchVisibility(parent, false));
+                None
+            }
             0x43 if ctrl => Some(COPY),
             0x58 if ctrl => Some(CUT),
             0x56 if ctrl => Some(PASTE),

@@ -293,7 +293,7 @@ switch ($Suite) {
         Check ($message -like "*Invalid or ambiguous release asset URL*") "the original cannot update since the repository was renamed"
     }
     "Update" {
-        # An older build of this edition updates itself from the published release.
+        # The previous release of this edition updates itself to the published one.
         Reset-Data
         $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
         $oldHash = (Get-FileHash -LiteralPath $exe).Hash
@@ -325,7 +325,7 @@ switch ($Suite) {
         $dots = [char]0x2026
         $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
         $newHash = (Get-FileHash -LiteralPath $exe).Hash
-        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; FutureSetting = "root"; Windows = @(@{ PanelTitle = "Bleibt"; FutureSetting = "panel"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
         $app = Start-App $exe
         $main = Get-Named $app.Id "DesktopPlus"
         Send-Command $app 203
@@ -358,6 +358,7 @@ switch ($Suite) {
         Stop-App $app
         $saved = Read-Settings
         Check ($saved.Windows[0].PanelTitle -eq "Bleibt") "panels survive the change"
+        Check ($saved.FutureSetting -eq "root" -and $saved.Windows[0].FutureSetting -eq "panel") "the older version keeps settings it does not know"
         Check (-not $saved.AutoCheckUpdates) "automatic updates are off, the older version stays"
         $kept = @(Get-ChildItem -LiteralPath (Join-Path $updates "Versions") -Recurse -Filter "DesktopPlus.exe")
         Check ($kept.Count -eq 1 -and (Get-FileHash -LiteralPath $kept[0].FullName).Hash -eq $newHash) "the replaced version is saved on this computer"

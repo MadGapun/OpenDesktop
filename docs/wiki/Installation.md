@@ -4,19 +4,13 @@ Du brauchst Windows 10 oder 11 mit 64 Bit. Administratorrechte sind nicht nötig
 
 ## Mit Installationsprogramm (empfohlen)
 
-1. Öffne die [neueste Version](https://github.com/MadGapun/OpenDesktop/releases/latest).
-2. Klicke unter **Assets** auf die Datei, die mit `DesktopPlus-Setup-` beginnt und mit `.exe` endet.
-3. Öffne die heruntergeladene Datei.
-4. Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Die Meldung erscheint, weil die Datei nicht signiert ist. Mach das nur, wenn die Datei von der Seite aus Schritt 1 stammt.
-5. Folge den Fenstern bis zum Ende.
-
-Weiter geht es mit [[Erste Schritte|Erste-Schritte]].
+Wie das geht, zeigt [[Dein erstes Panel|Erste-Schritte]] Bild für Bild.
 
 ## Zum Ausprobieren, ohne Installation
 
-1. Lade auf derselben Seite die Datei herunter, die mit `portable.zip` endet.
+1. Lade bei der [neuesten Version](https://github.com/MadGapun/OpenDesktop/releases/latest) die Datei herunter, die mit `portable.zip` endet.
 2. Klicke sie mit der rechten Maustaste an und wähle **Alle extrahieren**.
-3. Starte im neuen Ordner `DesktopPlus.exe`.
+3. Starte im neuen Ordner `DesktopPlus.exe`. Eine Windows-Warnung behandelst du wie [[hier beschrieben|Erste-Schritte]].
 
 ## Original schon installiert?
 

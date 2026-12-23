@@ -8,12 +8,24 @@ All notable changes to this project will be documented in this file.
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
-- Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
-- Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
 
 ### Changed
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
+
+## [2.3.101] - 2026-12-23
+
+New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.
+
+### Added
+
+- Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
+- Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
+- Explain every function step by step in the German wiki. New users are led to their first panel. The pictures are created on GitHub from the published version. (#36)
+- Delete saved layouts, from the Layouts menu. (#49)
+
+### Changed
+
 - Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there. (#19)
 - Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds. (#17)
 - Keep restore points made by hand until they are deleted by hand. Five automatic ones are kept as before. (#20)
@@ -38,6 +50,16 @@ All notable changes to this project will be documented in this file.
 - Remove files left behind by earlier updates. The previous program and the newest update files stay. (#37)
 - Ask Windows to warn before it deletes for good where no Recycle Bin exists. (#38)
 - Never use folder names reserved by Windows, such as COM2, as a sort target. (#40)
+- Show the view menu, small dialogs, backup questions and backup reasons in the selected language. (#46)
+- Show date and time in the Backups menu instead of a number. (#47)
+- Keep the search opened with Ctrl+F or by pointing at its button open while it contains text. The results disappeared before they could be clicked. Escape, Ctrl+F or a click on the title bar closes it. (#48)
+- Accept the German key names Strg and Umschalt in shortcuts. (#50)
+
+### Known issues
+
+- A USB drive probably cannot be ejected while a panel shows it. Remove the panel or exit the program first. (#43)
+- When a great many files change at once, a panel may miss some of them. Restart the program to read the folder again. (#44)
+- If an icon name takes three lines, a click on the third one does not select the item. Click the icon or the upper lines. (#45)
 
 ## [2.3.100] - 2026-12-22
 
