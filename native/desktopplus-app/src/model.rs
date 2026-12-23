@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 mod appearance;
@@ -496,6 +497,21 @@ impl Default for Shortcuts {
     }
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Places {
+    pub displays: String,
+    pub panels: BTreeMap<String, Place>,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Place {
+    pub left: f64,
+    pub top: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Settings {
@@ -513,6 +529,9 @@ pub struct Settings {
     /// kept at the top level because earlier versions keep unknown values only there.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sort_storage: Vec<String>,
+    /// Panel places for each arrangement of monitors, the one in use first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub panel_places: Vec<Places>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -530,11 +549,81 @@ impl Default for Settings {
             desktop_auto_sort: AutoSort::default(),
             global_shortcuts: Shortcuts::default(),
             sort_storage: Vec::new(),
+            panel_places: Vec::new(),
             extra: Map::new(),
         }
     }
 }
 impl Settings {
+    /// Puts the panels where they were with these monitors. Returns whether the
+    /// places are known; otherwise the panels keep the ones they have.
+    pub fn use_displays(&mut self, displays: &str) -> bool {
+        if displays.is_empty() {
+            return false;
+        }
+        let found = self
+            .panel_places
+            .iter()
+            .position(|places| places.displays == displays);
+        // The panels already have the places of the arrangement used last. An
+        // earlier version may have changed them, which must be respected.
+        if found == Some(0) {
+            return true;
+        }
+        if let Some(index) = found {
+            let places = self.panel_places.remove(index);
+            for panel in &mut self.windows {
+                if let Some(place) = places.panels.get(&panel.panel_id) {
+                    panel.left = place.left;
+                    panel.top = place.top;
+                    panel.width = place.width;
+                    panel.expanded_height = place.height;
+                    if !panel.is_collapsed {
+                        panel.height = place.height;
+                    }
+                }
+            }
+            self.panel_places.insert(0, places);
+        } else {
+            self.panel_places.insert(
+                0,
+                Places {
+                    displays: displays.into(),
+                    ..Places::default()
+                },
+            );
+            self.panel_places.truncate(8);
+        }
+        self.remember_places();
+        found.is_some()
+    }
+    /// Notes the current places for the arrangement in use.
+    pub fn remember_places(&mut self) {
+        let Some(places) = self.panel_places.first_mut() else {
+            return;
+        };
+        for panel in &self.windows {
+            places.panels.insert(
+                panel.panel_id.clone(),
+                Place {
+                    left: panel.left,
+                    top: panel.top,
+                    width: panel.width,
+                    height: panel.expanded_height,
+                },
+            );
+        }
+        let layouts = self.layouts.iter().flat_map(|layout| &layout.panels);
+        let kept: HashSet<&String> = self
+            .windows
+            .iter()
+            .chain(layouts)
+            .map(|panel| &panel.panel_id)
+            .collect();
+        for places in &mut self.panel_places {
+            places.panels.retain(|id, _| kept.contains(id));
+        }
+    }
     /// Every folder that sorting has used, the current one first.
     pub fn storages(&self) -> Vec<PathBuf> {
         let standard = crate::config::sort_storage();
@@ -766,6 +855,44 @@ mod tests {
         assert_eq!(saved["Windows"][0]["MetadataWidths"]["name"], 250);
         assert_eq!(saved["Appearance"]["Pattern"], "Dots");
         assert_eq!(saved["AutoCheckUpdates"], true);
+    }
+    #[test]
+    fn every_arrangement_of_monitors_keeps_its_own_places() {
+        let mut settings = Settings::default();
+        let mut panel = Panel::folder(Path::new("C:\\Work"));
+        (panel.left, panel.top) = (2500.0, 700.0);
+        settings.windows.push(panel);
+        assert!(!settings.use_displays("docked"));
+        assert!(!settings.use_displays("notebook"));
+        assert_eq!(settings.windows[0].left, 2500.0);
+        // Moved into view without the second monitor.
+        settings.windows[0].left = 900.0;
+        settings.remember_places();
+        assert!(settings.use_displays("docked"));
+        assert_eq!(settings.windows[0].left, 2500.0);
+
+        // The file keeps everything, also through earlier versions, which know
+        // the field only as one more value at the top level.
+        let saved = serde_json::to_string(&settings).unwrap();
+        let mut read: Settings = serde_json::from_str(&saved).unwrap();
+        read.windows[0].left = 2200.0;
+        assert!(read.use_displays("docked"));
+        assert_eq!(read.windows[0].left, 2200.0);
+        assert!(read.use_displays("notebook"));
+        assert_eq!(read.windows[0].left, 900.0);
+
+        // Nothing is kept for panels that no longer exist.
+        read.windows.clear();
+        read.remember_places();
+        assert!(
+            read.panel_places
+                .iter()
+                .all(|places| places.panels.is_empty())
+        );
+        for number in 0..20 {
+            read.use_displays(&number.to_string());
+        }
+        assert_eq!(read.panel_places.len(), 8);
     }
     #[test]
     fn the_storage_location_is_only_saved_if_it_was_changed() {

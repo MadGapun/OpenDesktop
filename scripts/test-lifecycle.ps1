@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust", "Eject")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -45,6 +45,9 @@ public static class DPLife {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SetText(IntPtr window, uint message, IntPtr w, string text);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
+    [StructLayout(LayoutKind.Sequential)] struct Area { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Area area);
+    public static string Place(IntPtr window) { Area area; GetWindowRect(window, out area); return area.Left + "," + area.Top + " " + (area.Right - area.Left) + "x" + (area.Bottom - area.Top); }
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Locate_DevNodeW(out uint node, string id, uint flags);
     [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Query_And_Remove_SubTreeW(uint node, out uint veto, StringBuilder name, uint length, uint flags);
@@ -492,6 +495,54 @@ switch ($Suite) {
         $kept = @(Get-ChildItem -LiteralPath $native -Filter "settings.damaged-*.json")
         Check ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq $damaged) "damaged settings: the damaged file is kept"
         Stop-App $process
+    }
+    "Monitors" {
+        # Another resolution is another arrangement, like a notebook without its dock.
+        function Set-Screen([int]$Width, [int]$Height) { powershell -NoProfile -Command "Set-DisplayResolution -Width $Width -Height $Height -Force" | Out-Null; Start-Sleep -Seconds 5 }
+        $folder = Join-Path $work "Panel"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
+        $far = "1450,650 400x300"
+        function Start-Far([string]$Path) {
+            Reset-Data
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @(@{ PanelTitle = "Fern"; FolderPath = $folder; DefaultFolderPath = $folder; Left = 1450; Top = 650; Width = 400; Height = 300; ExpandedHeight = 300 }) }
+            $started = Start-App $Path
+            Wait-For { (Get-Named $started.Id "Fern") -ne [IntPtr]::Zero } "panel"
+            Start-Sleep -Seconds 2
+            return $started
+        }
+        function Place($App) { [DPLife]::Place((Get-Named $App.Id "Fern")) }
+        Set-Screen 1920 1080
+        $app = Start-Far (Join-Path $OriginalDirectory "DesktopPlus.exe")
+        Write-Host "  Original: $(Place $app)"; Set-Screen 1280 720; Write-Host "  Original, small screen: $(Place $app)"
+        Stop-App $app
+        $app = Start-App (Join-Path $OriginalDirectory "DesktopPlus.exe"); Start-Sleep -Seconds 2
+        Set-Screen 1920 1080; Write-Host "  Original, restarted on the small screen, then back: $(Place $app)"
+        Stop-App $app
+
+        $app = Start-Far $Executable
+        Check ((Place $app) -eq $far) "the panel is at the far corner"
+        Set-Screen 1280 720
+        $small = Place $app
+        $left, $top = ($small -split " ")[0] -split "," | ForEach-Object { [int]$_ }
+        Check ($left -ge 0 -and $left + 400 -le 1280 -and $top -ge 0 -and $top + 300 -le 720) "on a smaller screen the panel stays visible: $small"
+        [void][DPLife]::SetWindowPos((Get-Named $app.Id "Fern"), [IntPtr]::Zero, 100, 120, 0, 0, 0x15)
+        # The program notes the end of a move.
+        [void][DPLife]::PostMessage((Get-Named $app.Id "Fern"), 0x232, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Seconds 2
+        Set-Screen 1920 1080
+        Check ((Place $app) -eq $far) "back on the large screen it returns: $(Place $app)"
+        Set-Screen 1280 720
+        Check ((Place $app) -eq "100,120 400x300") "the small screen has its own place: $(Place $app)"
+        Stop-App $app
+        Set-Screen 1920 1080
+        $app = Start-App $Executable; Start-Sleep -Seconds 2
+        Check ((Place $app) -eq $far) "a start on the large screen uses its place: $(Place $app)"
+        Stop-App $app
+        $saved = Read-Settings
+        Check ($saved.Windows[0].Left -eq 1450 -and @($saved.PanelPlaces).Count -eq 2) "both places are saved"
+        # An earlier version ignores the additional places and keeps them.
+        $app = Start-App (Join-Path $OriginalDirectory "DesktopPlus.exe"); Start-Sleep -Seconds 2
+        Check ((Place $app) -eq $far) "the original still starts with these settings"
+        Stop-App $app
+        Check (@((Read-Settings).PanelPlaces).Count -eq 2) "the original keeps the additional places"
     }
     "Soak" {
         Reset-Data

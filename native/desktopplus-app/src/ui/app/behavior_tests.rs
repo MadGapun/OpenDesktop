@@ -84,6 +84,7 @@ impl Fixture {
                 sorting: false,
                 smoke_errors: Vec::new(),
                 settling: Default::default(),
+                displays_changing: false,
             },
             hwnd,
         }

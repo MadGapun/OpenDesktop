@@ -1,6 +1,7 @@
 use super::*;
 mod assistant_flows;
 mod behavior;
+mod displays;
 mod files;
 mod first_panel;
 mod preferences;
@@ -63,6 +64,7 @@ struct App {
     sorting: bool,
     smoke_errors: Vec<String>,
     settling: crate::settle::Settling,
+    displays_changing: bool,
 }
 
 fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
@@ -326,7 +328,9 @@ pub fn run(
             sorting: false,
             smoke_errors: Vec::new(),
             settling: Default::default(),
+            displays_changing: false,
         };
+        app.use_displays();
         for panel in app.settings.windows.clone() {
             app.open_panel(&panel)?;
         }
@@ -422,17 +426,7 @@ impl App {
                     panel.height as i32
                 },
         };
-        let mut monitor: MONITORINFO = unsafe { std::mem::zeroed() };
-        monitor.cbSize = std::mem::size_of_val(&monitor) as u32;
-        unsafe {
-            if GetMonitorInfoW(
-                MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST),
-                &mut monitor,
-            ) != 0
-            {
-                bounds = fit_panel_bounds(bounds, monitor.rcWork);
-            }
-        }
+        bounds = displays::fit_to_monitor(bounds);
         let hwnd = unsafe {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES,
@@ -957,6 +951,9 @@ impl App {
         });
     }
     fn capture_geometry(&mut self) {
+        if !self.displays_settled() {
+            return;
+        }
         for (hwnd, window) in &self.windows {
             if window.hover_restore.is_some() {
                 continue;
@@ -982,6 +979,7 @@ impl App {
                 panel.expanded_height = panel.height;
             }
         }
+        self.settings.remember_places();
     }
     fn backup(&mut self, reason: &str) -> Result<(), String> {
         self.capture_geometry();
@@ -1623,6 +1621,8 @@ impl App {
             Event::DisplayScale(hwnd) => {
                 self.apply_columns(hwnd);
             }
+            Event::DisplaysChanged => self.displays_changing(),
+            Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
             Event::DrivesChanged => {
                 let _ = self.worker.sender.send(Job::CheckFolders);
             }
@@ -2846,6 +2846,7 @@ impl App {
             }
         }
         self.settings.normalize();
+        self.use_displays();
         // Layouts and restores replace the settings underlying the cached forms.
         let page = dashboard::active(self.main);
         for command in dashboard::PREFERENCES {

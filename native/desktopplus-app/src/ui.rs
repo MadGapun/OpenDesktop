@@ -53,6 +53,7 @@ use windows_sys::Win32::{
 const CLASS: &str = "DesktopPlus.Rust.Window";
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const SAVE_TIMER: usize = 1;
+const DISPLAY_TIMER: usize = 17;
 const FOREGROUND_TIMER: usize = 2;
 const SMOKE_TIMER: usize = 3;
 const SORT_TIMER: usize = 4;
@@ -154,6 +155,7 @@ enum Event {
     Columns(usize),
     TaskbarCreated,
     DrivesChanged,
+    DisplaysChanged,
 
     Hover(usize),
     Zoom(usize, i32),
@@ -1469,6 +1471,9 @@ unsafe extern "system" fn window_proc(
                 && matches!(wparam as u32, DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) =>
         {
             emit(Event::DrivesChanged);
+        }
+        WM_DISPLAYCHANGE if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1 => {
+            emit(Event::DisplaysChanged);
         }
         WM_CLOSE => {
             emit(Event::Close(hwnd as usize));
