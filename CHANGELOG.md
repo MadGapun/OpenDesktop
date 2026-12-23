@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.103] - 2026-12-23
+
+Icons leave the desktop when you drag them into a panel, and every panel can have its own background picture.
+
 ### Added
 
 - What you drag from the desktop into a panel leaves the desktop. A pinned list keeps it, a folder panel moves it into its folder. Hold `Ctrl` to keep the earlier behavior. Dragging from other folders works as before. (#82)
@@ -15,6 +19,10 @@ All notable changes to this project will be documented in this file.
 
 - Keep an entry in a pinned list when it is renamed there. It disappeared from the list. (#82)
 - Suggest names for new pinned lists, folders, layouts and Recycle Bin panels in the language of the program. Existing names stay. (#80)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
 
 ## [2.3.102] - 2026-12-23
 

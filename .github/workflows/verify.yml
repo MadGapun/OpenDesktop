@@ -20,7 +20,7 @@ on:
         default: ""
         type: string
       log_pictures:
-        description: "Write the pictures of the suite Guides into the log"
+        description: "Write the pictures of the suites Guides and Pictures into the log"
         required: false
         default: false
         type: boolean
@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -133,7 +133,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ needs.build.outputs.version }}"
-          $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
+          $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}"; LogPictures = "${{ inputs.log_pictures }}" -eq "true" }
           switch ("${{ matrix.suite }}") {
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
             "Eject" { $parameters.OriginalDirectory = "files/original-230" }

@@ -2,14 +2,16 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
     [string]$OlderDirectory = "",
     [string]$ExpectedVersion = "",
     [string]$ExpectedExecutable = "",
-    [int]$Minutes = 8
+    [int]$Minutes = 8,
+    # Writes pictures into the log, for places that cannot load artifacts.
+    [switch]$LogPictures
 )
 $ErrorActionPreference = "Stop"
 if ($env:GITHUB_ACTIONS -ne "true") { throw "This script changes user data and only runs on GitHub runners." }
@@ -143,6 +145,13 @@ public static class DPLife {
     public static IntPtr Child(IntPtr parent, string caption) {
         var result = IntPtr.Zero;
         EnumChildWindows(parent, (window, data) => { var text = new StringBuilder(2048); GetWindowText(window, text, 2048); if (text.ToString() == caption) { result = window; return false; } return true; }, IntPtr.Zero);
+        return result;
+    }
+    [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr window);
+    public static IntPtr ChildOfClass(IntPtr parent, string kind) {
+        var result = IntPtr.Zero;
+        EnumChildWindows(parent, (window, data) => { var name = new StringBuilder(256); GetClassName(window, name, 256); if (name.ToString() == kind) { result = window; return false; } return true; }, IntPtr.Zero);
         return result;
     }
     public static string Texts(IntPtr parent) {
@@ -880,6 +889,111 @@ switch ($Suite) {
         Close-Browser
         Stop-App $app
     }
+    "Pictures" {
+        # Background pictures as they really appear on the screen, chosen in the design studio and through settings.
+        Reset-Data
+        Add-Type -AssemblyName System.Drawing
+        (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+        $folder = Join-Path $work "Dateien"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
+        # Red, green, blue and yellow in the corners.
+        $source = Join-Path $work "Bild gro${ss}.png"
+        $image = New-Object Drawing.Bitmap 1200, 800; $graphics = [Drawing.Graphics]::FromImage($image)
+        $corners = @(@("Red", 0, 0), @("Lime", 600, 0), @("Blue", 0, 400), @("Yellow", 600, 400))
+        foreach ($corner in $corners) { $graphics.FillRectangle([Drawing.Brushes]::($corner[0]), $corner[1], $corner[2], 600, 400) }
+        $graphics.Dispose(); $image.Save($source, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
+        $damaged = Join-Path $work "Kaputt.jpg"; [IO.File]::WriteAllText($damaged, "no picture")
+        function New-Panel([string]$Title, [int]$Left, [int]$Top, $Picture) {
+            $panel = @{ PanelTitle = $Title; FolderPath = $folder; DefaultFolderPath = $folder; ViewMode = "icons"; Left = $Left; Top = $Top; Width = 420; Height = 340 }
+            if ($Picture) { $panel.BackgroundPicture = $Picture }
+            $panel
+        }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @(
+            (New-Panel "Auswahl" 40 40 $null),
+            (New-Panel "Gestreckt" 500 40 @{ Path = $source; Mode = "stretch"; Dim = 0 }),
+            (New-Panel "Gedimmt" 960 40 @{ Path = $source; Mode = "stretch"; Dim = 50 }),
+            (New-Panel "Ausschnitt" 40 420 @{ Path = $source; Mode = "section"; Dim = 0; Zoom = 300; Left = 100; Top = 100 }),
+            (New-Panel "Gekachelt" 500 420 @{ Path = $source; Mode = "tile"; Dim = 0; Zoom = 100 }),
+            (New-Panel "Kaputt" 960 420 @{ Path = $damaged; Mode = "stretch"; Dim = 0 }),
+            (New-Panel "Farbe" 1420 420 $null)) }
+        $app = Start-App $Executable
+        $main = Get-Named $app.Id "DesktopPlus"
+        function Hide-Main { [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window"; [DPLife]::Move(1900, 900); Start-Sleep -Seconds 2 }
+        function Save-Screen([string]$Name) {
+            $shot = New-Object Drawing.Bitmap 1920, 1080; $canvas = [Drawing.Graphics]::FromImage($shot); $canvas.CopyFromScreen(0, 0, 0, 0, $shot.Size); $canvas.Dispose()
+            if ($LogPictures) {
+                $stream = New-Object IO.MemoryStream; $shot.Save($stream, [Drawing.Imaging.ImageFormat]::Jpeg); $text = [Convert]::ToBase64String($stream.ToArray())
+                for ($i = 0; $i -lt $text.Length; $i += 6000) { Write-Host "SHEET $Name $($text.Substring($i, [Math]::Min(6000, $text.Length - $i)))" }
+            }
+            $script:shot = $shot
+        }
+        function Near($Color, [int]$Red, [int]$Green, [int]$Blue) { [Math]::Abs($Color.R - $Red) -le 14 -and [Math]::Abs($Color.G - $Green) -le 14 -and [Math]::Abs($Color.B - $Blue) -le 14 }
+        # A free place in a corner of the files area.
+        function Corner([string]$Title, [string]$Side) {
+            $window = Get-Named $app.Id $Title; $rect = [DPLife]::Bounds([DPLife]::GetDlgItem($window, 100))
+            $x = if ($Side -like "*left") { $rect.Left + 20 } else { $rect.Right - 40 }; $y = if ($Side -like "top*") { $rect.Top + 60 } else { $rect.Bottom - 30 }
+            if ([DPLife]::At($x, $y) -ne $window) { throw "Another window covers ${Title}: $([DPLife]::Describe([DPLife]::At($x, $y)))" }
+            $script:shot.GetPixel($x, $y)
+        }
+        function Colors([string]$Title) { "top right $((Corner $Title 'top right').Name), bottom left $((Corner $Title 'bottom left').Name), bottom right $((Corner $Title 'bottom right').Name)" }
+        function Stretched([string]$Title) { (Near (Corner $Title "top right") 0 255 0) -and (Near (Corner $Title "bottom left") 0 0 255) -and (Near (Corner $Title "bottom right") 255 255 0) }
+        Hide-Main; Save-Screen "panels"
+        foreach ($title in "Gestreckt", "Gedimmt", "Ausschnitt", "Gekachelt", "Kaputt", "Farbe") { Write-Host "  ${title}: $(Colors $title)" }
+        Check (Stretched "Gestreckt") "stretched: every corner of the picture is in its corner of the panel"
+        $color = Corner "Farbe" "bottom right"
+        Check (Near (Corner "Gedimmt" "bottom right") ([int]((255 + $color.R) / 2)) ([int]((255 + $color.G) / 2)) ([int]($color.B / 2))) "toned down: half picture, half panel color"
+        Check ((Near (Corner "Ausschnitt" "top right") 255 255 0) -and (Near (Corner "Ausschnitt" "bottom left") 255 255 0)) "section: only the chosen corner is visible"
+        $rect = [DPLife]::Bounds([DPLife]::GetDlgItem((Get-Named $app.Id "Gekachelt"), 100)); $changes = 0; $last = ""
+        for ($x = $rect.Left + 10; $x -lt $rect.Right - 30; $x += 4) { $name = $script:shot.GetPixel($x, $rect.Bottom - 25).Name; if ($name -ne $last) { $changes++ }; $last = $name }
+        Check ($changes -ge 3) "tiled: the picture repeats ($changes stripes in a row)"
+        Check ((Corner "Kaputt" "bottom right").Name -eq $color.Name) "a damaged picture leaves the panel color"
+
+        # Another size, collapsing and expanding, other panels in front.
+        $window = Get-Named $app.Id "Gestreckt"
+        [void][DPLife]::SetWindowPos($window, [IntPtr]::Zero, 500, 40, 440, 200, 0x14); Start-Sleep -Seconds 2; Save-Screen "small"
+        Check (Stretched "Gestreckt") "the picture follows a new size"
+        foreach ($i in 1..2) { [void][DPLife]::PostMessage($window, 0x111, [IntPtr]219, [IntPtr]::Zero); Start-Sleep -Seconds 1 }
+        [DPLife]::Move(1900, 900); Start-Sleep -Seconds 1; Save-Screen "expanded"
+        Check (Stretched "Gestreckt") "the picture is back after collapsing and expanding"
+
+        # The way a person does it: design studio, panel, colors, picture, save.
+        Send-Command $app 205; Send-Command $app 229
+        $script:design = [IntPtr]::Zero
+        Wait-For { $script:design = [DPLife]::ChildOfClass($main, "DesktopPlus.Rust.DesignStudio"); $script:design -ne [IntPtr]::Zero } "design studio"
+        $design = $script:design
+        function Choose($Combo, [int]$Index) { [void][DPLife]::Send($Combo, 0x14E, [IntPtr]$Index, [IntPtr]::Zero); [void][DPLife]::PostMessage([DPLife]::GetParent($Combo), 0x111, [IntPtr](0x10000 + [DPLife]::GetDlgCtrlID($Combo)), $Combo); Start-Sleep -Milliseconds 700 }
+        Choose ([DPLife]::GetDlgItem($design, 810)) 1
+        [void][DPLife]::PostMessage($design, 0x111, [IntPtr]702, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
+        $body = [DPLife]::GetDlgItem($design, 801)
+        $mode = [DPLife]::GetDlgCtrlID([DPLife]::Child($body, "Hintergrund")) - 2000
+        Check ($mode -ge 0) "the design studio offers a background for the panel"
+        Choose ([DPLife]::GetDlgItem($body, 1000 + $mode)) 2
+        [void][DPLife]::PostMessage([DPLife]::GetDlgItem($body, 3001 + $mode), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        function Get-Dialog { ([DPLife]::Windows($app.Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" -and [DPLife]::IsWindowVisible($_.Value) } | Select-Object -First 1).Value }
+        Wait-For { Get-Dialog } "window for choosing a picture"
+        Start-Sleep -Seconds 2
+        $dialog = Get-Dialog
+        [void][DPLife]::SetText([DPLife]::GetDlgItem($dialog, 1148), 0xC, [IntPtr]::Zero, $source)
+        [void][DPLife]::PostMessage([DPLife]::GetDlgItem($dialog, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { [DPLife]::Value([DPLife]::GetDlgItem($body, 1001 + $mode)) -eq $source } "chosen picture in the field"
+        [void][DPLife]::SetText([DPLife]::GetDlgItem($body, 1002 + $mode), 0xC, [IntPtr]::Zero, "0")
+        Start-Sleep -Seconds 2; Save-Screen "studio"
+        [void][DPLife]::PostMessage([DPLife]::GetDlgItem($design, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        $pictures = Join-Path $data "Pictures"
+        Wait-For { (Test-Path -LiteralPath $pictures) -and @(Get-ChildItem -LiteralPath $pictures -File).Count -eq 1 } "copy of the picture"
+        Hide-Main; Save-Screen "chosen"
+        Write-Host "  Auswahl: $(Colors 'Auswahl')"
+        Check (Stretched "Auswahl") "a picture chosen in the design studio appears in the panel"
+        Stop-App $app
+        $copy = @(Get-ChildItem -LiteralPath $pictures -File)[0]
+        Check ((Get-FileHash -LiteralPath $copy.FullName).Hash -eq (Get-FileHash -LiteralPath $source).Hash) "the program keeps an identical copy"
+        Check (((Read-Settings).Windows | Where-Object PanelTitle -eq "Auswahl").BackgroundPicture.Path -eq $copy.FullName) "the panel uses the copy"
+        Remove-Item -LiteralPath $source
+        $app = Start-App $Executable; $main = Get-Named $app.Id "DesktopPlus"
+        Hide-Main; Save-Screen "restarted"
+        Check (Stretched "Auswahl") "the picture is still there after a restart without the original"
+        Check ((Corner "Farbe" "bottom right").Name -eq $color.Name) "other panels keep their color"
+        Stop-App $app
+    }
     "Robust" {
         Reset-Data
         $folder = Join-Path $work "Panel"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
@@ -1235,7 +1349,10 @@ switch ($Suite) {
         foreach ($number in 1..4000) { [IO.File]::WriteAllText((Join-Path $large ("Datei {0:0000}.txt" -f $number)), "x") }
         foreach ($outer in 1..40) { $sub = Join-Path $nested "Ordner $outer"; New-Item -ItemType Directory -Path $sub | Out-Null; foreach ($inner in 1..50) { [IO.File]::WriteAllText((Join-Path $sub "Eintrag $outer-$inner.txt"), "x") } }
         function Panel([string]$Title, [string]$Path, [string]$Mode, [int]$Left, [int]$Top) { @{ PanelTitle = $Title; FolderPath = $Path; DefaultFolderPath = $Path; ViewMode = $Mode; Left = $Left; Top = $Top; Width = 420; Height = 320; Tabs = @(@{ TabName = "$Title A"; FolderPath = $Path; DefaultFolderPath = $Path; ViewMode = $Mode }, @{ TabName = "$Title B"; FolderPath = $nested; DefaultFolderPath = $nested; ViewMode = "details" }) } }
-        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @((Panel "Viele" $large "details" 20 20), (Panel "Betrieb" $busy "details" 460 20), (Panel "Symbole" $busy "icons" 20 360), (Panel "Tief" $nested "details" 460 360)) }
+        Add-Type -AssemblyName System.Drawing
+        $picture = Join-Path $work "Bild.png"; $image = New-Object Drawing.Bitmap 1600, 1200; $image.Save($picture, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
+        $pictured = Panel "Symbole" $busy "icons" 20 360; $pictured.BackgroundPicture = @{ Path = $picture; Mode = "section"; Dim = 40; Zoom = 150 }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @((Panel "Viele" $large "details" 20 20), (Panel "Betrieb" $busy "details" 460 20), $pictured, (Panel "Tief" $nested "details" 460 360)) }
         $app = Start-App $Executable
         Wait-For { (Get-Named $app.Id "Tief") -ne [IntPtr]::Zero } "panels"
         $main = Get-Named $app.Id "DesktopPlus"
