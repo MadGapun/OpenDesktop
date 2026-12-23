@@ -21,6 +21,7 @@ pub const NAVIGATION: &[(u16, &str)] = &[
     (GENERAL, "General"),
     (THEMES, "Appearance"),
     (SHORTCUTS, "Keyboard shortcuts"),
+    (ASSISTANT, "Assistant"),
 ];
 pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS];
 pub fn create(hwnd: HWND) {
@@ -143,7 +144,7 @@ pub fn select(hwnd: HWND, command: u16) {
             );
         }
     }
-    for page in PREFERENCES {
+    for page in PREFERENCES.iter().chain(&[INTRODUCTION, ASSISTANT]) {
         unsafe {
             ShowWindow(
                 control(hwnd, form_id(*page)),
@@ -197,7 +198,7 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
             40,
         );
     }
-    for command in PREFERENCES {
+    for command in PREFERENCES.iter().chain(&[INTRODUCTION, ASSISTANT]) {
         move_control(
             hwnd,
             form_id(*command),
@@ -372,12 +373,15 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
     let action = ACTIONS.iter().any(|(command, _)| *command == id);
     let compact_action = action && draw.rcItem.right - draw.rcItem.left < chrome::scale(hwnd, 152);
     let disabled = draw.itemState & ODS_DISABLED != 0;
-    let active = active(hwnd) == id;
+    let page = active(hwnd);
+    // The introduction takes the place of the empty overview.
+    let active = page == id || (id == OVERVIEW && page == INTRODUCTION);
     let icon = match id {
         OVERVIEW => "\u{e80f}",
         GENERAL => "\u{e946}",
         THEMES => "\u{e790}",
         SHORTCUTS => "\u{e765}",
+        ASSISTANT => "\u{e897}",
         NEW_FOLDER => "\u{e8b7}",
         NEW_LIST => "\u{e718}",
         TOGGLE => "\u{e890}",
