@@ -2,6 +2,7 @@
 
 **Anfangen**
 - [[Dein erstes Panel|Erste-Schritte]]
+- [[Assistent]]
 - [[Installation]]
 
 **Panels**

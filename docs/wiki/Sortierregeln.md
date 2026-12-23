@@ -4,9 +4,7 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 
 > **Wichtig:** Dabei werden Dateien **wirklich verschoben**. Solange du nichts einschaltest und nicht auf **Jetzt sortieren** klickst, passiert nichts.
 
-![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/v2.3.100/docs/images/de/04-sort-rules.png)
-
-> **Zeigt ein Panel einen Ordner, der auf dem Desktop liegt?** In Version 2.3.100 schalte dann vorher die Regeln **Folders** und **Other** aus. Sonst wird auch dieser Ordner verschoben, und das Panel findet ihn nicht mehr.
+![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/04-sort-rules.png)
 
 ## Erst testen, dann sortieren
 
@@ -22,20 +20,20 @@ Mit **Automatisch sortieren** werden auch neue Dateien auf dem Desktop laufend e
 
 ## Die mitgelieferten Regeln
 
-Ihre Namen sind auch in der deutschen Fassung englisch.
-
 | Regel | Was sie erfasst |
 |---|---|
-| Folders | Ordner |
-| Images, Videos, Audio | Bilder, Videos, Musik |
-| Documents | PDF, Word, Excel, PowerPoint, Text |
-| Archives | ZIP und andere gepackte Dateien |
-| Installers | Programme und Installationsdateien |
-| Shortcuts | Verknüpfungen |
+| Ordner | Ordner |
+| Bilder, Videos, Audio | Bilder, Videos, Musik |
+| Dokumente | PDF, Word, Excel, PowerPoint, Text |
+| Archive | ZIP und andere gepackte Dateien |
+| Installer | Programme und Installationsdateien |
+| Verknüpfungen | Verknüpfungen |
 | Code | Programmdateien von Entwicklern |
-| Other | alles, wofür keine andere Regel passt |
+| Sonstige | alles, wofür keine andere Regel passt |
 
-Möchtest du Verknüpfungen auf dem Desktop behalten, schalte **Shortcuts** aus. Da **Other** alles Übrige nimmt, schalte dann auch diese Regel aus.
+Möchtest du Verknüpfungen auf dem Desktop behalten, schalte **Verknüpfungen** aus. Da **Sonstige** alles Übrige nimmt, schalte dann auch diese Regel aus.
+
+Die neuen Panels und ihre Ordner tragen englische Namen, zum Beispiel **Images** für Bilder.
 
 ## Eine eigene Regel
 
@@ -51,7 +49,7 @@ Eigene Regeln haben Vorrang vor den mitgelieferten.
 
 ## Was auf dem Desktop bleibt
 
-Ab der Version nach 2.3.100 bleiben diese Dinge immer liegen:
+Diese Dinge bleiben immer liegen:
 
 - Ordner, die ein Panel gerade anzeigt
 - versteckte Dateien und Systemdateien

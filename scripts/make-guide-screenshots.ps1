@@ -185,6 +185,17 @@ foreach ($folder in $files.Keys) {
     [void](New-Item -ItemType Directory -Force -Path "$samples\$folder")
     foreach ($name in $files[$folder]) { $size = [int]($size * 1.4); [IO.File]::WriteAllBytes("$samples\$folder\$name", (New-Object byte[] $size)) }
 }
+# Fresh runners sometimes show a message about the paging file, and closing it opens "Performance Options".
+function Close-Foreign {
+    foreach ($i in 1..5) {
+        $own = @(Get-Process DesktopPlus -ErrorAction SilentlyContinue | ForEach-Object Id)
+        $foreign = [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" -and $_.Process -notin $own }
+        if (-not $foreign) { return }
+        $foreign | ForEach-Object { Write-Host "Closing '$($_.Text)'"; [void][Guide]::PostMessage($_.Handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+        Start-Sleep -Milliseconds 800
+    }
+}
+Close-Foreign
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Pause-Step 1500
 
@@ -212,83 +223,9 @@ while ($page -lt 8) {
     if ($last) { break }
 }
 
-# 2. First start: the program is still English.
+# 2. The first start is shown by make-screenshots.ps1. The guides use prepared panels.
 $main = (Wait-For { Find-Window "DesktopPlus M" "DesktopPlus.Rust.Window" } "main window" 30).Handle
-[void][Guide]::SetWindowPos($main, [IntPtr]::Zero, 420, 120, 1100, 740, 0x40)
-[void][Guide]::SetForegroundWindow($main)
 Pause-Step 1200
-Save-Picture "04-first-start.png" ([Guide]::Frame($main)) @(Get-Item $main 203)
-Click (Get-Item $main 203)
-Pause-Step
-$form = Get-Item $main 1103
-$language = Get-Item $form 801, 1000
-Click $language
-Pause-Step
-$list = [Guide]::Windows() | Where-Object Class -eq "ComboLBox" | Select-Object -First 1
-$box = [Guide]::Bounds($list.Handle); $row = [int](($box.Bottom - $box.Top) / 3)
-$german = New-Rect $box.Left ($box.Top + $row) $box.Right ($box.Top + 2 * $row)
-Save-Picture "05-language.png" ([Guide]::Frame($main)) @($language, $german)
-Click $german
-Pause-Step
-Save-Picture "06-language-save.png" ([Guide]::Frame($main)) @(Get-Item $form 1)
-Click (Get-Item $form 1)
-Pause-Step 1200
-
-# 3. Create the first panel.
-Click (Get-Item $main 244)
-Pause-Step
-Save-Picture "08-folder-panel.png" ([Guide]::Frame($main)) @((Get-Item $main 244), (Get-Item $main 200))
-Click (Get-Item $main 200)
-$dialog = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32770" | Select-Object -First 1 } "folder dialog").Handle
-Pause-Step 1500
-[Windows.Forms.SendKeys]::SendWait("%d"); Pause-Step 400
-[Windows.Forms.SendKeys]::SendWait("$samples{ENTER}"); Pause-Step 1800
-Write-Host "Folder dialog: $(([Guide]::Children($dialog) | Where-Object Text | ForEach-Object { "$($_.Id)[$($_.Class)]=$($_.Text)" }) -join '; ')"
-$name = [Guide]::Children($dialog) | Where-Object { $_.Class -eq "Edit" -and $_.Id -eq 1152 } | Select-Object -First 1
-$content = [Guide]::Children($dialog) | Where-Object Class -eq "DirectUIHWND" | Sort-Object { $r = [Guide]::Bounds($_.Handle); ($r.Right - $r.Left) * ($r.Bottom - $r.Top) } -Descending | Select-Object -First 1
-$area = [Guide]::Bounds($content.Handle)
-[void][Guide]::SetForegroundWindow($dialog)
-[Windows.Forms.SendKeys]::SendWait("+{TAB}"); Pause-Step 300
-$automation = [bool](Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -PassThru -ErrorAction SilentlyContinue)
-$row = $null
-$element = [Windows.Automation.AutomationElement]::FromHandle($dialog)
-$condition = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), "Dokumente"
-foreach ($found in $element.FindAll([Windows.Automation.TreeScope]::Descendants, $condition)) {
-    $box = $found.Current.BoundingRectangle
-    Write-Host "  Dokumente: $($found.Current.ControlType.ProgrammaticName) $box"
-    if ($found.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem) { $row = New-Rect $box.Left $box.Top $box.Right $box.Bottom }
-}
-if (-not $row) { throw "The sample folder is not listed in the dialog" }
-Click (New-Rect ($row.Left + 10) $row.Top ($row.Left + 90) $row.Bottom)
-Pause-Step
-Save-Picture "09-choose-folder.png" ([Guide]::Frame($dialog)) @($row, (Get-Item $dialog 1))
-Click (Get-Item $dialog 1)
-$panel = (Wait-For { Find-Window "Dokumente" "DesktopPlus.Rust.Window" } "first panel").Handle
-
-# 4. Put it where it belongs.
-Click (Get-Item $main 280)
-Pause-Step 1200
-function Get-Header { $r = [Guide]::Bounds($panel); New-Rect ($r.Left + 60) ($r.Top + 4) ($r.Right - 80) ($r.Top + 46) }
-function Get-Grip { [Guide]::Bounds((Get-Item $panel 242)) }
-$desk = New-Rect 0 0 1200 700
-Save-Picture "10-panel.png" $desk
-Save-Picture "11-panel-move.png" $desk @(Get-Header)
-$r = [Guide]::Bounds($panel)
-Drag ($r.Left + 100) ($r.Top + 22) ($r.Left + 340) ($r.Top + 62)
-Save-Picture "12-panel-size.png" $desk @(Get-Grip)
-$g = Get-Grip
-Drag ([int](($g.Left + $g.Right) / 2)) ([int](($g.Top + $g.Bottom) / 2)) ([int]($g.Right + 210)) ([int]($g.Bottom - 70))
-Save-Picture "13-panel-done.png" $desk
-$r = [Guide]::Bounds($panel)
-Click (New-Rect ($r.Left + 100) ($r.Bottom - 40) ($r.Left + 140) ($r.Bottom - 20)) -Right
-$menu = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32768" | Select-Object -First 1 } "panel menu").Handle
-Pause-Step
-$m = [Guide]::Bounds($menu)
-Save-Picture "14-panel-menu.png" (New-Rect $desk.Left $desk.Top $desk.Right ([Math]::Max($desk.Bottom, $m.Bottom + 10)))
-Send-Key 0x1B
-Pause-Step
-
-# 5. The other guides, with prepared panels.
 $app = Get-Process DesktopPlus
 [void]$app.Handle
 [void][Guide]::PostMessage($main, 0x111, [IntPtr]204, [IntPtr]::Zero)
@@ -331,6 +268,7 @@ function Save-Dialog([string]$Name, [IntPtr]$Dialog, [object[]]$Marks = @()) { S
 $script:failed = @()
 function Try-Picture([string]$Name, [scriptblock]$Action) {
     Write-Host "- $Name"
+    Close-Foreign
     try { & $Action } catch {
         Write-Host "  FAILED $Name at line $($_.InvocationInfo.ScriptLineNumber): $_"; $script:failed += $Name
         Save-Picture "failed-$Name.png" $screen
@@ -362,7 +300,7 @@ Try-Picture "file menu" {
 }
 Try-Picture "rename" {
     Click (Get-Row $documents 2); Pause-Step 300; Send-Key 0x71
-    $dialog = Get-Dialog "Rename item"
+    $dialog = Get-Dialog "Element umbenennen"
     Save-Dialog "31-rename.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "empty" {
@@ -462,7 +400,7 @@ Try-Picture "layouts" {
     $menu = Get-Menu
     Save-Picture "80-layout-menu.png" ([Guide]::Frame($main)) @((Get-Item $main 226), [Guide]::MenuItem($menu, 1))
     Click ([Guide]::MenuItem($menu, 1))
-    $dialog = Get-Dialog "Save layout"
+    $dialog = Get-Dialog "Layout speichern"
     [void][Guide]::SetText(([Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1).Handle, 12, [IntPtr]::Zero, "Arbeit")
     Click (Get-Item $dialog 1); Pause-Step 900
     Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
@@ -492,7 +430,7 @@ Try-Picture "tray" {
     $menu = Get-Menu
     Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 210) $screen.Right $screen.Bottom)
 }
-# Checks the workaround described in the guide: does restoring switch automatic sorting on again?
+# Checks what the guide promises: restored files stay on the desktop.
 Try-Picture "restore" {
     Show-Main
     $desktop = [Environment]::GetFolderPath("Desktop")
@@ -511,7 +449,7 @@ Try-Picture "restore" {
     Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]227, [IntPtr]::Zero)
     Click ([Guide]::MenuItem((Get-Menu), 1000)); Pause-Step 900
     Click ([Guide]::MenuItem((Get-Menu), 1))
-    $question = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32770" | Select-Object -First 1 } "restore question").Handle
+    $question = (Wait-For { [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" -and $_.Process -eq (Get-Process DesktopPlus).Id } | Select-Object -First 1 } "restore question").Handle
     Click (Get-Item $question 6)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt 20) {
@@ -519,6 +457,6 @@ Try-Picture "restore" {
         Start-Sleep -Seconds 2
     }
     Write-Host "  Settings: $(Get-Automatic)"
-    Save-Picture "check-restore.png" $screen
+    if (-not (Test-Path -LiteralPath $file)) { throw "The restored file was moved away again" }
 }
 if ($script:failed) { throw "Missing pictures: $($script:failed -join ', ')" }

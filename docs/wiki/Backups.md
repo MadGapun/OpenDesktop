@@ -11,28 +11,19 @@ Das Programm legt selbst eins an, bevor es sortiert, ein Layout lädt, ein Panel
 
 ![Das Menü Backups](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/90-backup-menu.png)
 
-Unter den ersten beiden Einträgen stehen die vorhandenen Backups, das neueste zuerst. Vorn steht statt des Datums eine lange Zahl, dahinter auf Englisch der Anlass:
-
-| Anlass | Bedeutung |
-|---|---|
-| Before auto-sort | vor dem Sortieren |
-| Before applying layout | vor dem Laden eines Layouts |
-| Before removing panel | vor dem Entfernen eines Panels |
-| Before changing tabs | vor einer Änderung an Tabs |
-| Before restore | vor einer Wiederherstellung |
-| Manual backup | von dir angelegt |
+Unter den ersten beiden Einträgen stehen die vorhandenen Backups mit Datum, Uhrzeit und Anlass, das neueste zuerst.
 
 ## Wiederherstellen
 
 1. Klicke links auf **Backups** und dann auf den gewünschten Stand.
 2. Wähle **Dieses Backup wiederherstellen**.
-3. Bestätige die englische Frage mit **Ja**.
+3. Bestätige die Frage mit **Ja**.
 
 ![Backup wiederherstellen](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/91-backup-restore.png)
 
 Panels, Aussehen und Sortierregeln sind danach wieder wie damals, und sortierte Dateien liegen wieder auf dem Desktop. Vorhandene Dateien werden dabei nie überschrieben. Konnte etwas nicht zurück, sagt es dir das Programm.
 
-> **Version 2.3.100:** War **Automatisch sortieren** eingeschaltet, räumt das Programm die Dateien nach wenigen Sekunden wieder weg. Klicke deshalb gleich nach dem Wiederherstellen links auf **Sortierregeln** und schalte **Automatisch sortieren** aus, falls es an ist.
+**Automatisch sortieren** ist danach aus, damit die Dateien liegen bleiben. Du kannst es unter **Sortierregeln** wieder einschalten.
 
 ## Löschen
 
@@ -40,4 +31,4 @@ Wähle im selben Menü **Dieses Backup löschen** und bestätige mit **Ja**. Dei
 
 ## Wie viele werden aufgehoben?
 
-Fünf. Der Stand von vor dem allerersten Sortieren bleibt immer dabei. Auch selbst angelegte zählen mit.
+Fünf automatische. Der Stand von vor dem allerersten Sortieren bleibt immer dabei. Selbst angelegte bleiben, bis du sie löschst.

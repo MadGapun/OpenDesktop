@@ -1,8 +1,8 @@
 # Dein erstes Panel
 
-Ein **Panel** ist ein kleines Fenster, das fest auf dem Desktop liegt und den Inhalt eines Ordners zeigt. Diese Anleitung führt dich in etwa fünf Minuten vom Herunterladen bis zum fertigen Panel. In den Bildern ist orange markiert, wohin du klickst.
+Ein **Panel** ist ein kleines Fenster, das fest auf dem Desktop liegt und den Inhalt eines Ordners zeigt. Diese Anleitung führt dich in etwa fünf Minuten vom Herunterladen bis zum fertigen Panel. Orange Rahmen in den Bildern zeigen, wohin du klickst.
 
-Du brauchst Windows 10 oder 11. Ist das Programm schon installiert, beginne bei [Teil 2](#teil-2-deutsch-einstellen).
+Du brauchst Windows 10 oder 11. Ist das Programm schon installiert, beginne bei [Teil 2](#teil-2-das-panel-anlegen).
 
 ## Teil 1: Installieren
 
@@ -30,56 +30,34 @@ Du brauchst Windows 10 oder 11. Ist das Programm schon installiert, beginne bei 
 
 ![Installation fertig](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/03-setup-5.png)
 
-## Teil 2: Deutsch einstellen
+## Teil 2: Das Panel anlegen
 
-Beim ersten Start ist das Programm englisch.
+Beim ersten Start führt dich das Programm. Mit **Überspringen** kannst du jederzeit aussteigen.
 
-**7.** Klicke links auf **General**.
+**7.** Wähle, welchen Ordner du sehen möchtest, zum Beispiel **Dokumente**. **Anderer Ordner** öffnet die Ordnerauswahl.
 
-![Der erste Start](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/04-first-start.png)
+![Ordner wählen](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/05-first-panel-choose.png)
 
-**8.** Klicke auf das Feld unter **Language** (1) und wähle **Deutsch** (2).
+**8.** Dein Panel liegt jetzt auf dem Desktop. Probiere es aus: Ziehe es oben an der Kopfzeile an seinen Platz und unten rechts an der Ecke auf die passende Größe. Klicke dann auf **Weiter**.
 
-![Sprache wählen](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/05-language.png)
+![Panel ausprobieren](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/06-first-panel-try.png)
 
-**9.** Klicke auf **Save**.
+**9.** Schalte **Mit Windows starten** ein, wenn das Panel nach dem Einschalten gleich da sein soll. Klicke auf **Zur Übersicht**.
 
-![Speichern](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/06-language-save.png)
-
-## Teil 3: Das Panel anlegen
-
-**10.** Klicke links auf **Übersicht** (1) und dann auf **Ordner-Panel** (2).
-
-![Neues Ordner-Panel](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/08-folder-panel.png)
-
-**11.** Klicke einen Ordner an (1), zum Beispiel deine Dokumente, und dann auf **Ordner auswählen** (2).
-
-![Ordner auswählen](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/09-choose-folder.png)
-
-Dein Panel liegt jetzt auf dem Desktop. Liegt das Programmfenster darüber, verkleinere es mit dem Strich oben rechts.
-
-## Teil 4: Zurechtrücken
-
-**12.** Ziehe das Panel an der markierten Kopfzeile dorthin, wo du es haben möchtest.
-
-![Panel verschieben](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/11-panel-move.png)
-
-**13.** Ziehe an der Ecke unten rechts, bis die Größe passt.
-
-![Größe ändern](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/12-panel-size.png)
+![Fertig](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/07-first-panel-done.png)
 
 **Fertig!** Position und Größe merkt sich das Programm von selbst.
 
-![Das fertige Panel](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/13-panel-done.png)
-
 > Das Panel zeigt den echten Ordner. Löschst du darin eine Datei, ist sie auch im Ordner weg und liegt im Papierkorb.
+
+Noch einmal ansehen? Klicke unter **Allgemein** auf **Einführung anzeigen**.
 
 ## Wie geht es weiter?
 
 Klicke mit der **rechten Maustaste** in das Panel. In diesem Menü findest du fast alles, was ein Panel kann.
 
-![Das Menü des Panels](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/14-panel-menu.png)
+![Das Menü des Panels](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/30-file-menu.png)
 
+- [[Den Assistenten fragen|Assistent]], er richtet jede Funktion mit dir zusammen ein
 - [[Weitere Panels anlegen und anordnen|Panels]]
-- [[Mit Windows starten|Allgemein]], damit dein Panel immer da ist
 - [[Farben und Schrift ändern|Aussehen]]

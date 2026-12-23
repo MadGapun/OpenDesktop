@@ -18,6 +18,9 @@ Nein. Das Panel zeigt nur, was im Ordner liegt.
 **Ich habe eine Datei in ein Ordner-Panel gezogen. Verschoben oder kopiert?**
 Kopiert. Hältst du beim Loslassen `Umschalt` gedrückt, wird sie verschoben.
 
+**Das Programm meldet, dass die Einstellungen beschädigt waren.**
+Es hat den letzten guten Stand geladen. Die beschädigte Datei wurde aufgehoben, die Meldung nennt den Ort.
+
 **Wie beende ich das Programm ganz?**
 Unter **Allgemein** auf **DesktopPlus M beenden** klicken. Das X am Fenster lässt es im Hintergrund laufen.
 
