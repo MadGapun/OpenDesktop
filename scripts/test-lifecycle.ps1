@@ -1155,7 +1155,16 @@ switch ($Suite) {
         # Back with the mouse, like any file.
         $from = First-Row "Programme"
         Drag $from @(600, 500)
-        Wait-For { Same $own $ownHash } "shortcut dragged back"
+        try { Wait-For { Same $own $ownHash } "shortcut dragged back" }
+        catch {
+            Write-Host "  From $($from -join ','), rows $(Rows 'Programme'), list at $([DPLife]::Place((List 'Programme'))), selected $([DPLife]::Send((List 'Programme'), 0x1032, [IntPtr]::Zero, [IntPtr]::Zero))"
+            Write-Host "  At the start $([DPLife]::Describe([DPLife]::At($from[0], $from[1]))), at the end $([DPLife]::Describe([DPLife]::At(600, 500)))"
+            foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) { if ([DPLife]::IsWindowVisible($entry.Value)) { Write-Host "  Window $($entry.Key) at $([DPLife]::Place($entry.Value)): $([DPLife]::Texts($entry.Value) -replace '\s+', ' ')" } }
+            Write-Host "  Files: $((Get-ChildItem -LiteralPath $desktop, $public, $kept, $shelf -Force).FullName -join '; ')"
+            Write-Host "  Icons: $([DPLife]::Icons().Keys -join '; ')"
+            Write-Host "  Entries: $(((Read-Settings).Windows | Where-Object PanelTitle -eq 'Programme').Tabs.PinnedItems -join '; ')"
+            throw
+        }
         Wait-For { (Rows "Programme") -eq 0 } "list after dragging back"
         Check (-not (Test-Path -LiteralPath (Join-Path $kept "Eigenes.lnk"))) "dragging it back to the desktop removes it from the list"
         Drag-Icon "Eigenes" "Programme"
