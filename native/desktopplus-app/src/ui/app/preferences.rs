@@ -4,6 +4,7 @@ use form::Input;
 const OPEN_SETTINGS_FOLDER: u16 = 3;
 const IMPORT_LANGUAGE: u16 = 4;
 const CHECK_UPDATES: u16 = 5;
+const OTHER_VERSION: u16 = 6;
 
 #[cfg(test)]
 #[path = "preferences_tests.rs"]
@@ -116,6 +117,7 @@ impl App {
                                 self.settings.auto_check_updates,
                             ),
                             Input::Action("Check for updates now".into(), CHECK_UPDATES),
+                            Input::Action("Use another version…".into(), OTHER_VERSION),
                             Input::Action("Import language JSON…".into(), IMPORT_LANGUAGE),
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
                             Input::Action("Show introduction".into(), INTRODUCTION),
@@ -211,6 +213,7 @@ impl App {
     fn preference_action(&mut self, action: u16) -> Result<(), String> {
         match action {
             CHECK_UPDATES => self.check_updates(true)?,
+            OTHER_VERSION => self.other_version()?,
             OPEN_SETTINGS_FOLDER => {
                 if let Some(parent) = self.store.path.parent() {
                     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

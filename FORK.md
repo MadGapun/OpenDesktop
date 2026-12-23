@@ -48,6 +48,10 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Sortieren | Der Speicherort für sortierte Dateien ist wählbar | Der feste Ordner wird von OneDrive nicht gesichert | ja, noch ohne Zweig |
 | nächste | Bildschirme | Panels haben für jede Monitor-Anordnung eigene Plätze | Nach dem Abdocken und Andocken lagen sie woanders | ja, noch ohne Zweig |
 | nächste | Backups | Die Gründe in der Backup-Liste sind übersetzt | Sie blieben englisch | ja, noch ohne Zweig |
+| nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
+| nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
+
+„nächste“ meint die Version nach 2.3.101.
 
 Alles andere wird bedient wie im Original.
 

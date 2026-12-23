@@ -6,11 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
+- Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
 - Choose the folder for sorted files with **Sort rules > Storage location**, for example one that OneDrive backs up. Files sorted before stay where they are and get their own tab. (#58)
 - Remember the places of the panels for each arrangement of monitors. After docking a notebook again they return to their places. (#59)
 
 ### Changed
 
+- Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
 - Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
 
 ### Fixed

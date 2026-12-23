@@ -50,7 +50,7 @@ use windows_sys::Win32::{
     UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
 
-const CLASS: &str = "DesktopPlus.Rust.Window";
+pub(crate) const CLASS: &str = "DesktopPlus.Rust.Window";
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const SAVE_TIMER: usize = 1;
 const DISPLAY_TIMER: usize = 17;

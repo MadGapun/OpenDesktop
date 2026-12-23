@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -78,6 +78,11 @@ public static class DPLife {
             if (owner == process) { var text = new StringBuilder(512); GetWindowText(window, text, 512); var name = new StringBuilder(256); GetClassName(window, name, 256);
                 if (text.Length > 0) result[name + "|" + (text.ToString() == "DesktopPlus M" ? "DesktopPlus" : text.ToString())] = window; }
             return true; }, IntPtr.Zero);
+        return result;
+    }
+    public static IntPtr Child(IntPtr parent, string caption) {
+        var result = IntPtr.Zero;
+        EnumChildWindows(parent, (window, data) => { var text = new StringBuilder(2048); GetWindowText(window, text, 2048); if (text.ToString() == caption) { result = window; return false; } return true; }, IntPtr.Zero);
         return result;
     }
     public static string Texts(IntPtr parent) {
@@ -265,22 +270,33 @@ switch ($Suite) {
         $folder = "${letter}:\Fotos"
         New-Item -ItemType Directory -Path $folder | Out-Null
         foreach ($number in 1..3) { New-Sample (Join-Path $folder "Bild $number.txt") }
-        $device = (Get-PnpDevice -Class DiskDrive -PresentOnly | Where-Object InstanceId -like "*VIRTUAL_DISK*" | Select-Object -Last 1).InstanceId
-        Check ([bool]$device) "a virtual drive is connected"
-        function Connect-Drive {
-            # A removed disk stays attached for Windows until it is detached.
-            foreach ($command in "detach vdisk", "attach vdisk") {
-                Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", $command)
-                $output = diskpart /s $script
-                Write-Host "  ${command}: $($output | Select-Object -Last 1)"
-            }
-            Start-Sleep -Seconds 2
-            if (-not (Test-Path "${letter}:\")) {
-                Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", "select partition 1", "assign letter=$letter")
-                diskpart /s $script | Out-Null
-            }
-            Wait-For { Test-Path $folder } "drive connected again" 60
+        # Windows does not take back a virtual disk that was removed like this. Copies
+        # of the same drive stand in for connecting it again.
+        function Use-Disk([string]$Path, [string]$Command) {
+            Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$Path`"", "$Command vdisk")
+            $output = diskpart /s $script
+            if ($LASTEXITCODE) { Write-Host "  $Command failed: $output" }
         }
+        function Get-Device { (Get-PnpDevice -Class DiskDrive -PresentOnly | Where-Object InstanceId -like "*VIRTUAL_DISK*" | Select-Object -Last 1).InstanceId }
+        Use-Disk $image "detach"
+        foreach ($number in 1..4) { Copy-Item -LiteralPath $image -Destination (Join-Path $work "drive$number.vhdx") }
+        $script:copy = 0
+        function Connect-Drive {
+            $script:copy++
+            Use-Disk (Join-Path $work "drive$($script:copy).vhdx") "attach"
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while (-not (Test-Path $folder)) {
+                if ($timer.Elapsed.TotalSeconds -gt 30) {
+                    Get-Disk | Format-Table Number, FriendlyName, OperationalStatus, IsOffline | Out-String | Write-Host
+                    Get-Volume | Format-Table DriveLetter, FileSystemLabel, Size | Out-String | Write-Host
+                    throw "TIMEOUT: drive connected"
+                }
+                Start-Sleep -Seconds 2
+                Get-Partition -ErrorAction SilentlyContinue | Where-Object { $_.Size -lt 100MB -and $_.Size -gt 50MB -and -not $_.DriveLetter } | Set-Partition -NewDriveLetter $letter -ErrorAction SilentlyContinue
+            }
+        }
+        Connect-Drive
+        Check ([bool](Get-Device)) "a virtual drive is connected"
         function Count-Rows($App) {
             $panel = Get-Named $App.Id "Stick"
             if ($panel -eq [IntPtr]::Zero) { return -1 }
@@ -296,32 +312,29 @@ switch ($Suite) {
             return $started
         }
         $app = Start-WithPanel (Join-Path $OriginalDirectory "DesktopPlus.exe")
-        Write-Host "  Original while its panel shows the drive: $([DPLife]::RemoveDrive($device))"
+        Write-Host "  Original while its panel shows the drive: $([DPLife]::RemoveDrive((Get-Device)))"
         Stop-App $app
         if (-not (Test-Path $folder)) { Connect-Drive }
 
         $app = Start-WithPanel $Executable
         $rows = Count-Rows $app
         foreach ($round in 1..3) {
-            $veto = [DPLife]::RemoveDrive($device)
+            $veto = [DPLife]::RemoveDrive((Get-Device))
             Check ($veto -eq "") "round ${round}: Windows may remove the drive while a panel shows it $veto"
             Check (-not (Test-Path $folder)) "round ${round}: the drive is gone"
             Check ([DPLife]::Responds((Get-Named $app.Id "Stick"))) "round ${round}: the panel still responds"
             Connect-Drive
             Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: files after connecting the drive again" 60
             New-Sample (Join-Path $folder "Neu $round.txt")
-            $rows++
-            Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: a new file appears by itself" 60
+            Wait-For { (Count-Rows $app) -eq $rows + 1 } "round ${round}: a new file appears by itself" 60
             Check $true "round ${round}: the panel shows and watches the drive again"
         }
         Check ([DPLife]::LockVolume("\\.\${letter}:")) "Windows can lock the volume, as Explorer does before ejecting"
         New-Sample (Join-Path $folder "Nach der Sperre.txt")
-        $rows++
-        Wait-For { (Count-Rows $app) -eq $rows } "a new file after the lock" 60
+        Wait-For { (Count-Rows $app) -eq $rows + 2 } "a new file after the lock" 60
         Check $true "the panel watches the drive again if it stays"
         Stop-App $app
-        Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", "detach vdisk")
-        diskpart /s $script | Out-Null
+        Use-Disk (Join-Path $work "drive$($script:copy).vhdx") "detach"
     }
     "Install" {
         Reset-Data
@@ -446,6 +459,84 @@ switch ($Suite) {
         Check (@(Get-ChildItem -LiteralPath $work -Filter "*.previous.exe").Count -eq 1) "the previous version is kept beside the program"
         Send-Command $app 204
         Check ($app.WaitForExit(15000)) "the updated program exits normally"
+    }
+    "Versions" {
+        # Switches a newer build back to the published version, then installs a program that cannot start.
+        Reset-Data
+        $dots = [char]0x2026
+        $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
+        $newHash = (Get-FileHash -LiteralPath $exe).Hash
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; FutureSetting = "root"; Windows = @(@{ PanelTitle = "Bleibt"; FutureSetting = "panel"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+        $app = Start-App $exe
+        $main = Get-Named $app.Id "DesktopPlus"
+        Send-Command $app 203
+        Wait-For { [DPLife]::Child($main, "Andere Version verwenden $dots") -ne [IntPtr]::Zero } "button for other versions"
+        [void][DPLife]::PostMessage([DPLife]::Child($main, "Andere Version verwenden $dots"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        $script:list = [IntPtr]::Zero
+        Wait-For {
+            foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) {
+                if ($entry.Key -like "#32770|*") { throw "Message instead of the list: $([DPLife]::Texts($entry.Value))" }
+                if ($entry.Key -like "*PanelSettings|Andere Version verwenden") { $script:list = $entry.Value }
+            }
+            $script:list -ne [IntPtr]::Zero
+        } "list of versions" 60
+        Start-Sleep -Milliseconds 500
+        $combo = [DPLife]::GetDlgItem([DPLife]::GetDlgItem($script:list, 801), 1000)
+        Check ([DPLife]::SetText($combo, 0x14D, [IntPtr](-1), $ExpectedVersion).ToInt64() -ge 0) "the published version $ExpectedVersion is in the list"
+        Check ([DPLife]::SetText($combo, 0x14C, [IntPtr](-1), "2.3.0 ").ToInt64() -lt 0) "versions of the original are not in the list"
+        [void][DPLife]::PostMessage([DPLife]::GetDlgItem($script:list, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        function Get-Box([int]$Id) { ([DPLife]::Windows($Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value }
+        Wait-For { Get-Box $app.Id } "question before the change"
+        $box = Get-Box $app.Id
+        Check ([DPLife]::Texts($box) -like "*Automatische Updates werden dabei ausgeschaltet*") "the question names the change to automatic updates"
+        [void][DPLife]::PostMessage($box, 0x111, [IntPtr]6, [IntPtr]::Zero)
+        $result = Join-Path $updates "last-result.txt"
+        Wait-For { Test-Path -LiteralPath $result } "installation of the older version" 120
+        Check ([IO.File]::ReadAllText($result) -eq "Installed $ExpectedVersion") "the older version was installed"
+        Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "the program is identical to the published file"
+        $app = Get-Process DesktopPlus; [void]$app.Handle
+        Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel in the older version"
+        Stop-App $app
+        $saved = Read-Settings
+        Check ($saved.Windows[0].PanelTitle -eq "Bleibt") "panels survive the change"
+        Check ($saved.FutureSetting -eq "root" -and $saved.Windows[0].FutureSetting -eq "panel") "the older version keeps settings it does not know"
+        Check (-not $saved.AutoCheckUpdates) "automatic updates are off, the older version stays"
+        $kept = @(Get-ChildItem -LiteralPath (Join-Path $updates "Versions") -Recurse -Filter "DesktopPlus.exe")
+        Check ($kept.Count -eq 1 -and (Get-FileHash -LiteralPath $kept[0].FullName).Hash -eq $newHash) "the replaced version is saved on this computer"
+
+        # A Windows tool that ends with an error stands in for a program that cannot start.
+        Copy-Item -LiteralPath $Executable -Destination $exe -Force
+        Remove-Item -LiteralPath $result
+        $id = [Guid]::NewGuid().ToString()
+        $folder = Join-Path $updates $id
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $broken = Join-Path $folder "DesktopPlus.exe"
+        Copy-Item -LiteralPath (Join-Path $env:SystemRoot "System32\where.exe") -Destination $broken
+        Copy-Item -LiteralPath $settingsFile -Destination (Join-Path $folder "settings-before-update.json")
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @() }
+        $job = @{ parent = 999999996; original_sha256 = $newHash.ToLowerInvariant(); settings = $null; startup = $false
+            pending = @{ version = "2.3.200"; directory = $id; sha256 = (Get-FileHash -LiteralPath $broken).Hash.ToLowerInvariant(); target = $exe; chosen = $false } }
+        [IO.File]::WriteAllText((Join-Path $folder "job.json"), ($job | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+        $helper = Join-Path $folder "update-helper.exe"
+        Copy-Item -LiteralPath $exe -Destination $helper
+        $process = Start-Process -FilePath $helper -ArgumentList "--apply-update", "`"$(Join-Path $folder 'job.json')`"" -PassThru
+        [void]$process.Handle
+        Wait-For { Test-Path -LiteralPath $result } "return to the previous version" 60
+        Check ([IO.File]::ReadAllText($result) -like "Update failed: The installed version ended with an error*") "a version that does not start is noticed"
+        Check ((Get-FileHash -LiteralPath $exe).Hash -eq $newHash) "the previous version is back"
+        Wait-For { $app = Get-Process DesktopPlus -ErrorAction SilentlyContinue; $app -and (Get-Box $app.Id) } "message about the failed update" 30
+        $app = Get-Process DesktopPlus; [void]$app.Handle
+        $box = Get-Box $app.Id
+        Check ([DPLife]::Texts($box) -like "*2.3.200*nicht starten*") "the person is told"
+        Check ($process.WaitForExit(5000) -and $process.ExitCode -eq 0) "only one message appears"
+        [void][DPLife]::PostMessage($box, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the return"
+        Stop-App $app
+        Check ((Read-Settings).Windows[0].PanelTitle -eq "Bleibt") "the settings from before the update are back"
+        $app = Start-App $exe
+        Start-Sleep -Seconds 1
+        Check (-not (Get-Box $app.Id)) "the message appears only once"
+        Stop-App $app
     }
     "Robust" {
         Reset-Data
