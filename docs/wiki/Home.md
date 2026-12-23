@@ -6,12 +6,26 @@
 
 > DesktopPlus wurde von [Koala280](https://github.com/Koala280/OpenDesktop) entworfen und programmiert. DesktopPlus M ist eine Edition davon mit kleinen Ergänzungen.
 
-## Wo fange ich an?
+## Neu hier?
 
-1. [[Installation]]: herunterladen und einrichten
-2. [[Erste Schritte|Erste-Schritte]]: das erste Panel anlegen
-3. [[Sortierregeln]]: den Desktop aufräumen lassen, wenn du möchtest
-4. [[Aussehen]]: Farben, Schrift und Glaseffekt
-5. [[Updates]]: neue Versionen bekommen
+**[[Zu deinem ersten Panel|Erste-Schritte]]**: vom Herunterladen bis zum fertigen Panel, mit einem Bild zu jedem Schritt.
 
-Zum Nachschlagen: [[Unterschiede zum Original|Unterschiede-zum-Original]] und [[Häufige Fragen|Häufige-Fragen]]
+## Ich möchte …
+
+| | |
+|---|---|
+| Panels anlegen, verschieben, einklappen, entfernen | [Panels anlegen und anordnen](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
+| Dateien öffnen, umbenennen, kopieren, löschen | [Mit Dateien arbeiten](https://github.com/MadGapun/OpenDesktop/wiki/Dateien) |
+| eine Datei finden | [Suchen](https://github.com/MadGapun/OpenDesktop/wiki/Suchen) |
+| Liste, Symbole oder Fotos sehen | [Ansicht ändern](https://github.com/MadGapun/OpenDesktop/wiki/Ansicht) |
+| mehrere Ordner in einem Panel | [Tabs](https://github.com/MadGapun/OpenDesktop/wiki/Tabs) |
+| ein Panel genau einstellen | [Panel-Einstellungen](https://github.com/MadGapun/OpenDesktop/wiki/Panel-Einstellungen) |
+| den Desktop aufräumen lassen | [Sortierregeln](https://github.com/MadGapun/OpenDesktop/wiki/Sortierregeln) |
+| Farben, Schrift und Glaseffekt ändern | [Aussehen](https://github.com/MadGapun/OpenDesktop/wiki/Aussehen) |
+| zwischen Anordnungen wechseln | [Layouts](https://github.com/MadGapun/OpenDesktop/wiki/Layouts) |
+| etwas rückgängig machen | [Backups](https://github.com/MadGapun/OpenDesktop/wiki/Backups) |
+| Autostart, Sprache, Beenden | [Allgemein](https://github.com/MadGapun/OpenDesktop/wiki/Allgemein) |
+| Tasten nachschlagen oder ändern | [Tastenkürzel](https://github.com/MadGapun/OpenDesktop/wiki/Tastenk%C3%BCrzel) |
+| eine neue Version | [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
+
+Zum Nachschlagen: [[Häufige Fragen|Häufige-Fragen]] und [[Unterschiede zum Original|Unterschiede-zum-Original]]
