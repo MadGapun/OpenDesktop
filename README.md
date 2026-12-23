@@ -10,7 +10,7 @@
 
 | Before | After |
 |---|---|
-| ![A desktop full of icons](docs/images/en/15-desktop-before.png) | ![The same icons in two panels, one of them collapsed](docs/images/en/16-desktop-after.png) |
+| ![A desktop full of icons](docs/images/en/15-desktop-before.png) | ![The same icons in four panels, three of them collapsed](docs/images/en/16-desktop-after.png) |
 
 ## What it does
 

@@ -104,6 +104,13 @@ public static class DesktopPlusDemo {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool SystemParametersInfo(uint action, uint value, string path, uint flags);
     public static bool Wallpaper(string path) { return SystemParametersInfo(20, 0, path, 3); }
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    public static int CloseDialogs() {
+        int count = 0;
+        EnumWindows((window, data) => { var name = new StringBuilder(64); GetClassName(window, name, 64); if (IsWindowVisible(window) && name.ToString() == "#32770") { count++; PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); } return true; }, IntPtr.Zero);
+        return count;
+    }
     // The list with the icons on the desktop belongs to Progman or to a WorkerW.
     public static IntPtr DesktopIcons() {
         var result = IntPtr.Zero;
@@ -283,7 +290,7 @@ try {
         Save-Area "14-design-picture.png" 200 20 1200 800
         Stop-Process -Id $process.Id -Force; $process.WaitForExit()
 
-        # A full desktop, and the same items in two pinned lists. They leave the desktop when they are dragged there.
+        # A full desktop, and the same items in four pinned lists. They leave the desktop when they are dragged there.
         $wallpaper = Join-Path $root "wallpaper.png"
         $background.BackgroundImage.Save($wallpaper, [Drawing.Imaging.ImageFormat]::Png)
         [void][DesktopPlusDemo]::Wallpaper($wallpaper)
@@ -301,6 +308,17 @@ try {
         }
         $papers = @($text.DocumentFiles) + $text.ProjectFiles + $text.DownloadFiles
         New-Files $desktop $papers
+        $pictures = @(Get-ChildItem -LiteralPath $photos | ForEach-Object Name)
+        Copy-Item -Path (Join-Path $photos "*") -Destination $desktop
+        foreach ($name in $text.ProjectFolders) { [void](New-Item -ItemType Directory -Path (Join-Path $desktop $name)) }
+        # Its name would be English in both languages.
+        $hidden = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"
+        New-Item -Path $hidden -Force | Out-Null
+        New-ItemProperty -Path $hidden -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 1 -PropertyType DWord -Force | Out-Null
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+        Wait-Pumping 8000
+        # Fresh runners show a message about the paging file, and closing it opens another window.
+        foreach ($i in 1..5) { if (-not [DesktopPlusDemo]::CloseDialogs()) { break }; Wait-Pumping 800 }
         (New-Object -ComObject Shell.Application).MinimizeAll()
         $background.Hide()
         Wait-Pumping 4000
@@ -313,10 +331,12 @@ try {
         foreach ($i in 0..($count - 1)) { [void][DesktopPlusDemo]::Send($icons, 0x100F, [IntPtr]$i, [IntPtr]($places[$i][0] + 65536 * $places[$i][1])) }
         Wait-Pumping 2500
         Save-Area "15-desktop-before.png" 0 0 1600 820
-        foreach ($name in @($links) + $papers) { Move-Item -LiteralPath (Join-Path $desktop $name) -Destination $kept }
+        foreach ($name in @($links) + $papers + $pictures + $text.ProjectFolders) { Move-Item -LiteralPath (Join-Path $desktop $name) -Destination $kept }
         [void](Start-Demo "tidy" @(
-            @{ PanelTitle = $text.Programs; PanelType = "List"; PinnedItems = @($links | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 160; Top = 40; Width = 760; Height = 330 },
-            @{ PanelTitle = $text.Papers; PanelType = "List"; PinnedItems = @($papers | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 960; Top = 40; Width = 600; Height = 420; ExpandedHeight = 420; IsCollapsed = $true }))
+            @{ PanelTitle = $text.Programs; PanelType = "List"; PinnedItems = @($links | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 40; Top = 40; Width = 760; Height = 330 },
+            @{ PanelTitle = $text.Papers; PanelType = "List"; PinnedItems = @($papers | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 840; Top = 40; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true },
+            @{ PanelTitle = $text.Photos; PanelType = "List"; PinnedItems = @($pictures | ForEach-Object { Join-Path $kept $_ }); ViewMode = "photos"; Left = 840; Top = 110; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true },
+            @{ PanelTitle = $text.Projects; PanelType = "List"; PinnedItems = @($text.ProjectFolders | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 840; Top = 180; Width = 720; Height = 420; ExpandedHeight = 420; IsCollapsed = $true }))
         Save-Area "16-desktop-after.png" 0 0 1600 820
         Remove-Item -LiteralPath $kept -Recurse -Force
     }

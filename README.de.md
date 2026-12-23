@@ -10,7 +10,7 @@
 
 | Vorher | Nachher |
 |---|---|
-| ![Ein Desktop voller Symbole](docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in zwei Panels, eins davon eingeklappt](docs/images/de/16-desktop-after.png) |
+| ![Ein Desktop voller Symbole](docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in vier Panels, drei davon eingeklappt](docs/images/de/16-desktop-after.png) |
 
 ## Was es kann
 

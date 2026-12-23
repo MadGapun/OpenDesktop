@@ -4,7 +4,7 @@ Zieh ein Symbol vom Desktop in ein Panel, und es verschwindet vom Desktop. Klapp
 
 | Vorher | Nachher |
 |---|---|
-| ![Ein Desktop voller Symbole](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in zwei Panels, eins davon eingeklappt](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/16-desktop-after.png) |
+| ![Ein Desktop voller Symbole](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in vier Panels, drei davon eingeklappt](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/16-desktop-after.png) |
 
 ## So geht es
 
