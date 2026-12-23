@@ -126,7 +126,7 @@ pub fn restore_before_uninstall(
             .iter()
             .map(|path| {
                 backup::read(path)
-                    .map(|backup| format!("{} — {}", backup.created, backup.reason))
+                    .map(|backup| backup_label(&backup))
                     .unwrap_or_else(|_| {
                         path.file_name()
                             .unwrap_or_default()
@@ -359,7 +359,7 @@ pub fn run(
                     break;
                 };
                 if let Err(error) = app.event(event) {
-                    app.status(&error);
+                    app.status(&crate::locale::text(&error));
                     if app.smoke.is_some() {
                         app.smoke_errors.push(error.clone());
                     }
@@ -1187,10 +1187,15 @@ impl App {
         ] {
             if let Some((modifiers, key)) = hotkey(value) {
                 if unsafe { RegisterHotKey(self.main, id, modifiers | MOD_NOREPEAT, key) } == 0 {
-                    self.status(&format!("Shortcut already in use: {value}"));
+                    self.status(
+                        &crate::locale::text("Shortcut already in use: {value}")
+                            .replace("{value}", value),
+                    );
                 }
             } else {
-                self.status(&format!("Invalid shortcut: {value}"));
+                self.status(
+                    &crate::locale::text("Invalid shortcut: {value}").replace("{value}", value),
+                );
             }
         }
     }
@@ -1409,12 +1414,14 @@ impl App {
                             }
                             self.configure();
                             self.changed();
-                            self.status(&format!(
-                                "Sorted {} items; saved {} duplicate shortcuts; {} errors.",
-                                report.moved,
-                                report.duplicates,
-                                report.errors.len()
-                            ));
+                            self.status(
+                                &crate::locale::text(
+                                    "Sorted {count} items; saved {duplicates} duplicate shortcuts; {errors} errors.",
+                                )
+                                .replace("{count}", &report.moved.to_string())
+                                .replace("{duplicates}", &report.duplicates.to_string())
+                                .replace("{errors}", &report.errors.len().to_string()),
+                            );
                             sort_rules::status(
                                 control(self.main, dashboard::form_id(AUTO_SORT)),
                                 &crate::locale::text("Sorted {count} items · {errors} errors")
@@ -2719,8 +2726,13 @@ impl App {
                 .enumerate()
                 .map(|(i, layout)| (1000 + i as u16, layout.name.clone())),
         );
+        if !self.settings.layouts.is_empty() {
+            items.push((2, "Delete a layout…".into()));
+        }
         if let Some(choice) = popup(self.main, None, &items) {
-            if choice == 1 {
+            if choice == 2 {
+                self.delete_layout();
+            } else if choice == 1 {
                 if let Some(values) = dialog::edit(
                     self.main,
                     "Save layout",
@@ -2735,6 +2747,30 @@ impl App {
             }
         }
         Ok(())
+    }
+    fn delete_layout(&mut self) {
+        let items: Vec<_> = self
+            .settings
+            .layouts
+            .iter()
+            .enumerate()
+            .map(|(i, layout)| (1000 + i as u16, layout.name.clone()))
+            .collect();
+        let Some(index) = popup(self.main, None, &items).map(|choice| (choice - 1000) as usize)
+        else {
+            return;
+        };
+        let Some(name) = self.settings.layouts.get(index).map(|layout| &layout.name) else {
+            return;
+        };
+        let question = crate::locale::text(
+            "Delete the saved layout \"{name}\"? Your panels and files stay as they are.",
+        )
+        .replace("{name}", name);
+        if confirm(self.main, &question) {
+            self.settings.layouts.remove(index);
+            self.changed();
+        }
     }
     fn save_layout(&mut self, name: String) {
         self.capture_geometry();
@@ -2799,7 +2835,7 @@ impl App {
             let mut history = Vec::new();
             for path in backup::list(&history_directory)?.into_iter().take(1000) {
                 let label = backup::read(&path)
-                    .map(|backup| format!("{} — {}", backup.created, backup.reason))
+                    .map(|backup| backup_label(&backup))
                     .unwrap_or_else(|_| "Unreadable backup".into());
                 history.push((path, label));
             }
@@ -2815,7 +2851,7 @@ impl App {
         match popup(self.main, None, &items) {
             Some(1) => {
                 self.backup(backup::MANUAL)?;
-                self.status("Backup created.");
+                self.status(&crate::locale::text("Backup created."));
             }
             Some(2) => {
                 std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
@@ -2903,7 +2939,7 @@ impl App {
         }
         self.capture_geometry();
         self.sorting = true;
-        self.status("Sorting desktop…");
+        self.status(&crate::locale::text("Sorting desktop…"));
         sort_rules::busy(control(self.main, dashboard::form_id(AUTO_SORT)), true);
         let result = self
             .worker
@@ -2937,14 +2973,21 @@ fn fs_rename(from: &Path, to: &Path) -> Result<(), String> {
         Ok(())
     }
 }
+fn backup_label(backup: &backup::Backup) -> String {
+    format!(
+        "{} — {}",
+        time_text(backup.created),
+        crate::locale::text(&backup.reason)
+    )
+}
 fn hotkey(value: &str) -> Option<(u32, u32)> {
     let mut modifiers = 0;
     let mut key = None;
     for part in value.split('+').map(str::trim) {
         match part.to_ascii_lowercase().as_str() {
-            "ctrl" | "control" => modifiers |= MOD_CONTROL,
+            "ctrl" | "control" | "strg" => modifiers |= MOD_CONTROL,
             "alt" => modifiers |= MOD_ALT,
-            "shift" => modifiers |= MOD_SHIFT,
+            "shift" | "umschalt" => modifiers |= MOD_SHIFT,
             "win" | "windows" => modifiers |= MOD_WIN,
             value if value.len() == 1 && value.as_bytes()[0].is_ascii_alphanumeric() => {
                 key = Some(value.as_bytes()[0].to_ascii_uppercase() as u32)

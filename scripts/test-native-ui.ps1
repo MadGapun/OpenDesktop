@@ -443,10 +443,18 @@ try {
     $search = [DesktopPlusNativeSmoke]::GetDlgItem($folder, 102)
     [void][DesktopPlusNativeSmoke]::Send($folder, 0x111, [IntPtr]239, [IntPtr]::Zero)
     Wait-Until { [DesktopPlusNativeSmoke]::IsWindowVisible($search) } "opening compact header search"
-    # A search opened from the header closes and clears itself when the focus leaves it.
     [void][DesktopPlusNativeSmoke]::SetText($search, 0xC, [IntPtr]::Zero, "DeepSearchTarget")
-    [DesktopPlusNativeSmoke]::Focus([DesktopPlusNativeSmoke]::GetDlgItem($folder, 100))
-    Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) -and [DesktopPlusNativeSmoke]::Send($search, 0xE, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]::Zero } "closing header search when the focus leaves"
+    $folderList = [DesktopPlusNativeSmoke]::GetDlgItem($folder, 100)
+    [DesktopPlusNativeSmoke]::Focus($folderList)
+    if (-not $Original) {
+        # With text in it, the search stays open so that its results can be used. Escape closes it from the list too.
+        Wait-Until { (Rows $folder) -eq 1 } "search results after the focus left the field" 7000
+        Start-Sleep -Milliseconds 400
+        if (-not [DesktopPlusNativeSmoke]::IsWindowVisible($search) -or (Rows $folder) -ne 1) { throw "The search closed when the focus moved to its results" }
+        [void][DesktopPlusNativeSmoke]::Send($folderList, 0x100, [IntPtr]0x1B, [IntPtr]::Zero)
+    }
+    # The original closes and clears the search as soon as the focus leaves it.
+    Wait-Until { -not [DesktopPlusNativeSmoke]::IsWindowVisible($search) -and [DesktopPlusNativeSmoke]::Send($search, 0xE, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]::Zero } "closing and clearing header search"
     Wait-Until { (Rows $folder) -eq 4 } "full listing after closing header search"
     # The hint is only shown while an empty search field has no focus, which needs a permanent field.
     Assert-SearchPlaceholder $windows["Smoke photos"]
