@@ -256,6 +256,11 @@ pub fn run(
                 Ok(false) => {}
             }
         }
+        if smoke.is_none() {
+            if let Ok(target) = std::env::current_exe() {
+                crate::update::clean(&store.data.join("Updates"), &target);
+            }
+        }
         let main = CreateWindowExW(
             0,
             class_name.as_ptr(),

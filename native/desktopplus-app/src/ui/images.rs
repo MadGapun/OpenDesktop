@@ -1,8 +1,13 @@
 use super::*;
 pub use crate::shell::ImageSpec;
 thread_local! { static POOLS: RefCell<HashMap<ImageSpec, Cache>> = RefCell::new(HashMap::new()); }
+/// Distance the native list keeps between an image and its name.
+const NATIVE_NAME_GAP: i32 = 5;
 struct Cache {
     list: HIMAGELIST,
+    /// Empty and only as tall as the space above a name. The native list places
+    /// the names, and so the clickable area, directly below its images.
+    layout: HIMAGELIST,
     entries: HashMap<(PathBuf, u64), (i32, u64)>,
     pending: HashMap<(PathBuf, u64), bool>,
     failed: std::collections::HashSet<(PathBuf, u64)>,
@@ -13,11 +18,15 @@ impl Drop for Cache {
     fn drop(&mut self) {
         unsafe {
             ImageList_Destroy(self.list);
+            ImageList_Destroy(self.layout);
         }
     }
 }
 impl Cache {
     fn new(spec: ImageSpec) -> Self {
+        // The space around an icon grows with it: 5 above and 6 below at size 40.
+        let size = if spec.thumbnail { 192 } else { 40 };
+        let layout = spec.edge + (spec.edge * 11 / size - NATIVE_NAME_GAP).max(0);
         let list =
             unsafe { ImageList_Create(spec.edge, spec.height, ILC_COLOR32 | ILC_MASK, 1, 8) };
         // GDI treats a bitmap whose alpha is entirely zero as a legacy opaque
@@ -43,6 +52,7 @@ impl Cache {
         }
         Self {
             list,
+            layout: unsafe { ImageList_Create(spec.edge, layout, ILC_COLOR32, 1, 0) },
             entries: HashMap::new(),
             pending: Default::default(),
             failed: Default::default(),
@@ -83,18 +93,16 @@ pub fn spec(hwnd: HWND) -> ImageSpec {
 }
 pub fn configure(hwnd: HWND) {
     let wanted = spec(hwnd);
-    let list = POOLS.with(|pools| {
-        pools
-            .borrow_mut()
-            .entry(wanted)
-            .or_insert_with(|| Cache::new(wanted))
-            .list
+    let (list, layout) = POOLS.with(|pools| {
+        let mut pools = pools.borrow_mut();
+        let cache = pools.entry(wanted).or_insert_with(|| Cache::new(wanted));
+        (cache.list, cache.layout)
     });
     unsafe {
         let control = control(hwnd, LIST);
         SendMessageW(control, WM_SETFONT, chrome::font(hwnd, 5) as usize, 1);
         SendMessageW(control, LVM_SETIMAGELIST, LVSIL_SMALL as usize, list);
-        SendMessageW(control, LVM_SETIMAGELIST, LVSIL_NORMAL as usize, list);
+        SendMessageW(control, LVM_SETIMAGELIST, LVSIL_NORMAL as usize, layout);
         InvalidateRect(control, null(), 1);
     }
     icon_grid::relayout(hwnd);

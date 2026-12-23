@@ -157,10 +157,15 @@ pub fn transfer(
         operation
             .SetOwnerWindow(windows::Win32::Foundation::HWND(owner))
             .map_err(|e| e.to_string())?;
-        // Keep Windows' conflict/permission dialogs and undo/recycle behavior.
+        // Keep Windows' conflict/permission dialogs and undo/recycle behavior. Ask
+        // before deleting for good where no Recycle Bin exists.
         operation
             .SetOperationFlags(
-                FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE,
+                FOF_ALLOWUNDO
+                    | FOF_NOCONFIRMMKDIR
+                    | FOF_WANTNUKEWARNING
+                    | FOFX_ADDUNDORECORD
+                    | FOFX_RECYCLEONDELETE,
             )
             .map_err(|e| e.to_string())?;
         let target: Option<IShellItem> = destination

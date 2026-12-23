@@ -75,6 +75,8 @@ On first normal launch, the application imports `%APPDATA%\DesktopPlus_Settings.
 | Caches, languages and restore points | `%LOCALAPPDATA%\DesktopPlus\Native\` |
 | Sorted desktop files | `%LOCALAPPDATA%\DesktopPlus\AutoSortStorage\` |
 
+After every successful start a copy of the settings is kept as `last-good-settings.json` in the `Native` data folder. It replaces a settings file that can no longer be read, otherwise the newest restore point does. The damaged file stays beside it as `settings.damaged-<time>.json`. Without any settings the program starts in the display language of Windows if it is included.
+
 Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five automatic restore points are retained, always including the one from before the first sort. Restore points made by hand are kept until deleted. Restoring switches automatic sorting off; legacy backups remain available.
 
 The repository contains only the Rust application and core. The former C#/WPF application is available in Git history and the v1.x tags; importing its settings and restore archives remains supported.
