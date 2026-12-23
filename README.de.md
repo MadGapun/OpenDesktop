@@ -16,11 +16,15 @@
 - **Die Suche** findet auch, was in Unterordnern liegt.
 - **Einklappen** auf die Titelleiste, oder alle Panels mit `Strg + Alt + H` ausblenden.
 - **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
+- **Eine kurze Einführung** bringt dich beim ersten Start zu deinem ersten Panel.
+- **Der Assistent** richtet alles für dich ein. Er erklärt, stellt ein paar Fragen und ändert nichts, bevor du zustimmst. Ohne KI, ohne Internet.
 
 | | |
 |---|---|
 | ![Übersicht aller Panels](docs/images/de/02-overview.png) | ![Design-Studio mit Live-Vorschau](docs/images/de/03-design.png) |
 | Alles an einem Ort | Eigene Farben, Schriften und Glaseffekte |
+| ![In drei Schritten zum ersten Panel](docs/images/de/06-first-panel-try.png) | ![Assistent mit Themenauswahl](docs/images/de/12-assistant-menu.png) |
+| In drei Schritten zum ersten Panel | Der Assistent hilft bei jeder Funktion |
 
 ## Installieren
 

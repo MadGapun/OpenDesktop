@@ -1,4 +1,5 @@
 mod app;
+mod assistant;
 mod chrome;
 mod content;
 mod dashboard;
@@ -9,8 +10,10 @@ mod empty_panel;
 mod form;
 mod glass;
 mod grip;
+mod guide;
 mod icon_grid;
 mod images;
+mod introduction;
 mod layout_builder;
 mod marquee;
 mod menus;
@@ -112,6 +115,8 @@ const SHOW_PANEL: u16 = 248;
 const TOGGLE_SELECTED: u16 = 249;
 const MANAGE_TABS: u16 = 250;
 const HIDE_TAB: u16 = 251;
+const INTRODUCTION: u16 = 252;
+const ASSISTANT: u16 = 253;
 const HOVER_TIMER: usize = 5;
 const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
@@ -119,6 +124,8 @@ const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
 
 enum Event {
+    Assistant(assistant::Action),
+    Introduction(introduction::Action),
     SortRules(sort_rules::Action),
     PreferenceSaved(u16, form::Answer),
     PreferenceCancelled(u16),

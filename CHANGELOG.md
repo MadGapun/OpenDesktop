@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
+- Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
+- Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
 
 ### Changed
 
