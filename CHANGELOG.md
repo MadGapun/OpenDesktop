@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
 - Choose the folder for sorted files with **Sort rules > Storage location**, for example one that OneDrive backs up. Files sorted before stay where they are and get their own tab. (#58)
 - Remember the places of the panels for each arrangement of monitors. After docking a notebook again they return to their places. (#59)
+- Add the page **Help and about**: guide, version, publisher, original project, license, changes and support. F1 opens the guide at the page that fits. The assistant has a topic for it. (#64)
+- Report a problem from the program. It opens a prepared GitHub form that contains only the program and Windows version. Nothing is sent before the person submits it. (#64)
 
 ### Changed
 

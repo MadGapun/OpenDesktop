@@ -48,6 +48,7 @@ DesktopPlus M works on your computer. It only contacts GitHub to look for update
 
 ## Help and contributions
 
+- In the program: **Help and about** in the main window, or press `F1`. **Report a problem…** opens a prepared form. You see everything before you send it.
 - Bugs and ideas for this edition: [issues](https://github.com/MadGapun/OpenDesktop/issues)
 - Building, technology, file locations: [docs/TECHNICAL.md](docs/TECHNICAL.md)
 - All versions: [CHANGELOG.md](CHANGELOG.md)

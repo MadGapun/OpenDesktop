@@ -118,6 +118,7 @@ const MANAGE_TABS: u16 = 250;
 const HIDE_TAB: u16 = 251;
 const INTRODUCTION: u16 = 252;
 const ASSISTANT: u16 = 253;
+const GUIDE: u16 = 254;
 const HOVER_TIMER: usize = 5;
 const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;

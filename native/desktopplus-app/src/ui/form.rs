@@ -10,6 +10,18 @@ pub enum Input {
     Check(String, bool),
     Choice(String, Vec<String>, usize),
     Action(String, u16),
+    /// One line that only explains something.
+    Note(String),
+}
+impl Input {
+    /// The space the field takes, including the gap below.
+    fn height(&self) -> i32 {
+        match self {
+            Input::Note(..) => 30,
+            Input::Check(..) | Input::Action(..) => 56,
+            _ => 88,
+        }
+    }
 }
 pub struct Page {
     pub name: &'static str,
@@ -35,6 +47,22 @@ struct State<'a> {
     subtitle: String,
     accept: &'static str,
 }
+impl State<'_> {
+    /// Nothing can be entered, so there is nothing to save or cancel.
+    fn read_only(&self) -> bool {
+        self.fields
+            .iter()
+            .all(|field| matches!(field, Input::Action(..) | Input::Note(..)))
+    }
+}
+/// The line below the title of a page in the main window.
+fn embedded_subtitle(command: Option<u16>) -> String {
+    if command == Some(HELP) {
+        format!("{} {}", crate::APP_NAME, env!("DESKTOPPLUS_VERSION"))
+    } else {
+        crate::locale::text("Make it work your way.")
+    }
+}
 fn state(hwnd: HWND) -> *mut State<'static> {
     unsafe { GetPropW(hwnd, STATE.as_ptr()) as _ }
 }
@@ -59,7 +87,7 @@ pub fn embed(
         validator: Box::new(validate),
         embedded: Some(command),
         title: crate::locale::text(title),
-        subtitle: crate::locale::text("Make it work your way."),
+        subtitle: embedded_subtitle(Some(command)),
         accept: "Save",
     });
     unsafe {
@@ -133,7 +161,7 @@ pub fn relabel(hwnd: HWND) {
     }
     let data = unsafe { &mut *pointer };
     data.title = crate::locale::text(data.pages[0].0);
-    data.subtitle = crate::locale::text("Make it work your way.");
+    data.subtitle = embedded_subtitle(data.embedded);
     let body = control(hwnd, BODY);
     for (i, field) in data.fields.iter().enumerate() {
         let input = control(body, 1000 + i as i32);
@@ -141,7 +169,7 @@ pub fn relabel(hwnd: HWND) {
             Input::Text(label, _) | Input::Folder(label, _) => {
                 set_text(control(body, 2000 + i as i32), &crate::locale::text(label));
             }
-            Input::Check(label, _) | Input::Action(label, _) => {
+            Input::Check(label, _) | Input::Action(label, _) | Input::Note(label) => {
                 set_text(input, &crate::locale::text(label));
             }
             Input::Choice(label, choices, _) => unsafe {
@@ -229,17 +257,7 @@ pub fn show_with(
         );
         let work = monitor.rcWork;
         let single = data.pages.len() == 1;
-        let content_height: i32 = data
-            .fields
-            .iter()
-            .map(|field| {
-                if matches!(field, Input::Check(..) | Input::Action(..)) {
-                    56
-                } else {
-                    88
-                }
-            })
-            .sum();
+        let content_height: i32 = data.fields.iter().map(Input::height).sum();
         let width =
             chrome::scale(owner, if single { 620 } else { 880 }).min(work.right - work.left);
         let height = chrome::scale(
@@ -357,6 +375,9 @@ fn create_controls(hwnd: HWND, data: &State<'_>) {
                 Input::Action(label, _) => {
                     button(body, label, id as u16);
                 }
+                Input::Note(label) => {
+                    child(body, "STATIC", label, id, 0);
+                }
             }
         }
         button(hwnd, data.accept, IDOK as u16);
@@ -379,7 +400,7 @@ fn values(hwnd: HWND, data: &State<'_>) -> Vec<String> {
                 )
                 .to_string(),
                 Input::Choice(..) => unsafe { SendMessageW(child, CB_GETCURSEL, 0, 0) }.to_string(),
-                Input::Action(..) => String::new(),
+                Input::Action(..) | Input::Note(..) => String::new(),
             }
         })
         .collect()
@@ -413,8 +434,12 @@ fn layout_form(hwnd: HWND) {
         body_left,
         116,
         width - body_left - 28,
-        height - 200,
+        height - if data.read_only() { 176 } else { 200 },
     );
+    if data.read_only() {
+        show_control(hwnd, IDOK, false);
+        show_control(hwnd, IDCANCEL, false);
+    }
     move_control(hwnd, IDOK, width - 260, height - 56, 112, 38);
     move_control(hwnd, IDCANCEL, width - 138, height - 56, 114, 38);
     move_control(hwnd, 802, 24, height - 56, width - 296, 40);
@@ -464,16 +489,7 @@ fn layout_fields(hwnd: HWND) {
         GetClientRect(body, &mut client);
     }
     let range = data.pages[data.page].1.clone();
-    data.extent = range
-        .clone()
-        .map(|i| {
-            if matches!(data.fields[i], Input::Check(..) | Input::Action(..)) {
-                56
-            } else {
-                88
-            }
-        })
-        .sum();
+    data.extent = range.clone().map(|i| data.fields[i].height()).sum();
     let page = client.bottom * 96 / unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
     data.offset = data.offset.clamp(0, (data.extent - page).max(0));
     let info = SCROLLINFO {
@@ -503,7 +519,11 @@ fn layout_fields(hwnd: HWND) {
         match field {
             Input::Check(..) | Input::Action(..) => {
                 place_field(body, id, Some((0, y + 2, body_width, 44)));
-                y += 56;
+                y += field.height();
+            }
+            Input::Note(..) => {
+                place_field(body, id, Some((0, y, body_width, 24)));
+                y += field.height();
             }
             Input::Text(..) | Input::Folder(..) => {
                 place_field(body, 2000 + i as i32, Some((0, y, body_width, 24)));
@@ -808,16 +828,18 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
                         p.muted,
                         DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                     );
-                    chrome::fill(
-                        dc,
-                        &RECT {
-                            left: 0,
-                            top: bounds.bottom - s(72),
-                            right: bounds.right,
-                            bottom: bounds.bottom - s(72) + 1,
-                        },
-                        p.border,
-                    );
+                    if !data.read_only() {
+                        chrome::fill(
+                            dc,
+                            &RECT {
+                                left: 0,
+                                top: bounds.bottom - s(72),
+                                right: bounds.right,
+                                bottom: bounds.bottom - s(72) + 1,
+                            },
+                            p.border,
+                        );
+                    }
                 });
             },
         );

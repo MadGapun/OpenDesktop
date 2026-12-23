@@ -563,11 +563,6 @@ pub fn configure(code: &str, directory: &Path) {
                 "Palaist kopā ar Windows",
             ),
             (
-                "Project / help",
-                "Projekt und Hilfe",
-                "Projekts un palīdzība",
-            ),
-            (
                 "Open DesktopPlus",
                 "DesktopPlus öffnen",
                 "Atvērt DesktopPlus",
