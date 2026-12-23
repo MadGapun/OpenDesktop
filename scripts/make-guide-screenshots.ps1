@@ -367,9 +367,10 @@ Try-Picture "search" {
 Try-Picture "put back" {
     $panel = (Find-Window "Programme" "DesktopPlus.Rust.Window").Handle
     $list = [Guide]::Bounds((Get-Item $panel 100))
-    Click (New-Rect ($list.Left + 20) ($list.Top + 10) ($list.Left + 90) ($list.Top + 60)) -Right
+    Click (New-Rect ($list.Left + 90) ($list.Top + 80) ($list.Left + 100) ($list.Top + 90)) -Right
     $menu = Get-Menu
-    Save-Picture "25-put-back.png" (Join-Area @($panel, $menu)) @(,([Guide]::MenuItem($menu, 240)))
+    $area = Join-Area @($panel, $menu); $entry = [Guide]::MenuItem($menu, 240); $area.Bottom = $entry.Bottom + 60
+    Save-Picture "25-put-back.png" $area @(,$entry)
 }
 
 Show-Main
