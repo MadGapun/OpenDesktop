@@ -101,7 +101,7 @@ fn every_flow_is_complete_in_every_language_and_fits_the_smallest_window() {
                     answer(&mut workspace, "kinds", &["builtin-1"]);
                 }
                 check_layout(hwnd);
-                if step + 1 < count || entry.flow != Flow::Files {
+                if step + 1 < count || !matches!(entry.flow, Flow::Files | Flow::Help) {
                     next(&mut workspace);
                 }
             }
@@ -469,7 +469,7 @@ fn preview_assistant() {
                 answer(&mut workspace, "kinds", &["builtin-1", "builtin-2"]);
             }
             let count = workspace.0.questions(&workspace.0.session()).len();
-            let last = count + usize::from(entry.flow != Flow::Files);
+            let last = count + usize::from(!matches!(entry.flow, Flow::Files | Flow::Help));
             for step in 0..last {
                 capture(&mut workspace, format!("{language}-{}-{step}", entry.id));
                 if step + 1 < last {

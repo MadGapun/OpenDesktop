@@ -1262,4 +1262,119 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Nach vorn holen",
         "Parādīt priekšplānā",
     ),
+    (
+        "Help and about",
+        "Hilfe und Impressum",
+        "Palīdzība",
+    ),
+    (
+        "Open guide (F1)",
+        "Anleitung öffnen (F1)",
+        "Atvērt pamācību (F1)",
+    ),
+    (
+        "Report a problem…",
+        "Fehler melden …",
+        "Ziņot par problēmu…",
+    ),
+    (
+        "What is new?",
+        "Was ist neu?",
+        "Kas jauns?",
+    ),
+    (
+        "Published by MadGapun, free of charge and without warranty.",
+        "Herausgegeben von MadGapun, kostenlos und ohne Gewähr.",
+        "Izdevējs: MadGapun. Bez maksas un bez garantijas.",
+    ),
+    (
+        "The original was designed and written by Koala280.",
+        "Das Original hat Koala280 entworfen und programmiert.",
+        "Oriģinālu izveidoja un uzrakstīja Koala280.",
+    ),
+    (
+        "MadGapun, publisher of this edition",
+        "MadGapun, Herausgeber dieser Fassung",
+        "MadGapun, šī izdevuma izdevējs",
+    ),
+    (
+        "Koala280, creator of the original",
+        "Koala280, Urheber des Originals",
+        "Koala280, oriģināla autors",
+    ),
+    (
+        "The original project",
+        "Das Originalprojekt",
+        "Oriģinālais projekts",
+    ),
+    (
+        "Project page of this edition",
+        "Projektseite dieser Fassung",
+        "Šī izdevuma projekta lapa",
+    ),
+    (
+        "MIT license",
+        "MIT-Lizenz",
+        "MIT licence",
+    ),
+    (
+        "Buy MadGapun a coffee (voluntary)",
+        "MadGapun einen Kaffee spendieren (freiwillig)",
+        "Uzsaukt MadGapun kafiju (brīvprātīgi)",
+    ),
+    (
+        "A form on GitHub opens in your browser. Only the versions of this program and of Windows are filled in. Nothing is sent before you submit it.\n\nYou need a free GitHub account, and everyone can read the report. Please leave out private details such as names and folders.\n\nOpen the form now?",
+        "Im Browser öffnet sich ein Formular bei GitHub. Eingetragen sind nur die Versionen dieses Programms und von Windows. Nichts wird gesendet, bevor du es selbst abschickst.\n\nDu brauchst ein kostenloses GitHub-Konto, und jeder kann die Meldung lesen. Lass bitte Privates wie Namen und Ordner weg.\n\nFormular jetzt öffnen?",
+        "Pārlūkā tiks atvērta GitHub veidlapa. Tajā ir ierakstītas tikai šīs programmas un Windows versijas. Nekas netiek nosūtīts, kamēr to neiesniedzat pats.\n\nNepieciešams bezmaksas GitHub konts, un ziņojumu var lasīt ikviens. Lūdzu, nenorādiet privātu informāciju, piemēram, vārdus un mapes.\n\nVai atvērt veidlapu tagad?",
+    ),
+    (
+        "Help and problems",
+        "Hilfe und Fehler melden",
+        "Palīdzība un problēmas",
+    ),
+    (
+        "Find answers or report something",
+        "Antworten finden oder etwas melden",
+        "Atrast atbildes vai ziņot",
+    ),
+    (
+        "Get help",
+        "Hilfe bekommen",
+        "Saņemt palīdzību",
+    ),
+    (
+        "You find everything on the page Help and about.",
+        "Alles findest du auf der Seite Hilfe und Impressum.",
+        "Visu atradīsiet lapā Palīdzība.",
+    ),
+    (
+        "Read the guide",
+        "Anleitung lesen",
+        "Lasīt pamācību",
+    ),
+    (
+        "Press F1. The guide opens in your browser.",
+        "Drücke F1. Die Anleitung öffnet sich im Browser.",
+        "Nospiediet F1. Pamācība atvērsies pārlūkā.",
+    ),
+    (
+        "Report a problem",
+        "Fehler melden",
+        "Ziņot par problēmu",
+    ),
+    (
+        "A prepared form opens in the browser. You see everything before you send it.",
+        "Im Browser öffnet sich ein vorbereitetes Formular. Du siehst alles, bevor du es abschickst.",
+        "Pārlūkā atveras sagatavota veidlapa. Pirms nosūtīšanas jūs redzat visu.",
+    ),
+    (
+        "Who makes this program",
+        "Wer dahintersteht",
+        "Kas veido šo programmu",
+    ),
+    (
+        "The page also names the publisher, the original project and the license.",
+        "Die Seite nennt auch Herausgeber, Originalprojekt und Lizenz.",
+        "Lapā norādīts arī izdevējs, oriģinālais projekts un licence.",
+    ),
 ];

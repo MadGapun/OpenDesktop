@@ -716,7 +716,7 @@ mod tests {
                 Input::Text(_, v) | Input::Folder(_, v) => v.clone(),
                 Input::Check(_, v) => usize::from(*v).to_string(),
                 Input::Choice(_, _, v) => v.to_string(),
-                Input::Action(..) => String::new(),
+                Input::Action(..) | Input::Note(..) => String::new(),
             })
             .collect()
     }
