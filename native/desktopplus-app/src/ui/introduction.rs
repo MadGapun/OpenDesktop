@@ -451,7 +451,7 @@ fn layout(hwnd: HWND) {
     }
     if step == Step::Done {
         move_control(hwnd, STARTUP as i32, 24, bottom, body, 40);
-        bottom += 42;
+        bottom += 46;
     }
     move_control(hwnd, NOTE, 25, bottom, body - 1, 24);
     let footer = height - 52;
@@ -548,11 +548,30 @@ fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, icon: &str, state: (bool, bool,
             if filled { p.background } else { p.accent },
             DT_CENTER | DT_VCENTER | DT_SINGLELINE,
         );
-        // One or two lines of explanation, centered together with the title.
-        let two = bounds.right - bounds.left > s(500);
-        let top = middle - s(if two { 33 } else { 24 });
         let left = area.left + s(68);
         let right = area.right - s(12);
+        // Center the title together with its one or two lines of explanation.
+        let wrap = area.bottom - area.top > s(76) && right - left > s(400);
+        let line = s(24);
+        let mut needed = RECT {
+            right: right - left,
+            ..RECT::default()
+        };
+        if wrap {
+            unsafe {
+                let old = SelectObject(dc, chrome::font(page, 0));
+                DrawTextW(
+                    dc,
+                    wide(body).as_ptr(),
+                    -1,
+                    &mut needed,
+                    DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX,
+                );
+                SelectObject(dc, old);
+            }
+        }
+        let height = line + needed.bottom.max(line);
+        let top = (middle - height / 2).max(area.top + s(4));
         chrome::label(
             dc,
             title,
@@ -560,7 +579,7 @@ fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, icon: &str, state: (bool, bool,
                 left,
                 top,
                 right,
-                bottom: top + s(24),
+                bottom: top + line,
             },
             chrome::font(page, 1),
             p.text,
@@ -571,13 +590,13 @@ fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, icon: &str, state: (bool, bool,
             body,
             RECT {
                 left,
-                top: top + s(25),
+                top: top + line + s(1),
                 right,
                 bottom: area.bottom - s(2),
             },
             chrome::font(page, 0),
             p.muted,
-            if two {
+            if wrap {
                 DT_WORDBREAK
             } else {
                 DT_SINGLELINE | DT_END_ELLIPSIS

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files.
+
 ### Changed
 
 - Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there.

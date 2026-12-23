@@ -33,6 +33,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Sprache | Der erste Start nutzt die Sprache von Windows, wenn das Programm sie enthält | Das Original startet immer auf Englisch | ja, noch ohne Zweig |
 | nächste | Sortieren | Die Namen der mitgelieferten Regeln folgen der Sprache. Zielordner bleiben gleich | Sie waren immer englisch | ja, noch ohne Zweig |
 | nächste | Einstellungen | Eine beschädigte Einstellungsdatei wird durch den letzten guten Stand ersetzt, mit Hinweis | Das Programm startete nicht mehr | ja, noch ohne Zweig |
+| nächste | Einführung | Ohne Panels führt das Programm in drei Schritten zum ersten Panel. Überspringen geht, unter „Allgemein“ gibt es sie wieder | Neue Nutzer standen vor einer leeren Übersicht | ja, noch ohne Zweig |
 
 „nächste“ meint die Version nach 2.3.100.
 
