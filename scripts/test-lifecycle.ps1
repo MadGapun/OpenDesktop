@@ -1091,6 +1091,18 @@ switch ($Suite) {
             [DPLife]::Button($false); Start-Sleep -Milliseconds 300
             foreach ($key in $Keys) { [DPLife]::Key($key, $false) }
         }
+        # The runner sometimes shows a window of its own, such as System Properties.
+        function Free-Desktop {
+            $icons = @([DPLife]::Icons().Values)
+            foreach ($y in 500, 600, 400, 300, 200) {
+                foreach ($x in 600, 500, 700, 400, 800, 300) {
+                    if ([DPLife]::Describe([DPLife]::At($x, $y)) -notmatch '^(Progman|WorkerW)\|') { continue }
+                    if ($icons | Where-Object { $x -ge $_.Left -and $x -le $_.Right -and $y -ge $_.Top -and $y -le $_.Bottom }) { continue }
+                    return @($x, $y)
+                }
+            }
+            throw "No free place on the desktop"
+        }
         function Drag-Icon([string]$Name, [string]$Panel, [byte[]]$Keys = @()) {
             try { Wait-For { Get-Icon $Name } "icon $Name on the desktop" 20 }
             catch { [DPLife]::Icons().GetEnumerator() | ForEach-Object { Write-Host "  Icon '$($_.Key)' at $($_.Value.Left),$($_.Value.Top)" }; throw }
@@ -1156,11 +1168,12 @@ switch ($Suite) {
 
         # Back with the mouse, like any file.
         $from = First-Row "Programme"
-        Drag $from @(600, 500)
+        $to = Free-Desktop
+        Drag $from $to
         try { Wait-For { Same $own $ownHash } "shortcut dragged back" }
         catch {
             Write-Host "  From $($from -join ','), rows $(Rows 'Programme'), list at $([DPLife]::Place((List 'Programme'))), selected $([DPLife]::Send((List 'Programme'), 0x1032, [IntPtr]::Zero, [IntPtr]::Zero))"
-            Write-Host "  At the start $([DPLife]::Describe([DPLife]::At($from[0], $from[1]))), at the end $([DPLife]::Describe([DPLife]::At(600, 500)))"
+            Write-Host "  At the start $([DPLife]::Describe([DPLife]::At($from[0], $from[1]))), at the end $($to -join ',') $([DPLife]::Describe([DPLife]::At($to[0], $to[1])))"
             foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) { if ([DPLife]::IsWindowVisible($entry.Value)) { Write-Host "  Window $($entry.Key) at $([DPLife]::Place($entry.Value)): $([DPLife]::Texts($entry.Value) -replace '\s+', ' ')" } }
             Write-Host "  Files: $((Get-ChildItem -LiteralPath $desktop, $public, $kept, $shelf -Force).FullName -join '; ')"
             Write-Host "  Icons: $([DPLife]::Icons().Keys -join '; ')"
