@@ -288,7 +288,7 @@ switch ($Suite) {
         Check ($message -like "*Invalid or ambiguous release asset URL*") "the original cannot update since the repository was renamed"
     }
     "Update" {
-        # An older build of this edition updates itself from the published release.
+        # The previous release of this edition updates itself to the published one.
         Reset-Data
         $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
         $oldHash = (Get-FileHash -LiteralPath $exe).Hash

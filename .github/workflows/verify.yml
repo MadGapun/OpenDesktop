@@ -40,14 +40,16 @@ jobs:
           $version = ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq desktopplus).version
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Build an older version for the update check
+      # The program that people really update from. Raise it with each release.
+      - name: Download the previous release for the update check
         shell: pwsh
         env:
-          DESKTOPPLUS_VERSION: "2.3.99"
+          PREVIOUS: "2.3.100"
         run: |
-          cargo build --locked --release -p desktopplus
           New-Item -ItemType Directory -Force files/older, files/candidate, files/original-230, files/original-220 | Out-Null
-          Copy-Item target/release/DesktopPlus.exe files/older/
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$env:PREVIOUS/DesktopPlus-$env:PREVIOUS-win-x64-portable.zip" -OutFile previous.zip
+          Expand-Archive previous.zip previous
+          Copy-Item previous/DesktopPlus.exe files/older/
 
       - name: Build the candidate
         if: ${{ !inputs.published }}
