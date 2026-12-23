@@ -152,7 +152,8 @@ jobs:
           git fetch origin "${{ github.ref_name }}"
           git checkout --force --detach FETCH_HEAD
           New-Item -ItemType Directory -Force docs/images/guide | Out-Null
-          Copy-Item artifacts/guide/*.png docs/images/guide -Force
+          # The guides do not show these two pages of the installer.
+          Copy-Item artifacts/guide/*.png docs/images/guide -Force -Exclude "03-setup-2.png", "03-setup-3.png"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/images/guide
