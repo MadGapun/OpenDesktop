@@ -53,7 +53,9 @@ pub(in crate::ui) fn paint_details(parent: HWND, print: Option<HDC>) {
         // every row hover/reveal frame erases the captions until a later paint.
         // Keep one alpha conversion for all rows and the space to their right.
         back_buffer::paint(dc, bounds, glass::for_window(list), |dc| {
-            with_palette(parent, |p| fill(dc, &bounds, p.background));
+            with_palette(parent, |p| {
+                backdrop::fill(parent, list, dc, &bounds, p.background)
+            });
             draw_rows(parent, list, header, dc, bounds);
             empty(list, parent, dc);
         });
@@ -176,7 +178,7 @@ fn draw_rows(parent: HWND, list: HWND, header: HWND, dc: HDC, bounds: RECT) {
                         if *column == 0 || selected {
                             p.text
                         } else {
-                            p.muted
+                            backdrop::muted(parent, p)
                         },
                         DT_SINGLELINE
                             | DT_VCENTER
@@ -257,7 +259,7 @@ pub(super) fn header_message(
             (message == WM_PRINTCLIENT).then_some(w as HDC),
             |dc, bounds| {
                 with_palette(parent, |p| unsafe {
-                    fill(dc, &bounds, p.background);
+                    backdrop::fill(parent, hwnd, dc, &bounds, p.background);
                     let hot = GetPropW(hwnd, wide(HEADER_HOT).as_ptr()) as usize;
                     let padding = content_scale(parent, 12);
                     for index in 0..SendMessageW(hwnd, HDM_GETITEMCOUNT, 0, 0) as usize {
@@ -330,7 +332,11 @@ pub(super) fn header_message(
                             &caption,
                             text,
                             font(parent, 5),
-                            if sorted { p.text } else { p.muted },
+                            if sorted {
+                                p.text
+                            } else {
+                                backdrop::muted(parent, p)
+                            },
                             DT_SINGLELINE
                                 | DT_VCENTER
                                 | DT_END_ELLIPSIS

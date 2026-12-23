@@ -176,6 +176,7 @@ pub(super) fn update(hwnd: HWND, theme: &Theme, panel: &Panel, mode: usize, desk
             .borrow_mut()
             .insert(hwnd as usize, Palette::new(theme))
     });
+    backdrop::set(hwnd, panel.picture.as_ref());
     set_text(hwnd, &crate::locale::text(&panel.panel_title));
     set_text(
         control(hwnd, STATUS),
@@ -441,6 +442,15 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
             chrome::frame(hwnd, (message == WM_PRINTCLIENT).then_some(w as HDC));
             return 0;
         }
+        backdrop::READY => {
+            backdrop::receive();
+            if backdrop::failed(hwnd) {
+                unsafe {
+                    PostMessageW(GetParent(hwnd), REFRESH, 0, 0);
+                }
+            }
+            return 0;
+        }
         WM_ERASEBKGND => return 1,
         WM_COMMAND if w as u16 == HIDE_PANEL => {
             if unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_POPUP } != 0 {
@@ -468,6 +478,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
         }
         WM_NCDESTROY => {
             glass::release(hwnd);
+            backdrop::release(hwnd);
             icon_grid::forget(hwnd);
             chrome::release(hwnd);
             VIEWS.with(|views| views.borrow_mut().remove(&(hwnd as usize)));

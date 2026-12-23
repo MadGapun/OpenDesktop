@@ -405,6 +405,42 @@ pub fn configure(code: &str, directory: &Path) {
                 "Tonējuma necaurredzamība (10–100%)",
             ),
             ("Background color", "Hintergrundfarbe", "Fona krāsa"),
+            ("Color only", "Nur Farbe", "Tikai krāsa"),
+            (
+                "Picture: choose a section",
+                "Bild: Ausschnitt wählen",
+                "Attēls: izvēlēties daļu",
+            ),
+            ("Picture: stretched", "Bild: gestreckt", "Attēls: izstiepts"),
+            ("Picture: tiled", "Bild: gekachelt", "Attēls: flīzēts"),
+            ("Picture", "Bild", "Attēls"),
+            ("No picture chosen", "Kein Bild gewählt", "Attēls nav izvēlēts"),
+            (
+                "Tone down picture",
+                "Bild abdunkeln",
+                "Aptumšot attēlu",
+            ),
+            ("Picture size", "Bildgröße", "Attēla izmērs"),
+            (
+                "Section: left to right",
+                "Ausschnitt: links bis rechts",
+                "Daļa: no kreisās uz labo",
+            ),
+            (
+                "Section: top to bottom",
+                "Ausschnitt: oben bis unten",
+                "Daļa: no augšas uz leju",
+            ),
+            (
+                "This picture cannot be shown. The panel uses its color.",
+                "Dieses Bild lässt sich nicht anzeigen. Das Panel zeigt seine Farbe.",
+                "Šo attēlu nevar parādīt. Panelis izmanto savu krāsu.",
+            ),
+            (
+                "Picture values must be whole numbers within the slider.",
+                "Bildwerte müssen ganze Zahlen innerhalb des Reglers sein.",
+                "Attēla vērtībām jābūt veseliem skaitļiem slīdņa robežās.",
+            ),
             ("Header color", "Leistenfarbe", "Joslas krāsa"),
             ("Text color", "Textfarbe", "Teksta krāsa"),
             (

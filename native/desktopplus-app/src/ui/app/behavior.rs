@@ -86,6 +86,7 @@ impl App {
         PANEL_PALETTES.with(|palettes| {
             palettes.borrow_mut().insert(hwnd, Palette::new(&theme));
         });
+        backdrop::set(hwnd as _, panel.picture.as_ref());
         refresh_theme(hwnd as _);
         glass::apply(hwnd as _, &theme);
     }

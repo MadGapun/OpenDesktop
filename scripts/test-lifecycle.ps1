@@ -923,6 +923,7 @@ switch ($Suite) {
             # The same setting that the button for the storage location saves.
             $settings = Read-Settings
             $settings | Add-Member -Force NoteProperty SortStorage @($cloud, $standard)
+            $settings.Windows[0] | Add-Member -Force NoteProperty BackgroundPicture ([pscustomobject]@{ Path = "C:\Windows\Web\missing.jpg"; Mode = "tile"; Dim = 35 })
             [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 16), (New-Object Text.UTF8Encoding $false))
             [void](Sort-With $Executable (Files "Zwei"))
             Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "new files go to the chosen folder, earlier ones stay"
@@ -932,6 +933,7 @@ switch ($Suite) {
             Check $true "the earlier version sorts, nothing is lost or moved by itself"
             Write-Host "  It sorts into: $(@($now.Values | ForEach-Object { $_ } | Where-Object { $_ -like '*Drei *' } | ForEach-Object { $_.Replace($work, '').Replace($env:LOCALAPPDATA, '') }) -join '; ')"
             Check ((Read-Settings).SortStorage[0] -eq $cloud) "the earlier version keeps the chosen folder in the settings"
+            Check (@((Read-Settings).Windows | Where-Object { $_.BackgroundPicture.Mode -eq "tile" -and $_.BackgroundPicture.Dim -eq 35 }).Count -eq 1) "the earlier version keeps the background picture of a panel"
             $code = Restore-Newest $older
             Check ($code -eq 0 -and -not @(@(Files "Drei") + $film | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) "a backup of the earlier version returns its files"
             Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "restoring there leaves the other files alone"

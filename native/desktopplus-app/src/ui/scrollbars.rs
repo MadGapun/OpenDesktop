@@ -191,7 +191,8 @@ fn paint_to(hwnd: HWND, print: Option<HDC>) {
         }
         let vertical = Bar::read(hwnd, true);
         let horizontal = Bar::read(hwnd, false);
-        with_palette(GetParent(hwnd), |p| {
+        let parent = GetParent(hwnd);
+        with_palette(parent, |p| {
             for bar in [vertical.as_ref(), horizontal.as_ref()]
                 .into_iter()
                 .flatten()
@@ -208,7 +209,7 @@ fn paint_to(hwnd: HWND, print: Option<HDC>) {
                     },
                 );
                 chrome::buffered_for(hwnd, dc, bar.area, |buffer| {
-                    chrome::fill(buffer, &bar.area, p.background);
+                    backdrop::fill_frame(parent, hwnd, buffer, &bar.area, p.background);
                     chrome::rounded(buffer, &bar.thumb, chrome::scale(hwnd, 6), color, color);
                 });
             }
@@ -223,7 +224,7 @@ fn paint_to(hwnd: HWND, print: Option<HDC>) {
                 // through glass panels. Paint the corner with the same material
                 // and buffering as both adjacent tracks.
                 chrome::buffered_for(hwnd, dc, corner, |buffer| {
-                    chrome::fill(buffer, &corner, p.background);
+                    backdrop::fill_frame(parent, hwnd, buffer, &corner, p.background);
                 });
             }
         });

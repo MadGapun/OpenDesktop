@@ -102,6 +102,183 @@ fn native_fields_preview_save_and_inheritance_use_the_same_values() {
     assert!(saved(studio.0).is_err());
 }
 
+/// Draws a window as Windows does for a print request and returns its pixels.
+fn printed(hwnd: HWND) -> (i32, i32, Vec<u32>) {
+    unsafe {
+        let mut bounds = RECT::default();
+        GetClientRect(hwnd, &mut bounds);
+        let (width, height) = (bounds.right, bounds.bottom);
+        let dc = CreateCompatibleDC(null_mut());
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: 40,
+                biWidth: width,
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut pixels = null_mut();
+        let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut pixels, null_mut(), 0);
+        let old = SelectObject(dc, bitmap);
+        SendMessageW(hwnd, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
+        GdiFlush();
+        let result = std::slice::from_raw_parts(pixels as *const u32, (width * height) as usize)
+            .iter()
+            .map(|pixel| pixel & 0xffffff)
+            .collect();
+        SelectObject(dc, old);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+        (width, height, result)
+    }
+}
+fn select(studio: &Studio, field: &str, index: usize) {
+    unsafe {
+        let choice = studio.field(field);
+        SendMessageW(choice, CB_SETCURSEL, index, 0);
+        command(
+            studio.0,
+            GetDlgCtrlID(choice) as usize | ((CBN_SELCHANGE as usize) << 16),
+        );
+    }
+}
+fn customize_panel(studio: &Studio) {
+    unsafe {
+        SendMessageW(control(studio.0, SCOPE), CB_SETCURSEL, 1, 0);
+        command(studio.0, SCOPE as usize | ((CBN_SELCHANGE as usize) << 16));
+    }
+}
+fn visible(hwnd: HWND) -> bool {
+    unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_VISIBLE != 0 }
+}
+
+#[test]
+fn a_panel_picture_continues_across_all_controls() {
+    let folder = crate::picture::tests::folder();
+    let path = folder.join("position.bmp");
+    // The color of every point tells where it belongs.
+    crate::picture::tests::bmp(&path, 256, 256, |x, y| x << 16 | y << 8);
+    let studio = Studio::new();
+    customize_panel(&studio);
+    let preview = control(studio.0, PREVIEW);
+    for field in ["picture", "dim", "zoom", "left"] {
+        assert!(!visible(studio.field(field)), "{field}");
+    }
+    select(&studio, "picture_mode", 2);
+    assert!(visible(studio.field("picture")) && visible(studio.field("dim")));
+    assert!(!visible(studio.field("zoom")) && !visible(studio.field("left")));
+    set_text(studio.field("picture"), &path.to_string_lossy());
+    set_text(studio.field("dim"), "0");
+    update_preview(studio.0);
+    backdrop::settle(preview);
+
+    let header = chrome::scale(preview, chrome::header_height(preview));
+    let (width, height, _) = printed(preview);
+    let expected = |x: i32, y: i32| (x * 256 / width, (y - header) * 256 / (height - header));
+    let list = control(preview, LIST);
+    let columns = unsafe { SendMessageW(list, LVM_GETHEADER, 0, 0) } as HWND;
+    for window in [preview, list, control(preview, STATUS)] {
+        let (width, height, pixels) = printed(window);
+        let mut origin = POINT::default();
+        unsafe { MapWindowPoints(window, preview, &mut origin, 1) };
+        // The lower right corner of every control is free of text.
+        let (x, y) = (width - 2, height - 1);
+        let pixel = pixels[(y * width + x) as usize];
+        let found = ((pixel >> 16) as i32, ((pixel >> 8) & 255) as i32);
+        let wanted = expected(origin.x + x, origin.y + y);
+        assert!(
+            (found.0 - wanted.0).abs() <= 3 && (found.1 - wanted.1).abs() <= 3,
+            "{window:?}: {pixel:06x}, expected {wanted:?}"
+        );
+    }
+    assert!(!columns.is_null());
+    // The header keeps its own color.
+    let background = with_palette(preview, |p| p.background);
+    let (_, _, pixels) = printed(preview);
+    assert_eq!(
+        pixels[(2 * width + 2) as usize],
+        (background & 255) << 16 | background & 0xff00 | background >> 16
+    );
+
+    let result = saved(studio.0).unwrap();
+    let picture = result.windows[0].picture.as_ref().unwrap();
+    assert_eq!((picture.dim, picture.zoom), (0, 100));
+    assert_eq!(
+        result.panel_theme(&result.windows[0]).glass_mode,
+        crate::model::GlassMode::Solid
+    );
+    set_text(studio.field("dim"), "91");
+    assert!(saved(studio.0).is_err());
+    set_text(studio.field("dim"), "");
+    // Only the color again. The chosen file is kept for the next time.
+    select(&studio, "picture_mode", 0);
+    update_preview(studio.0);
+    let result = saved(studio.0).unwrap();
+    assert_ne!(
+        result.panel_theme(&result.windows[0]).glass_mode,
+        crate::model::GlassMode::Solid
+    );
+    assert_eq!(
+        result.windows[0].picture.as_ref().unwrap().path,
+        path.to_string_lossy()
+    );
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn an_unreadable_picture_shows_the_color_and_says_so() {
+    let studio = Studio::new();
+    customize_panel(&studio);
+    let preview = control(studio.0, PREVIEW);
+    let plain = printed(preview).2;
+    select(&studio, "picture_mode", 1);
+    set_text(studio.field("picture"), "C:\\missing\\picture.png");
+    update_preview(studio.0);
+    backdrop::settle(preview);
+    assert!(backdrop::failed(preview));
+    assert_eq!(printed(preview).2, plain);
+    update_preview(studio.0);
+    assert!(
+        backdrop::failed(preview),
+        "It must not be read again and again"
+    );
+    assert_eq!(
+        text(control(studio.0, FEEDBACK)),
+        "This picture cannot be shown. The panel uses its color."
+    );
+    assert!(saved(studio.0).is_ok());
+}
+
+#[test]
+#[ignore = "Measurement"]
+fn painting_a_picture_costs_about_as_much_as_a_color() {
+    let folder = crate::picture::tests::folder();
+    let path = folder.join("photo.bmp");
+    crate::picture::tests::bmp(&path, 3000, 2000, |x, y| (x * 31) ^ (y * 17));
+    let studio = Studio::new();
+    customize_panel(&studio);
+    let preview = control(studio.0, PREVIEW);
+    let measure = || {
+        let started = std::time::Instant::now();
+        for _ in 0..200 {
+            printed(preview);
+            printed(control(preview, LIST));
+        }
+        started.elapsed() / 200
+    };
+    let color = measure();
+    select(&studio, "picture_mode", 1);
+    set_text(studio.field("picture"), &path.to_string_lossy());
+    update_preview(studio.0);
+    backdrop::settle(preview);
+    eprintln!("color {color:?}, picture {:?}", measure());
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 #[test]
 #[ignore = "Focused visual review of the design studio only"]
 fn render_design_studio() {
@@ -147,6 +324,21 @@ fn render_design_studio() {
     }
     command(studio.0, 702);
     capture(studio.0, &destination.join("panel.bmp"));
+    if let Some(picture) = std::env::var_os("DESKTOPPLUS_DESIGN_PICTURE") {
+        for (mode, name) in [(1, "section"), (2, "stretch"), (3, "tile")] {
+            for view in [0, 3] {
+                unsafe {
+                    SendMessageW(control(studio.0, PREVIEW_MODE), CB_SETCURSEL, view, 0);
+                }
+                select(&studio, "picture_mode", mode);
+                set_text(studio.field("picture"), &picture.to_string_lossy());
+                update_preview(studio.0);
+                backdrop::settle(control(studio.0, PREVIEW));
+                capture(studio.0, &destination.join(format!("{name}{view}.bmp")));
+            }
+        }
+        select(&studio, "picture_mode", 0);
+    }
     unsafe {
         SetWindowPos(
             studio.0,
