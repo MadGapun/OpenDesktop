@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Suggest names for new pinned lists, folders, layouts and Recycle Bin panels in the language of the program. Existing names stay. (#80)
+
 ## [2.3.102] - 2026-12-23
 
 You can go back to an earlier version, choose where sorted files are stored, and open help or report a problem from the program. Setup, drives and small screens cause less trouble.

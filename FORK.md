@@ -54,6 +54,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.102 | Darstellung | Texte bleiben lesbar, wenn man von Glas auf deckend wechselt, und Bildlaufleisten passen zu hellen Farben | Auf hellen Panels verschwanden die Dateinamen | ja, noch ohne Zweig |
 | 2.3.102 | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
 | 2.3.102 | Fehler melden | Öffnet ein vorbereitetes Formular bei GitHub, nur mit Programm- und Windows-Version. Meldungen gehen an diese Fassung | Es gab keinen Weg aus dem Programm heraus | nur zum Teil, Links gehören zu dieser Fassung |
+| nächste | Bedienung | Vorgeschlagene Namen für neue Listen, Ordner, Layouts und Papierkorb-Panels sind übersetzt | Sie waren immer englisch | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 
