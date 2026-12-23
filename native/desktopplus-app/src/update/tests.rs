@@ -1,5 +1,7 @@
 use super::*;
+use std::os::windows::fs::OpenOptionsExt;
 use std::{cell::RefCell, collections::HashMap, io::Write};
+use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
 
 struct Fixture(PathBuf);
 impl Fixture {
@@ -287,6 +289,67 @@ fn replacement_backs_up_and_rolls_back_when_restart_fails() {
     fs::write(&staged, b"broken launch").unwrap();
     assert!(install(&target, &staged, "failed", || Err("Launch failed".into())).is_err());
     assert_eq!(fs::read(&target).unwrap(), b"new executable");
+}
+#[test]
+fn only_the_newest_leftovers_of_updates_are_kept() {
+    let fixture = Fixture::new();
+    let root = fixture.0.join("Updates");
+    let target = fixture.0.join("DesktopPlus.exe");
+    let days_ago = |path: &Path, days: u64| {
+        let time = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
+        fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+    };
+    for (name, days) in [
+        ("DesktopPlus.exe", 1),
+        ("DesktopPlus.a1.previous.exe", 30),
+        ("DesktopPlus.b2.previous.exe", 20),
+        ("DesktopPlus.c3.previous.exe", 40),
+        ("DesktopPlus.my copy.previous.exe", 90),
+        ("Other.a1.previous.exe", 90),
+    ] {
+        fs::write(fixture.0.join(name), name).unwrap();
+        days_ago(&fixture.0.join(name), days);
+    }
+    for (name, days) in [
+        ("a1", 30),
+        ("b2", 20),
+        ("d4", 0),
+        ("e5", 0),
+        ("My files", 90),
+    ] {
+        fs::create_dir_all(root.join(name)).unwrap();
+        fs::write(root.join(name).join("job.json"), "{}").unwrap();
+        days_ago(&root.join(name), days);
+    }
+    fs::write(root.join("last-result.txt"), "Installed").unwrap();
+    clean(&root, &target);
+    let names = |folder: &Path| {
+        let mut names: Vec<_> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        names(&fixture.0),
+        [
+            "DesktopPlus.b2.previous.exe",
+            "DesktopPlus.exe",
+            "DesktopPlus.my copy.previous.exe",
+            "Other.a1.previous.exe",
+            "Updates"
+        ]
+    );
+    assert_eq!(names(&root), ["My files", "d4", "e5", "last-result.txt"]);
+    // Nothing to clean on a first start.
+    clean(&fixture.0.join("missing"), &fixture.0.join("missing/a.exe"));
 }
 #[test]
 fn missing_download_cannot_damage_existing_installation() {

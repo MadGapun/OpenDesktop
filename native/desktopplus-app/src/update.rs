@@ -19,7 +19,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command},
     sync::mpsc::{self, Receiver},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -353,12 +353,7 @@ fn validate_pe(bytes: &[u8]) -> Result<(), String> {
 
 impl Pending {
     fn executable(&self, root: &Path) -> Result<PathBuf, String> {
-        if self.directory.is_empty()
-            || !self
-                .directory
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() || b == b'-')
-        {
+        if !is_id(&self.directory) {
             return Err("Invalid update staging directory.".into());
         }
         Ok(root.join(&self.directory).join("DesktopPlus.exe"))
@@ -387,6 +382,45 @@ pub fn discard(root: &Path, pending: &Pending) {
             let _ = fs::remove_dir(parent);
         }
     }
+}
+fn is_id(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+}
+/// Removes what earlier updates left behind. The previous program and the files
+/// of the newest update stay, so that it can still be undone by hand.
+pub fn clean(root: &Path, target: &Path) {
+    let day = Duration::from_secs(24 * 60 * 60);
+    let prefix = format!(
+        "{}.",
+        target.file_stem().unwrap_or_default().to_string_lossy()
+    );
+    let previous = target.parent().map(|folder| {
+        newest_first(folder, |name| {
+            name.strip_prefix(&prefix)
+                .and_then(|name| name.strip_suffix(".previous.exe"))
+                .is_some_and(is_id)
+        })
+    });
+    for (path, _) in previous.unwrap_or_default().iter().skip(1) {
+        let _ = fs::remove_file(path);
+    }
+    // A helper or a download may still be using a recent folder.
+    for (path, modified) in newest_first(root, is_id).iter().skip(1) {
+        if modified.elapsed().is_ok_and(|age| age > day) {
+            let _ = fs::remove_dir_all(path);
+        }
+    }
+}
+fn newest_first(folder: &Path, accept: impl Fn(&str) -> bool) -> Vec<(PathBuf, SystemTime)> {
+    let mut found: Vec<_> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_str().is_some_and(&accept))
+        .filter_map(|entry| Some((entry.path(), entry.metadata().ok()?.modified().ok()?)))
+        .collect();
+    found.sort_by_key(|(_, modified)| std::cmp::Reverse(*modified));
+    found
 }
 pub fn clear_pending(root: &Path) {
     let _ = fs::remove_file(root.join("pending.json"));
@@ -709,7 +743,13 @@ pub fn apply_job(path: &Path) -> Result<(), String> {
     let _ = config::atomic_write(&root.join("last-result.txt"), report.as_bytes());
     if result.is_err() && job.pending.target.exists() {
         // The original program remains usable after a failed replace/relaunch.
-        let _ = restart(&job);
+        let restarted = restart(&job).is_ok();
+        let restored = read_limited(&job.pending.target, PACKAGE_LIMIT)
+            .is_ok_and(|bytes| hash(&bytes) == job.original_sha256);
+        if restarted && restored && failure(root).is_some_and(|failure| !failure.reported) {
+            // The restored program tells the person, so the helper stays silent.
+            return Ok(());
+        }
     }
     result
 }

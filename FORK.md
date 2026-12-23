@@ -35,6 +35,10 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
 | nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
 | nächste | Einstellungen | Eine beschädigte Einstellungsdatei wird durch den letzten guten Stand ersetzt, mit Hinweis | Das Programm startete nicht mehr | ja, noch ohne Zweig |
+| nächste | Symbolansicht | Beide Zeilen eines Namens lassen sich ganz anklicken | Der untere Rand der zweiten Zeile reagierte nicht | ja, noch ohne Zweig |
+| nächste | Große Ordner | Angaben zu Dateien werden zusammen mit dem Ordner gelesen | Das Original öffnet jede Datei noch einmal | ja, noch ohne Zweig |
+| nächste | Updates | Reste alter Updates werden entfernt, das vorige Programm bleibt | Sie sammelten sich an | ja, noch ohne Zweig |
+| nächste | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
 
 „nächste“ meint die Version nach 2.3.100.
 

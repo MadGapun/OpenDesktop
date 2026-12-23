@@ -378,6 +378,7 @@ switch ($Suite) {
         $helper = Join-Path $folder "update-helper.exe"
         Copy-Item -LiteralPath $exe -Destination $helper
         $process = Start-Process -FilePath $helper -ArgumentList "--apply-update", "`"$(Join-Path $folder 'job.json')`"" -PassThru
+        [void]$process.Handle
         Wait-For { Test-Path -LiteralPath $result } "return to the previous version" 60
         Check ([IO.File]::ReadAllText($result) -like "Update failed: The installed version ended with an error*") "a version that does not start is noticed"
         Check ((Get-FileHash -LiteralPath $exe).Hash -eq $newHash) "the previous version is back"
@@ -385,6 +386,7 @@ switch ($Suite) {
         $app = Get-Process DesktopPlus; [void]$app.Handle
         $box = Get-Box $app.Id
         Check ([DPLife]::Texts($box) -like "*2.3.200*nicht starten*") "the person is told"
+        Check ($process.WaitForExit(5000) -and $process.ExitCode -eq 0) "only one message appears"
         [void][DPLife]::PostMessage($box, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
         Wait-For { (Get-Named $app.Id "Bleibt") -ne [IntPtr]::Zero } "panel after the return"
         Stop-App $app

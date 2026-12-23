@@ -80,7 +80,7 @@ pub(super) fn keep(
     let directory = directory(root, &version);
     let details = Saved {
         sha256: hash(executable),
-        saved: std::time::SystemTime::now()
+        saved: SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis() as u64,
