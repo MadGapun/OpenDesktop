@@ -86,7 +86,7 @@ public static class Walk {
 
 $desktop = [Environment]::GetFolderPath("Desktop")
 $documents = [Environment]::GetFolderPath("MyDocuments")
-$pictures = [Environment]::GetFolderPath("MyPictures")
+$photos = [Environment]::GetFolderPath("MyPictures")
 $downloads = Join-Path $env:USERPROFILE "Downloads"
 $projects = Join-Path $env:SystemDrive "DesktopPlus-Beispiel\Projekte"
 $native = Join-Path $env:APPDATA "DesktopPlus\Native"
@@ -128,7 +128,7 @@ function Get-Main { Get-OwnWindows | Where-Object Text -eq "DesktopPlus M" | Sel
 function Get-Panel([string]$Title) { Get-OwnWindows | Where-Object { $_.Text -eq $Title -and $_.Class -eq "DesktopPlus.Rust.Window" } | Select-Object -First 1 }
 function Get-Page { $main = Get-Main; if ($main) { [Walk]::Children($main.Handle) | Where-Object Class -in "DesktopPlus.Rust.Assistant", "DesktopPlus.Rust.Introduction" | Select-Object -First 1 } }
 function Get-PageItems { $page = Get-Page; if ($page) { [Walk]::Children($page.Handle) } }
-function Get-Title { $entry = Get-PageItems | Where-Object Id -eq 105 | Select-Object -First 1; if ($entry) { $entry.Text } else { "" } }
+function Get-Title { $entry = Get-PageItems | Where-Object Id -eq 104 | Select-Object -First 1; if ($entry) { $entry.Text } else { "" } }
 function Get-Caption($Entry) { ($Entry.Text -split "`n")[0].Trim() }
 function Get-Cards { Get-PageItems | Where-Object { $_.Class -eq "Button" -and $_.Id -ge 600 -and $_.Id -lt 612 } }
 function Test-Selected($Entry) { ($Entry.Text -split "`n").Count -gt 2 }
@@ -517,10 +517,10 @@ $steps = @(
     @{ Name = "1024x768"; Run = { Test-Pages 1024 768 100 } }
 )
 Get-ChildItem -LiteralPath $desktop -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force
-foreach ($folder in $documents, $downloads, $pictures) { New-Item -ItemType Directory -Force -Path $folder | Out-Null; Get-ChildItem -LiteralPath $folder -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
+foreach ($folder in $documents, $downloads, $photos) { New-Item -ItemType Directory -Force -Path $folder | Out-Null; Get-ChildItem -LiteralPath $folder -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
 New-Samples $documents "Haushaltsplan 2027.xlsx", "Reiseplan Norwegen.docx", "Einkaufsliste.txt"
 New-Samples $downloads "Bedienungsanleitung.pdf", "Musterfirma Logo.zip"
-New-Samples $pictures "Garten.png", "See.png"
+New-Samples $photos "Garten.png", "See.png"
 New-Samples $projects "Gartenhaus Skizze.pdf", "Materialliste.xlsx"
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
 foreach ($step in $steps) {
