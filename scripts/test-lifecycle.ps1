@@ -343,7 +343,8 @@ switch ($Suite) {
         $exe = Join-Path $target "DesktopPlus.exe"
         $silent = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
         $folder = Join-Path $work "Panel"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
-        function Install([string]$Path) { $p = Start-Process -FilePath $Path -ArgumentList $silent -PassThru -Wait; if ($p.ExitCode -ne 0) { throw "Installer returned $($p.ExitCode)" } }
+        # "-Wait" would also wait for the program that setup starts.
+        function Install([string]$Path) { $p = Start-Process -FilePath $Path -ArgumentList $silent -PassThru; [void]$p.Handle; if (-not $p.WaitForExit(180000)) { throw "Installer does not end" }; if ($p.ExitCode -ne 0) { throw "Installer returned $($p.ExitCode)" } }
         function Entries { @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -like "DesktopPlus*") }
         Install $originalSetup
         Check (Test-Path -LiteralPath $exe) "original 2.3.0 installs"
