@@ -397,9 +397,11 @@ Try-Picture "rule test" {
 Try-Picture "storage" {
     Send-Command $main 228
     $button = Get-Item (Get-Item $main 1128) 410
-    Click $button
+    # The menu opens at the pointer; below the button it hides nothing.
+    $r = Get-Bounds $button; Move-Pointer $r.Left ($r.Bottom + 6); Pause-Step 200
+    [void][Guide]::PostMessage($button, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
     $menu = Get-Menu
-    Save-Picture "87-storage.png" ([Guide]::Frame($main)) @($button, [Guide]::MenuItem($menu, 2))
+    Save-Picture "87-storage.png" (Join-Area @([Guide]::Frame($main), $menu) 0) @($button, [Guide]::MenuItem($menu, 2))
 }
 Send-Command $main 244
 Try-Picture "layouts" {
