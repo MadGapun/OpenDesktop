@@ -1112,6 +1112,9 @@ switch ($Suite) {
             $graphics = [Drawing.Graphics]::FromImage($bitmap); $graphics.CopyFromScreen($rect.Left + 20, $rect.Top + 10, 0, 0, $bitmap.Size); $graphics.Dispose()
             $bitmap
         }
+        # The main window exists before the panels.
+        foreach ($name in "Programme", "Ablage") { Wait-For { $panel = Get-Named $app.Id $name; $panel -ne [IntPtr]::Zero -and [DPLife]::IsWindowVisible($panel) } "panel $name" }
+        Start-Sleep -Seconds 1
         $before = Get-Picture (Get-Named $app.Id "Programme")
         [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7402, [IntPtr]::Zero)
         Wait-For { -not [DPLife]::IsWindowVisible([DPLife]::DesktopIcons()) } "hidden desktop icons"
