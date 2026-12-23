@@ -31,6 +31,10 @@ Einen Eintrag nimmst du wieder heraus, indem du ihn anklickst und `Entf` drücks
 
 Was du in dieses Panel ziehst, landet im Papierkorb. Mit einem Rechtsklick auf eine Datei öffnest du das Windows-Menü, um sie wiederherzustellen.
 
+## Mehrere Bildschirme
+
+Das Programm merkt sich den Platz deiner Panels für jede Anordnung von Bildschirmen. Steckst du den Laptop wieder an, liegen sie dort, wo sie waren.
+
 ## Größe an den Inhalt anpassen
 
 1. Doppelklicke auf die Ecke unten rechts. Die Breite passt sich an.

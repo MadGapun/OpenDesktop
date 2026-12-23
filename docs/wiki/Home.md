@@ -28,6 +28,7 @@ Lieber geführt? Der **[[Assistent]]** im Programm fragt, was du möchtest, und 
 | etwas rückgängig machen | [Backups](https://github.com/MadGapun/OpenDesktop/wiki/Backups) |
 | Autostart, Sprache, Beenden | [Allgemein](https://github.com/MadGapun/OpenDesktop/wiki/Allgemein) |
 | Tasten nachschlagen oder ändern | [Tastenkürzel](https://github.com/MadGapun/OpenDesktop/wiki/Tastenk%C3%BCrzel) |
-| eine neue Version | [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
+| Hilfe bekommen oder einen Fehler melden | [Hilfe und Impressum](https://github.com/MadGapun/OpenDesktop/wiki/Hilfe-und-Impressum) |
+| eine neue oder frühere Version | [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
 
 Zum Nachschlagen: [[Häufige Fragen|Häufige-Fragen]] und [[Unterschiede zum Original|Unterschiede-zum-Original]]

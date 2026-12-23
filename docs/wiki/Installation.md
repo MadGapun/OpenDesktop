@@ -18,6 +18,5 @@ Das Installationsprogramm ersetzt das Original, deine Einstellungen bleiben. Zur
 
 ## Entfernen
 
-1. Beende DesktopPlus M: im Fenster unter **Allgemein** auf **DesktopPlus M beenden** klicken.
-2. Öffne die Windows-Einstellungen, dort **Apps**, und deinstalliere **DesktopPlus M**.
-3. Hast du Sortierregeln benutzt, fragt das Programm, ob es vorher ein Backup wiederherstellen soll. Mit **Ja** kommen die sortierten Dateien zurück auf den Desktop.
+1. Öffne die Windows-Einstellungen, dort **Apps**, und deinstalliere **DesktopPlus M**.
+2. Hast du Sortierregeln benutzt, fragt das Programm, ob es vorher ein Backup wiederherstellen soll. Mit **Ja** kommen die sortierten Dateien zurück auf den Desktop.

@@ -21,11 +21,17 @@ Kopiert. Hältst du beim Loslassen `Umschalt` gedrückt, wird sie verschoben.
 **Das Programm meldet, dass die Einstellungen beschädigt waren.**
 Es hat den letzten guten Stand geladen. Die beschädigte Datei wurde aufgehoben, die Meldung nennt den Ort.
 
+**Kann ich einen USB-Stick auswerfen, den ein Panel zeigt?**
+Ja. Steckst du ihn wieder an, erscheinen seine Dateien von selbst.
+
 **Wie beende ich das Programm ganz?**
 Unter **Allgemein** auf **DesktopPlus M beenden** klicken. Das X am Fenster lässt es im Hintergrund laufen.
 
+**Die neue Version gefällt mir nicht. Kann ich zurück?**
+Ja, unter **Allgemein** mit **Andere Version verwenden …**. Wie das geht, steht unter [[Updates]].
+
 **Sendet das Programm Daten?**
-Es nimmt nur für Updates Kontakt zu GitHub auf, und nur, wenn du das einschaltest oder selbst danach suchst.
+Es nimmt nur für Updates Kontakt zu GitHub auf, und nur, wenn du das einschaltest oder selbst nach Versionen suchst.
 
 **Wo melde ich einen Fehler oder eine Idee?**
-Zu DesktopPlus M bitte [hier](https://github.com/MadGapun/OpenDesktop/issues), nicht beim Original.
+Klicke im Programm auf **Hilfe und Impressum** und dann auf **Fehler melden …**. Wie es weitergeht, steht [[hier|Hilfe-und-Impressum]]. Bitte nicht beim Original melden.

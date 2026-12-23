@@ -32,7 +32,6 @@ Deutsch, Englisch und Lettisch sind dabei. Wähle die Sprache bei **Sprache** un
 
 | Schaltfläche | Wirkung |
 |---|---|
-| Updates automatisch installieren, Jetzt nach Updates suchen | siehe [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
+| Updates automatisch installieren, Jetzt nach Updates suchen, Andere Version verwenden … | siehe [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
 | Einführung anzeigen, Assistent öffnen | siehe [Assistent](https://github.com/MadGapun/OpenDesktop/wiki/Assistent) |
 | Einstellungsordner öffnen | zeigt, wo das Programm seine Einstellungen ablegt |
-| Projekt und Hilfe | öffnet die Seite von DesktopPlus M im Browser |

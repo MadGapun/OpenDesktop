@@ -11,7 +11,7 @@ Für dich als Nutzer sind diese Punkte anders:
 - **Symbole:** Internet-Verknüpfungen zeigen zuverlässig ihr eigenes Symbol.
 - **Speichern:** Einstellungen gehen nicht verloren, wenn ein anderes Programm die Datei gerade kurz liest. Eine beschädigte Datei wird durch den letzten guten Stand ersetzt.
 - **Panelgröße:** Der zweite Doppelklick auf die Ecke passt immer die Höhe an.
-- **Updates** funktionieren wieder und kommen nur aus dieser Edition.
+- **Updates** funktionieren wieder und kommen nur aus dieser Edition. Du kannst jederzeit zu einer früheren Version zurück.
 - **Name und Nummer:** Das Programm heißt sichtbar DesktopPlus M, die Versionsnummern enden auf 100 oder mehr.
 
 Die vollständige Liste mit Begründungen steht in [FORK.md](https://github.com/MadGapun/OpenDesktop/blob/madgapun/FORK.md).

@@ -394,6 +394,15 @@ Try-Picture "rule test" {
     $result = Get-Dialog "Testergebnis"
     Save-Dialog "86-rule-test.png" $result
 }
+Try-Picture "storage" {
+    Send-Command $main 228
+    $button = Get-Item (Get-Item $main 1128) 410
+    # The menu opens at the pointer; below the button it hides nothing.
+    $r = Get-Bounds $button; Move-Pointer $r.Left ($r.Bottom + 6); Pause-Step 200
+    [void][Guide]::PostMessage($button, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $menu = Get-Menu
+    Save-Picture "87-storage.png" (Join-Area @([Guide]::Frame($main), $menu) 0) @($button, [Guide]::MenuItem($menu, 2))
+}
 Send-Command $main 244
 Try-Picture "layouts" {
     Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
@@ -423,6 +432,19 @@ Try-Picture "general" {
     Send-Command $main 245
     Save-Picture "97-shortcuts.png" ([Guide]::Frame($main)) @((Get-Item (Get-Item $main 1145) 801, 1000), (Get-Item (Get-Item $main 1145) 1))
 }
+Try-Picture "version" {
+    Send-Command $main 203
+    [void][Guide]::PostMessage((Find-Child $main "Andere Version verwenden*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $dialog = Get-Dialog "Andere Version verwenden"
+    # The same title is used while the list is loading.
+    Pause-Step 6000
+    $dialog = Get-Dialog "Andere Version verwenden"
+    Save-Dialog "94-version.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "help" {
+    Send-Command $main 232
+    Save-Picture "98-help.png" ([Guide]::Frame($main))
+}
 Hide-Main
 Try-Picture "tray" {
     Move-Pointer ($screen.Right - 200) ($screen.Bottom - 49)
@@ -440,9 +462,9 @@ Try-Picture "restore" {
     $page = Get-Item $main 1128
     Click (Get-Item $page 405); Pause-Step 1500
     Write-Host "  Windows after switching on: $(([Guide]::Windows() | Where-Object Text | ForEach-Object { "[$($_.Class)] $($_.Text)" }) -join '; ')"
-    # Only new items are sorted automatically.
+    # Only new items are sorted, once they have not changed for 30 seconds.
     [IO.File]::WriteAllBytes($file, (New-Object byte[] 4000))
-    [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 30)
+    [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 120)
     Write-Host "  Sorted. Settings: $(Get-Automatic)"
     Click (Get-Item $page 405); Pause-Step 1500
     Write-Host "  Switched off. Settings: $(Get-Automatic)"
@@ -452,9 +474,9 @@ Try-Picture "restore" {
     $question = (Wait-For { [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" -and $_.Process -eq (Get-Process DesktopPlus).Id } | Select-Object -First 1 } "restore question").Handle
     Click (Get-Item $question 6)
     $timer = [Diagnostics.Stopwatch]::StartNew()
-    while ($timer.Elapsed.TotalSeconds -lt 20) {
+    while ($timer.Elapsed.TotalSeconds -lt 45) {
         Write-Host "  $([int]$timer.Elapsed.TotalSeconds) s after restoring: on the desktop $(Test-Path -LiteralPath $file)"
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds 5
     }
     Write-Host "  Settings: $(Get-Automatic)"
     if (-not (Test-Path -LiteralPath $file)) { throw "The restored file was moved away again" }

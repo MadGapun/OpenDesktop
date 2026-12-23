@@ -16,7 +16,7 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 3. Passt eine Regel nicht, wähle sie aus und klicke auf **Deaktivieren** oder **Bearbeiten**. **Regel löschen** entfernt sie ganz, deine Dateien bleiben dabei, wo sie sind.
 4. Klicke auf **Jetzt sortieren**.
 
-Mit **Automatisch sortieren** werden auch neue Dateien auf dem Desktop laufend einsortiert.
+Mit **Automatisch sortieren** werden auch neue Dateien auf dem Desktop laufend einsortiert. Eine Datei bleibt liegen, bis sie sich 30 Sekunden lang nicht verändert hat. So kannst du sie in Ruhe benennen.
 
 ## Die mitgelieferten Regeln
 
@@ -54,6 +54,18 @@ Diese Dinge bleiben immer liegen:
 - Ordner, die ein Panel gerade anzeigt
 - versteckte Dateien und Systemdateien
 - unfertige Downloads, außer eine eigene Regel nennt ihre Endung
+
+## Wo die Dateien liegen
+
+Sortierte Dateien liegen in einem Ordner auf deinem Computer. OneDrive sichert ihn nicht mit. So wählst du einen anderen:
+
+1. Klicke unten auf **Speicherort …** und dann auf **Anderen Ordner wählen …**.
+2. Wähle einen Ordner, der nicht auf dem Desktop liegt. Darin entsteht ein Unterordner **DesktopPlus**.
+3. Bestätige die Frage mit **Ja**.
+
+![Der Speicherort](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/87-storage.png)
+
+Es wird nichts verschoben. Schon sortierte Dateien bleiben, wo sie sind, und stehen im Panel in einem eigenen Tab mit dem Zusatz „frühere Dateien“. **Standardordner verwenden** wechselt zurück.
 
 ## Alles wieder zurück
 
