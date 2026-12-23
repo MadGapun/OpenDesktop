@@ -965,7 +965,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     (
         "Which keys show and hide panels?",
         "Welche Tasten zum Ausblenden?",
-        "Taustiņi paneļu rādīšanai un slēpšanai?",
+        "Taustiņi paneļu slēpšanai?",
     ),
     (
         "This clears your desktop in a second and brings everything back just as fast.",
@@ -974,7 +974,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ),
     (
         "Which keys bring panels to the front?",
-        "Welche Tasten holen Panels nach vorn?",
+        "Welche Tasten zum Vorholen?",
         "Taustiņi paneļu izcelšanai?",
     ),
     (

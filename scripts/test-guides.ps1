@@ -478,7 +478,7 @@ function Test-Topics {
     [void](Send-Keys @(0x1B)); Start-Sleep -Milliseconds 800
     Save-Picture "Sicherungen danach"
 
-    [void](Invoke-Topic "Tastenkürzel wählen" @{ "Welche Tasten zum Ausblenden?" = "Strg + Alt + D"; "Welche Tasten holen Panels nach vorn?" = "Strg + Alt + V" })
+    [void](Invoke-Topic "Tastenkürzel wählen" @{ "Welche Tasten zum Ausblenden?" = "Strg + Alt + D"; "Welche Tasten zum Vorholen?" = "Strg + Alt + V" })
     Check-Until { $keys = (Read-Settings).GlobalShortcuts; $keys.HidePanelsHotkey -eq "Ctrl + Alt + D" -and $keys.ForegroundPanelsHotkey -eq "Ctrl + Alt + V" } "The shortcuts are saved"
     [void](Send-Keys @(0x11, 0x12, 0x44)); Check-Until { -not (Get-Panel "Projekte") } "The new shortcut hides the panels"
     [void](Send-Keys @(0x11, 0x12, 0x44)); Check-Until { Get-Panel "Projekte" } "The new shortcut shows them again"

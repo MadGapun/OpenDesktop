@@ -216,9 +216,19 @@ fn places(hwnd: HWND, page: &Page, first: usize) -> Places {
             true => 64,
             _ => 124,
         };
-    let rows = ((why - content + gap) / (card + gap)).max(1);
-    let capacity = ((rows * columns) as usize).min(MAXIMUM);
     let total = page.choices.len() + usize::from(page.browse);
+    let capacity = |card: i32| {
+        let rows = ((why - content + gap) / (card + gap)).max(1);
+        ((rows * columns) as usize).min(MAXIMUM)
+    };
+    // A few cards may be higher, so that every explanation has two lines.
+    let explained = page.choices.iter().any(|choice| !choice.hint.is_empty());
+    let card = if !page.plain && explained && total <= capacity(82) {
+        82
+    } else {
+        card
+    };
+    let capacity = capacity(card);
     let more = total > capacity;
     let shown = if more { capacity - 1 } else { capacity }.min(total - first.min(total));
     Places {

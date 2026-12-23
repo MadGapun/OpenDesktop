@@ -159,7 +159,7 @@ pub fn select(hwnd: HWND, command: u16) {
     }
 }
 pub fn sidebar(width: i32) -> i32 {
-    if width < 900 { 220 } else { 240 }
+    if width < 900 { 232 } else { 252 }
 }
 fn section_top(height: i32) -> i32 {
     if height < 600 { 184 } else { 236 }
@@ -194,9 +194,9 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
         move_control(
             hwnd,
             *id as i32,
-            14,
+            10,
             top + 60 + i as i32 * step,
-            rail - 28,
+            rail - 20,
             step.min(40),
         );
     }
