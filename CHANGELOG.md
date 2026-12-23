@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there.
 - Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds.
 - Keep restore points made by hand until they are deleted by hand. Five automatic ones are kept as before.
+- Never touch an existing release when building a new one. The Release workflow starts by hand only and stops if the version already exists.
 
 ### Fixed
 
