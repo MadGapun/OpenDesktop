@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.101] - 2026-12-23
+
+New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.
+
 ### Added
 
 - Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
@@ -40,6 +44,12 @@ All notable changes to this project will be documented in this file.
 - Show date and time in the Backups menu instead of a number. (#47)
 - Keep the search opened with Ctrl+F or by pointing at its button open while it contains text. The results disappeared before they could be clicked. Escape, Ctrl+F or a click on the title bar closes it. (#48)
 - Accept the German key names Strg and Umschalt in shortcuts. (#50)
+
+### Known issues
+
+- A USB drive probably cannot be ejected while a panel shows it. Remove the panel or exit the program first. (#43)
+- When a great many files change at once, a panel may miss some of them. Restart the program to read the folder again. (#44)
+- If an icon name takes three lines, a click on the third one does not select the item. Click the icon or the upper lines. (#45)
 
 ## [2.3.100] - 2026-12-22
 
