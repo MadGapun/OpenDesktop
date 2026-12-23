@@ -17,6 +17,7 @@ Icons leave the desktop when you drag them into a panel, and every panel can hav
 
 ### Fixed
 
+- Show shortcuts without `.lnk` or `.url`, as Windows does. Renaming keeps the extension. (#87)
 - Keep an entry in a pinned list when it is renamed there. It disappeared from the list. (#82)
 - Suggest names for new pinned lists, folders, layouts and Recycle Bin panels in the language of the program. Existing names stay. (#80)
 
