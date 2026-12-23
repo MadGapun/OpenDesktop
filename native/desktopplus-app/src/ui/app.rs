@@ -2321,13 +2321,7 @@ impl App {
                     if let Some(values) = dialog::edit(
                         hwnd as _,
                         "Rename item",
-                        vec![Field::Text(
-                            "Name".into(),
-                            path.file_name()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .into_owned(),
-                        )],
+                        vec![Field::Text("Name".into(), files::editable_name(path))],
                     ) {
                         let target = files::renamed(path, &values[0])?;
                         fs_rename(path, &target)?;
