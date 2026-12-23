@@ -36,7 +36,7 @@ Für Windows 10 und 11 mit 64 Bit.
 
 ## Vor dem Sortieren wichtig
 
-**Sortierregeln verschieben Dateien wirklich.** Sie sind anfangs ausgeschaltet. Vor jedem Durchgang sichert das Programm, wo die Dateien lagen, zurück geht es unter **Backups**. **Dateinamen testen** zeigt das Ziel, ohne etwas zu verschieben.
+**Sortierregeln verschieben Dateien wirklich.** Sie sind anfangs ausgeschaltet. Vor jedem Durchgang sichert das Programm, wo die Dateien lagen, zurück geht es unter **Backups**. **Dateinamen testen** zeigt das Ziel, ohne etwas zu verschieben. Unter **Speicherort** legst du den Ordner für sortierte Dateien fest. Den Standardordner sichert OneDrive nicht mit.
 
 ## Entfernen
 

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Choose the folder for sorted files with **Sort rules > Storage location**, for example one that OneDrive backs up. Files sorted before stay where they are and get their own tab. (#58)
+- Remember the places of the panels for each arrangement of monitors. After docking a notebook again they return to their places. (#59)
+
 ### Changed
 
 - Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
@@ -15,6 +20,7 @@ All notable changes to this project will be documented in this file.
 - Let Windows eject a drive that a panel shows. The panel shows the files again after the drive returns. (#43)
 - Read a folder again if Windows could not report every change in it. (#44)
 - Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
+- Translate the reasons in the list of backups. (#61)
 
 ## [2.3.101] - 2026-12-23
 

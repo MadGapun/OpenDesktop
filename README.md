@@ -36,7 +36,7 @@ Windows 10 or 11, 64 bit.
 
 ## Good to know before you sort
 
-**Sort rules really move files.** They are off by default. A backup of the file positions is created before every run, and you can go back under **Backups**. **Test a filename** shows the destination without moving anything.
+**Sort rules really move files.** They are off by default. A backup of the file positions is created before every run, and you can go back under **Backups**. **Test a filename** shows the destination without moving anything. **Storage location** sets the folder for sorted files. The standard folder is not backed up by OneDrive.
 
 ## Remove
 

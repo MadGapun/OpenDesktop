@@ -45,6 +45,9 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Beenden | Das Setup beendet ein laufendes Programm. Beim Abmelden und Herunterfahren wird vorher gespeichert | Das Setup brach ab, weil sich das Programm nur versteckte | ja, noch ohne Zweig |
 | nächste | Laufwerke | Windows darf ein Laufwerk entfernen, das ein Panel zeigt. Gehen Änderungsmeldungen verloren, wird der Ordner neu gelesen | Das offene Panel hielt das Laufwerk fest | ja, noch ohne Zweig |
 | nächste | Symbolansicht | Namen haben höchstens zwei Zeilen | Eine dritte Zeile ließ sich nicht anklicken | ja, noch ohne Zweig |
+| nächste | Sortieren | Der Speicherort für sortierte Dateien ist wählbar | Der feste Ordner wird von OneDrive nicht gesichert | ja, noch ohne Zweig |
+| nächste | Bildschirme | Panels haben für jede Monitor-Anordnung eigene Plätze | Nach dem Abdocken und Andocken lagen sie woanders | ja, noch ohne Zweig |
+| nächste | Backups | Die Gründe in der Backup-Liste sind übersetzt | Sie blieben englisch | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 
