@@ -7,7 +7,7 @@ const CHECK_UPDATES: u16 = 5;
 
 #[cfg(test)]
 #[path = "preferences_tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 fn validate(command: u16, values: &[String]) -> Result<(), String> {
     match command {
@@ -59,6 +59,7 @@ impl App {
     }
 
     pub(super) fn open_preference(&mut self, command: u16) -> Result<(), String> {
+        self.leave_introduction();
         if command == AUTO_SORT {
             let page = control(self.main, dashboard::form_id(AUTO_SORT));
             if page.is_null() {
@@ -117,6 +118,7 @@ impl App {
                             Input::Action("Check for updates now".into(), CHECK_UPDATES),
                             Input::Action("Import language JSON…".into(), IMPORT_LANGUAGE),
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
+                            Input::Action("Show introduction".into(), INTRODUCTION),
                             Input::Action("Project / help".into(), HELP),
                             Input::Action("Exit DesktopPlus".into(), EXIT),
                         ],

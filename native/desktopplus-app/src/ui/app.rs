@@ -1,6 +1,7 @@
 use super::*;
 mod behavior;
 mod files;
+mod first_panel;
 mod preferences;
 mod rules;
 mod tabs;
@@ -321,6 +322,9 @@ pub fn run(
             app.open_panel(&panel)?;
         }
         app.update_main();
+        if app.introduction_due() {
+            app.open_introduction()?;
+        }
         app.configure();
         app.register_hotkeys();
         app.configure_updates();
@@ -1469,6 +1473,7 @@ impl App {
     }
     fn event(&mut self, event: Event) -> Result<(), String> {
         match event {
+            Event::Introduction(action) => self.introduction_action(action)?,
             Event::SortRules(action) => self.sort_rule_action(action)?,
             Event::PreferenceSaved(command, answer) => self.save_preference(command, answer)?,
             Event::PreferenceCancelled(command) => {
@@ -1656,6 +1661,7 @@ impl App {
                 if self.windows.contains_key(&hwnd) {
                     self.capture_geometry();
                     self.changed();
+                    self.observe_introduction(hwnd);
                 }
             }
             Event::Search(hwnd) => {
@@ -2078,7 +2084,19 @@ impl App {
             }
             TOGGLE => self.toggle(),
             EXIT => self.exiting = true,
-            OVERVIEW => dashboard::select(self.main, OVERVIEW),
+            OVERVIEW if self.introduction_due() => {
+                if introduction::page(self.main).is_null() {
+                    self.open_introduction()?;
+                }
+            }
+            OVERVIEW => {
+                self.leave_introduction();
+                dashboard::select(self.main, OVERVIEW);
+            }
+            INTRODUCTION => {
+                self.open_introduction()?;
+                introduction::focus(introduction::page(self.main));
+            }
             GENERAL | THEMES | SHORTCUTS => self.open_preference(command)?,
             LAYOUT_BUILDER => {
                 if self.panel_index(hwnd).is_some() {
@@ -2585,6 +2603,7 @@ impl App {
                 form::relabel(control(self.main, dashboard::form_id(*command)));
             }
         }
+        introduction::refresh(introduction::page(self.main));
         for hwnd in self.windows.keys() {
             for (id, caption) in [
                 (UP, "Parent folder"),
@@ -2665,6 +2684,7 @@ impl App {
                 form::restyle(control(self.main, dashboard::form_id(*command)));
             }
         }
+        introduction::restyle(introduction::page(self.main));
         for hwnd in self.windows.keys() {
             if let Some(index) = self.panel_index(*hwnd) {
                 VIEWS.with(|views| {
@@ -2743,7 +2763,10 @@ impl App {
         }
         self.apply_theme();
         self.relabel();
-        if page != OVERVIEW {
+        if page == INTRODUCTION {
+            self.leave_introduction();
+            dashboard::select(self.main, OVERVIEW);
+        } else if page != OVERVIEW {
             self.open_preference(page)?;
         }
         for panel in self.settings.windows.clone() {

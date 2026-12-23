@@ -1,8 +1,8 @@
 use super::*;
 
-struct Workspace(App);
+pub(in crate::ui::app) struct Workspace(pub(in crate::ui::app) App);
 impl Workspace {
-    fn new() -> Self {
+    pub(in crate::ui::app) fn new() -> Self {
         let directory =
             std::env::temp_dir().join(format!("desktopplus-tabs-{}", crate::model::new_id()));
         let store = Store::new(Some(directory.join("settings.json")));
@@ -80,7 +80,7 @@ impl Workspace {
         }
         self.events();
     }
-    fn events(&mut self) {
+    pub(in crate::ui::app) fn events(&mut self) {
         loop {
             let event = EVENTS.with(|events| events.borrow_mut().pop_front());
             let Some(event) = event else { break };
@@ -744,10 +744,15 @@ fn preview_layout_builder_and_glass() {
 }
 
 unsafe fn capture_preview(hwnd: HWND, path: &std::path::Path) {
+    let mut area = RECT::default();
+    unsafe {
+        GetWindowRect(hwnd, &mut area);
+        capture_area(area, path);
+    }
+}
+pub(in crate::ui::app) unsafe fn capture_area(area: RECT, path: &std::path::Path) {
     unsafe {
         windows_sys::Win32::Graphics::Dwm::DwmFlush();
-        let mut area = RECT::default();
-        GetWindowRect(hwnd, &mut area);
         let width = area.right - area.left;
         let height = area.bottom - area.top;
         let dc = GetDC(null_mut());

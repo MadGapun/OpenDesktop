@@ -143,7 +143,7 @@ pub fn select(hwnd: HWND, command: u16) {
             );
         }
     }
-    for page in PREFERENCES {
+    for page in PREFERENCES.iter().chain(&[INTRODUCTION]) {
         unsafe {
             ShowWindow(
                 control(hwnd, form_id(*page)),
@@ -197,7 +197,7 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
             40,
         );
     }
-    for command in PREFERENCES {
+    for command in PREFERENCES.iter().chain(&[INTRODUCTION]) {
         move_control(
             hwnd,
             form_id(*command),
@@ -372,7 +372,9 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
     let action = ACTIONS.iter().any(|(command, _)| *command == id);
     let compact_action = action && draw.rcItem.right - draw.rcItem.left < chrome::scale(hwnd, 152);
     let disabled = draw.itemState & ODS_DISABLED != 0;
-    let active = active(hwnd) == id;
+    let page = active(hwnd);
+    // The introduction takes the place of the empty overview.
+    let active = page == id || (id == OVERVIEW && page == INTRODUCTION);
     let icon = match id {
         OVERVIEW => "\u{e80f}",
         GENERAL => "\u{e946}",
