@@ -3,6 +3,7 @@ mod assistant_flows;
 mod behavior;
 mod files;
 mod first_panel;
+mod help;
 mod preferences;
 mod rules;
 mod tabs;
@@ -349,6 +350,10 @@ pub fn run(
             let result = GetMessageW(&mut msg, null_mut(), 0, 0);
             if result <= 0 {
                 break;
+            }
+            if help::is_help_key(&msg) {
+                let window = GetAncestor(msg.hwnd, GA_ROOT);
+                emit(Event::Command(window as usize, GUIDE));
             }
             if !(msg.hwnd == main || IsChild(main, msg.hwnd) != 0)
                 || IsDialogMessageW(main, &msg) == 0
@@ -2115,7 +2120,7 @@ impl App {
                 self.open_introduction()?;
                 introduction::focus(introduction::page(self.main));
             }
-            GENERAL | THEMES | SHORTCUTS => self.open_preference(command)?,
+            GENERAL | THEMES | SHORTCUTS | HELP => self.open_preference(command)?,
             LAYOUT_BUILDER => {
                 if self.panel_index(hwnd).is_some() {
                     self.panel_layout_builder(hwnd)?;
@@ -2381,12 +2386,7 @@ impl App {
             BACKUPS => self.backups()?,
             AUTO_SORT => self.open_preference(AUTO_SORT)?,
             SORT_NOW => self.sort_desktop()?,
-            HELP => {
-                shell::open(
-                    self.main,
-                    Path::new("https://github.com/MadGapun/OpenDesktop"),
-                )?;
-            }
+            GUIDE => self.open_guide(hwnd)?,
             _ => {}
         }
         Ok(())

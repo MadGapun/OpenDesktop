@@ -27,6 +27,7 @@ pub(super) enum Flow {
     Shortcuts,
     Start,
     Language,
+    Help,
 }
 struct Entry {
     flow: Flow,
@@ -52,6 +53,7 @@ const FLOWS: &[Entry] = &[
     Entry { flow: Flow::Shortcuts, id: "shortcuts", title: "Choose keyboard shortcuts", hint: "Reach your panels quickly", icon: "\u{e765}" },
     Entry { flow: Flow::Start, id: "start", title: "Start and updates", hint: "How the program behaves", icon: "\u{e7e8}" },
     Entry { flow: Flow::Language, id: "language", title: "Choose the language", hint: "For all texts of the program", icon: "\u{e774}" },
+    Entry { flow: Flow::Help, id: "help", title: "Help and problems", hint: "Find answers or report something", icon: "\u{e897}" },
 ];
 
 #[derive(Clone, Default)]
@@ -740,6 +742,27 @@ fn questions(
                 },
             ]
         }
+        Flow::Help => vec![explanation(
+            "Get help",
+            "You find everything on the page Help and about.",
+            &[
+                (
+                    "Read the guide",
+                    "Press F1. The guide opens in your browser.",
+                    "\u{e8a5}",
+                ),
+                (
+                    "Report a problem",
+                    "A prepared form opens in the browser. You see everything before you send it.",
+                    "\u{e8bd}",
+                ),
+                (
+                    "Who makes this program",
+                    "The page also names the publisher, the original project and the license.",
+                    "\u{e946}",
+                ),
+            ],
+        )],
         Flow::Files => vec![
             explanation(
                 "Open and find",
@@ -1409,7 +1432,7 @@ impl App {
                 self.refresh_sort_rules();
                 self.changed();
             }
-            Flow::Files => {}
+            Flow::Files | Flow::Help => {}
             Flow::Layout => match one("layout").parse::<usize>() {
                 Ok(index) => {
                     if let Some(layout) = self.settings.layouts.get(index).cloned() {

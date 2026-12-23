@@ -122,7 +122,6 @@ impl App {
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
                             Input::Action("Show introduction".into(), INTRODUCTION),
                             Input::Action("Open assistant".into(), ASSISTANT),
-                            Input::Action("Project / help".into(), HELP),
                             Input::Action("Exit DesktopPlus".into(), EXIT),
                         ],
                     )
@@ -143,6 +142,7 @@ impl App {
                         ),
                     ],
                 ),
+                HELP => ("Help and about", help::fields()),
                 _ => return Ok(()),
             };
             form::embed(self.main, command, title, fields, move |values| {
@@ -167,7 +167,11 @@ impl App {
         answer: form::Answer,
     ) -> Result<(), String> {
         if let Some(action) = answer.action {
-            return self.preference_action(action);
+            return if command == HELP {
+                self.help_action(action)
+            } else {
+                self.preference_action(action)
+            };
         }
         if command == THEMES {
             let draft = design::saved(control(self.main, dashboard::form_id(THEMES)))?;

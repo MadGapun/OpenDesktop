@@ -372,7 +372,7 @@ fn rebuild(hwnd: HWND) {
             Input::Check(label, _) => {
                 styled::check(body, label, id, value == "1");
             }
-            Input::Action(..) => {}
+            Input::Action(..) | Input::Note(..) => {}
         }
     }
     data.building = false;
