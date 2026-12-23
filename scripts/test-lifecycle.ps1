@@ -44,6 +44,8 @@ public static class DPLife {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll", EntryPoint="SendMessageW")] public static extern IntPtr Send(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SetText(IntPtr window, uint message, IntPtr w, string text);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] static extern IntPtr GetText(IntPtr window, uint message, IntPtr length, StringBuilder text);
+    public static string Value(IntPtr field) { var text = new StringBuilder(256); GetText(field, 0xD, (IntPtr)256, text); return text.ToString(); }
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
     public static string Place(IntPtr window) { var area = Bounds(window); return area.Left + "," + area.Top + " " + (area.Right - area.Left) + "x" + (area.Bottom - area.Top); }
@@ -517,7 +519,7 @@ switch ($Suite) {
             if ([int][DPLife]::Send($list, 0x1032, [IntPtr]::Zero, [IntPtr]::Zero) -ne 1) { throw "Nothing selected in $Title" }
         }
         # Types a name into the dialog that a command opens and confirms it.
-        function Answer-Name([string]$Name) {
+        function Answer-Name([string]$Name, [string]$Suggested = "") {
             $script:form = [IntPtr]::Zero
             Wait-For {
                 foreach ($entry in [DPLife]::Windows($app.Id).GetEnumerator()) {
@@ -525,6 +527,10 @@ switch ($Suite) {
                 }
                 $script:form -ne [IntPtr]::Zero
             } "dialog for the name"
+            if ($Suggested) {
+                $value = [DPLife]::Value([DPLife]::GetDlgItem([DPLife]::GetDlgItem($script:form, 801), 1000))
+                Check ($value -eq $Suggested) "the suggested name is '$Suggested' (shown: '$value')"
+            }
             [void][DPLife]::SetText([DPLife]::GetDlgItem([DPLife]::GetDlgItem($script:form, 801), 1000), 0xC, [IntPtr]::Zero, $Name)
             [void][DPLife]::PostMessage($script:form, 0x111, [IntPtr]1, [IntPtr]::Zero)
         }
@@ -548,7 +554,7 @@ switch ($Suite) {
         Wait-For { Test-Path -LiteralPath $renamed } "new name"
         Check ((Hash $renamed) -eq $letterHash -and -not (Test-Path -LiteralPath $letter)) "rename: only the name changes"
 
-        Panel-Command "Umzug" 225; Answer-Name "Neuer $japanese"
+        Panel-Command "Umzug" 225; Answer-Name "Neuer $japanese" "Neuer Ordner"
         Wait-For { Test-Path -LiteralPath (Join-Path $folders.Umzug "Neuer $japanese") -PathType Container } "new folder"
         Wait-For { (Rows "Umzug") -eq 1 } "new folder in the panel"
         Check $true "new folder: it is created and shown"
@@ -562,10 +568,21 @@ switch ($Suite) {
         Select-First "Liste"; Panel-Command "Liste" 210
         Wait-For { (Rows "Liste") -eq 0 } "removing from the list"
         Check (Test-Path -LiteralPath $pinned) "pinned list: removing an entry keeps the file"
+
+        # A panel named in English by an earlier version keeps its name.
+        Send-Command $app 201; Answer-Name "Pinned files" "Angeheftete Dateien"
+        Wait-For { (Get-Named $app.Id "Pinned files") -ne [IntPtr]::Zero } "new pinned list"
+        Send-Command $app 235
+        Wait-For { (Get-Named $app.Id "Papierkorb") -ne [IntPtr]::Zero } "Recycle Bin panel with a German name"
+        Check $true "new panels have names in the language of the program"
         Stop-App $app
         $list = (Read-Settings).Windows | Where-Object PanelTitle -eq "Liste"
         $entries = if ($list.Tabs) { $list.Tabs[0].PinnedItems } else { $list.PinnedItems }
         Check (@($entries).Count -eq 0) "pinned list: the removal is saved"
+        $app = Start-App $Executable
+        Wait-For { (Get-Named $app.Id "Pinned files") -ne [IntPtr]::Zero } "existing panel after a restart"
+        Stop-App $app
+        Check (@((Read-Settings).Windows | Where-Object PanelTitle -eq "Pinned files").Count -eq 1) "existing names are never translated"
     }
     "Versions" {
         # Switches a newer build back to the published version, then installs a program that cannot start.
