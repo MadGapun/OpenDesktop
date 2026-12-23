@@ -2094,7 +2094,7 @@ impl App {
         match command {
             NEW_RECYCLE => {
                 let mut panel = Panel {
-                    panel_title: "Recycle Bin".into(),
+                    panel_title: crate::locale::text("Recycle Bin"),
                     panel_type: "RecycleBin".into(),
                     ..Panel::default()
                 };
@@ -2165,7 +2165,10 @@ impl App {
                     let Some(values) = dialog::edit(
                         self.main,
                         "New pinned list",
-                        vec![Field::Text("Panel name".into(), "Pinned files".into())],
+                        vec![Field::Text(
+                            "Panel name".into(),
+                            crate::locale::text("Pinned files"),
+                        )],
                     ) else {
                         return Ok(());
                     };
@@ -2330,7 +2333,10 @@ impl App {
                     if let Some(values) = dialog::edit(
                         hwnd as _,
                         "New folder",
-                        vec![Field::Text("Folder name".into(), "New folder".into())],
+                        vec![Field::Text(
+                            "Folder name".into(),
+                            crate::locale::text("New folder"),
+                        )],
                     ) {
                         if values[0].trim().is_empty()
                             || values[0].contains(['\\', '/', ':'])
@@ -2820,7 +2826,10 @@ impl App {
                 if let Some(values) = dialog::edit(
                     self.main,
                     "Save layout",
-                    vec![Field::Text("Layout name".into(), "My layout".into())],
+                    vec![Field::Text(
+                        "Layout name".into(),
+                        crate::locale::text("My layout"),
+                    )],
                 ) {
                     self.save_layout(values[0].clone());
                 }
