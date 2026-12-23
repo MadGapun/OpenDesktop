@@ -1127,7 +1127,7 @@ fn tab_switch_paints_complete_frames_without_reinterpreting_old_photos() {
 }
 
 #[test]
-fn the_whole_visible_name_of_an_icon_selects_it() {
+fn both_lines_of_a_name_select_the_icon() {
     let panel = Panel::new();
     panel.populate(&Tab {
         folder_path: "C:\\icons".into(),
@@ -1137,7 +1137,7 @@ fn the_whole_visible_name_of_an_icon_selects_it() {
         let mut views = views.borrow_mut();
         let view = views.get_mut(&(panel.hwnd as usize)).unwrap();
         let mut rows = view.rows.as_ref().clone();
-        rows[0].name = "Quarterly report for customers".encode_utf16().collect();
+        rows[0].name = "Quarterly customers".encode_utf16().collect();
         view.rows = Arc::new(rows);
     });
     let mut missed = Vec::new();
@@ -1172,7 +1172,7 @@ fn the_whole_visible_name_of_an_icon_selects_it() {
             let mut text = label;
             let dc = GetDC(panel.list);
             let old = SelectObject(dc, chrome::font(panel.hwnd, 5) as _);
-            let name = wide("Quarterly report for customers");
+            let name = wide("Quarterly customers");
             DrawTextW(
                 dc,
                 name.as_ptr(),

@@ -33,7 +33,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Sprache | Der erste Start nutzt die Sprache von Windows, wenn das Programm sie enthält | Das Original startet immer auf Englisch | ja, noch ohne Zweig |
 | nächste | Sortieren | Die Namen der mitgelieferten Regeln folgen der Sprache. Zielordner bleiben gleich | Sie waren immer englisch | ja, noch ohne Zweig |
 | nächste | Einstellungen | Eine beschädigte Einstellungsdatei wird durch den letzten guten Stand ersetzt, mit Hinweis | Das Programm startete nicht mehr | ja, noch ohne Zweig |
-| nächste | Symbolansicht | Der ganze sichtbare Name lässt sich anklicken | Der untere Rand der zweiten Zeile reagierte nicht | ja, noch ohne Zweig |
+| nächste | Symbolansicht | Beide Zeilen eines Namens lassen sich ganz anklicken | Der untere Rand der zweiten Zeile reagierte nicht | ja, noch ohne Zweig |
 | nächste | Große Ordner | Angaben zu Dateien werden zusammen mit dem Ordner gelesen | Das Original öffnet jede Datei noch einmal | ja, noch ohne Zweig |
 | nächste | Updates | Reste alter Updates werden entfernt, das vorige Programm bleibt | Sie sammelten sich an | ja, noch ohne Zweig |
 | nächste | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
