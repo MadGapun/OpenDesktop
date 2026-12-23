@@ -93,7 +93,7 @@ jobs:
       - name: Install German
         shell: powershell
         run: |
-          $install = Start-Job { Install-Language de-DE }
+          $install = Start-Job { Install-Language de-DE -ExcludeFeatures }
           if (-not (Wait-Job $install -Timeout (60 * ${{ inputs.german_minutes }} + 1))) { Write-Host "::warning::Windows stays English" }
           Receive-Job $install -ErrorAction Continue | Out-Host
           Set-WinUserLanguageList de-DE -Force
@@ -111,7 +111,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download --repo ${{ github.repository }} --pattern "DesktopPlus-Setup-*.exe" --dir artifacts/release
 
+      - name: Click through the program
+        shell: pwsh
+        run: ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide
+
       - name: Picture of the download page
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts/guide, artifacts/browser | Out-Null
@@ -119,10 +124,6 @@ jobs:
           Push-Location artifacts/browser
           npm install --no-save playwright-core
           node guide-release-page.mjs ../guide
-
-      - name: Click through the program
-        shell: pwsh
-        run: ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide
 
       - name: Upload pictures
         uses: actions/upload-artifact@v4

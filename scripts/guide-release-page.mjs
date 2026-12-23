@@ -5,7 +5,9 @@ const output = process.argv[2];
 const browser = await chromium.launch({ channel: "msedge" });
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: "de-DE", colorScheme: "light" });
 await page.goto("https://github.com/MadGapun/OpenDesktop/releases/latest", { waitUntil: "load" });
-const link = page.locator("a", { hasText: /^\s*DesktopPlus-Setup-.*\.exe/ }).first();
+// The file list is only loaded once it is on the screen.
+await page.locator("include-fragment[src*=expanded_assets]").first().evaluate((list) => list.parentElement.scrollIntoView({ block: "center" }));
+const link = page.locator('a[href*="/DesktopPlus-Setup-"][href$=".exe"]').first();
 await link.waitFor({ timeout: 60000 });
 await link.scrollIntoViewIfNeeded();
 await page.waitForTimeout(2000);
