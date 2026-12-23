@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The assistant clears the desktop. **Tidy up desktop icons** shows what is on the desktop, suggests panels such as Programs and Games, and moves the icons you choose into them. Everything can also go into one panel. New panels stay folded until you point at them. (#90)
+
+### Changed
+
+- Ask Windows only once for permission when several icons of the desktop of all users move into panels. (#90)
+- Rename the topic for sorting files by kind to **Sort files from the desktop**. (#90)
+
 ## [2.3.103] - 2026-12-23
 
 Icons leave the desktop when you drag them into a panel, and every panel can have its own background picture.

@@ -1463,7 +1463,7 @@ impl App {
                         self.refresh(hwnd);
                     }
                 }
-                Output::Collected { tab, moved } => self.collected(&tab, moved),
+                Output::Collected(lists) => self.collected(lists),
                 Output::GaveBack(moved) => self.gave_back(moved),
                 Output::Sorted(result) => {
                     self.sorting = false;

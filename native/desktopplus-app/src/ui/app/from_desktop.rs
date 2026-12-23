@@ -46,29 +46,12 @@ impl App {
                 _ => others.push(file),
             }
         }
-        let shared: Vec<_> = items
-            .iter()
-            .filter(|(_, desktop)| *desktop == Desktop::Shared)
-            .map(|(path, _)| path.file_stem().unwrap_or_default().to_string_lossy())
-            .collect();
-        if !shared.is_empty() {
-            let question = crate::locale::text(SHARED_DESKTOP).replace("{names}", &names(&shared));
-            if !confirm(hwnd as _, &question) {
-                items.retain(|(path, desktop)| {
-                    let own = *desktop == Desktop::Own;
-                    if !own {
-                        others.push(path.clone());
-                    }
-                    own
-                });
-            }
-        }
+        others.extend(self.leave_shared(hwnd, &mut items));
         if !items.is_empty() {
             let _ = self.worker.sender.send(if list {
                 Job::Collect {
                     owner: hwnd,
-                    tab,
-                    items,
+                    lists: vec![(tab, items)],
                     folder: desktop_items::folder(&self.settings),
                 }
             } else {
@@ -82,28 +65,88 @@ impl App {
         }
         others
     }
-    pub(super) fn collected(&mut self, tab: &str, moved: Vec<Moved>) {
-        let done = desktop_items::succeeded(&moved);
-        // Entries that referred to the item on the desktop follow it.
-        desktop_items::relink(&mut self.settings, &done);
-        let list = self
-            .settings
+    /// Asks before icons disappear for all users. Returns those that stay.
+    fn leave_shared(&self, owner: usize, items: &mut Vec<(PathBuf, Desktop)>) -> Vec<PathBuf> {
+        let shared: Vec<_> = items
+            .iter()
+            .filter(|(_, desktop)| *desktop == Desktop::Shared)
+            .map(|(path, _)| path.file_stem().unwrap_or_default().to_string_lossy())
+            .collect();
+        if shared.is_empty() {
+            return Vec::new();
+        }
+        let question = crate::locale::text(SHARED_DESKTOP).replace("{names}", &names(&shared));
+        if confirm(owner as _, &question) {
+            return Vec::new();
+        }
+        let (stay, own): (Vec<_>, Vec<_>) = std::mem::take(items)
+            .into_iter()
+            .partition(|(_, desktop)| *desktop == Desktop::Shared);
+        *items = own;
+        stay.into_iter().map(|(path, _)| path).collect()
+    }
+    /// Moves items into several pinned lists at once, with at most one question.
+    /// What has to stay on the desktop is only referred to.
+    pub(super) fn sort_into_lists(&mut self, lists: Vec<(String, Vec<PathBuf>)>) {
+        let mut items = Vec::new();
+        let mut others = Vec::new();
+        for path in lists.iter().flat_map(|(_, paths)| paths) {
+            match desktop_items::desktop_of(path) {
+                Some(desktop) => items.push((path.clone(), desktop)),
+                None => others.push(path.clone()),
+            }
+        }
+        others.extend(self.leave_shared(self.main as usize, &mut items));
+        let mut jobs = Vec::new();
+        for (tab, paths) in lists {
+            if let Some(list) = self.list_mut(&tab) {
+                for path in paths.iter().filter(|path| others.contains(path)) {
+                    pin(list, path);
+                }
+            }
+            let items: Vec<_> = items
+                .iter()
+                .filter(|(path, _)| paths.contains(path))
+                .cloned()
+                .collect();
+            if !items.is_empty() {
+                jobs.push((tab, items));
+            }
+        }
+        if !jobs.is_empty() {
+            let _ = self.worker.sender.send(Job::Collect {
+                owner: self.main as usize,
+                lists: jobs,
+                folder: desktop_items::folder(&self.settings),
+            });
+        }
+        self.lists_changed();
+    }
+    fn list_mut(&mut self, tab: &str) -> Option<&mut Tab> {
+        self.settings
             .windows
             .iter_mut()
             .flat_map(|panel| panel.tabs.iter_mut().flatten())
-            .find(|entry| entry.tab_id == tab);
-        if let Some(list) = list {
-            for item in &moved {
-                let path = item.to.as_ref().unwrap_or(&item.from);
-                let known = |known: &String| desktop_items::same(Path::new(known), path);
-                if path.symlink_metadata().is_ok() && !list.pinned_items.iter().any(known) {
-                    list.pinned_items.push(path.to_string_lossy().into_owned());
+            .find(|entry| entry.tab_id == tab)
+    }
+    pub(super) fn collected(&mut self, lists: Vec<(String, Vec<Moved>)>) {
+        let done: Vec<_> = lists
+            .iter()
+            .flat_map(|(_, moved)| desktop_items::succeeded(moved))
+            .collect();
+        // Entries that referred to the item on the desktop follow it.
+        desktop_items::relink(&mut self.settings, &done);
+        for (tab, moved) in &lists {
+            if let Some(list) = self.list_mut(tab) {
+                for item in moved {
+                    pin(list, item.to.as_ref().unwrap_or(&item.from));
                 }
             }
         }
         // The list may have been removed meanwhile. Then the items return at once.
         self.kept_items.extend(done.into_iter().map(|(_, to)| to));
         self.lists_changed();
+        let moved: Vec<_> = lists.into_iter().flat_map(|(_, moved)| moved).collect();
         self.report(STAYS, &moved);
     }
     fn lists_changed(&mut self) {
@@ -221,6 +264,13 @@ impl App {
     }
 }
 
+/// Adds an existing item to a list, once.
+fn pin(list: &mut Tab, path: &Path) {
+    let known = |known: &String| desktop_items::same(Path::new(known), path);
+    if path.symlink_metadata().is_ok() && !list.pinned_items.iter().any(known) {
+        list.pinned_items.push(path.to_string_lossy().into_owned());
+    }
+}
 /// A question with too many lines would not fit on the screen.
 fn names(all: &[std::borrow::Cow<str>]) -> String {
     let mut text = all[..all.len().min(8)].join("\n");

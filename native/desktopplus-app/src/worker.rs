@@ -106,11 +106,10 @@ pub enum Job {
         sources: Vec<PathBuf>,
         destination: Option<PathBuf>,
     },
-    /// Items dragged from the desktop into a pinned list.
+    /// Items that go from the desktop into pinned lists, by the id of their tab.
     Collect {
         owner: usize,
-        tab: String,
-        items: Vec<(PathBuf, Desktop)>,
+        lists: Vec<(String, Vec<(PathBuf, Desktop)>)>,
         folder: PathBuf,
     },
     /// Items that no list shows any more.
@@ -153,10 +152,7 @@ pub enum Output {
         error: Option<String>,
     },
     Done(Result<(), String>),
-    Collected {
-        tab: String,
-        moved: Vec<Moved>,
-    },
+    Collected(Vec<(String, Vec<Moved>)>),
     GaveBack(Vec<Moved>),
     Sorted(Result<crate::sort::Report, String>),
     Image {
@@ -554,20 +550,25 @@ fn transfer_thread(
                     )),
                     Job::Collect {
                         owner,
-                        tab,
-                        items,
+                        lists,
                         folder,
-                    } => Output::Collected {
-                        tab,
-                        moved: desktop_items::collect(items, &folder, &|path| {
-                            transfer(
-                                owner as _,
-                                shell::FileAction::Recycle,
-                                &[path.to_owned()],
-                                None,
-                            )
-                        }),
-                    },
+                    } => {
+                        let counts: Vec<_> = lists
+                            .iter()
+                            .map(|(tab, items)| (tab.clone(), items.len()))
+                            .collect();
+                        let items = lists.into_iter().flat_map(|(_, items)| items).collect();
+                        let mut moved = desktop_items::collect(items, &folder, &|paths| {
+                            transfer(owner as _, shell::FileAction::Recycle, paths, None)
+                        })
+                        .into_iter();
+                        Output::Collected(
+                            counts
+                                .into_iter()
+                                .map(|(tab, count)| (tab, moved.by_ref().take(count).collect()))
+                                .collect(),
+                        )
+                    }
                     Job::GiveBack(items) => {
                         Output::GaveBack(desktop_items::give_back(items, &shell::desktop()))
                     }

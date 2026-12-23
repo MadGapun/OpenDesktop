@@ -4,7 +4,9 @@
 use super::*;
 use crate::model::{GlassMode, SortRule};
 use assistant::{Action, Choice, Page};
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
+
+mod desktop;
 
 #[cfg(test)]
 #[path = "assistant_flows_tests.rs"]
@@ -13,6 +15,7 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Flow {
     Setup,
+    Desktop,
     NewPanel,
     Panel,
     AddTab,
@@ -39,12 +42,13 @@ struct Entry {
 #[rustfmt::skip]
 const FLOWS: &[Entry] = &[
     Entry { flow: Flow::Setup, id: "setup", title: "Set up everything", hint: "Five questions and you are done", icon: "\u{e77b}" },
+    Entry { flow: Flow::Desktop, id: "desktop", title: "Tidy up desktop icons", hint: "Group shortcuts in panels", icon: "\u{e8cb}" },
     Entry { flow: Flow::NewPanel, id: "new-panel", title: "Create a new panel", hint: "Folder, list or Recycle Bin", icon: "\u{e710}" },
     Entry { flow: Flow::Panel, id: "panel", title: "Adjust a panel", hint: "View, opening, folding, position", icon: "\u{e713}" },
     Entry { flow: Flow::AddTab, id: "tab", title: "Add a folder as a tab", hint: "Several folders in one panel", icon: "\u{e8a9}" },
     Entry { flow: Flow::Files, id: "files", title: "Work with files in a panel", hint: "Open, search, copy, delete", icon: "\u{e8a5}" },
     Entry { flow: Flow::Look, id: "look", title: "Change the look", hint: "Colors, glass and text size", icon: "\u{e790}" },
-    Entry { flow: Flow::Tidy, id: "tidy", title: "Tidy up the desktop", hint: "Sort files by kind", icon: "\u{e8cb}" },
+    Entry { flow: Flow::Tidy, id: "tidy", title: "Sort files from the desktop", hint: "By kind, once or always", icon: "\u{e8b1}" },
     Entry { flow: Flow::Rule, id: "rule", title: "Create a sort rule", hint: "Which files belong where", icon: "\u{e71c}" },
     Entry { flow: Flow::Visibility, id: "visibility", title: "Show and hide panels", hint: "Choose what you see", icon: "\u{e890}" },
     Entry { flow: Flow::Remove, id: "remove", title: "Remove a panel", hint: "The folder itself is kept", icon: "\u{e738}" },
@@ -63,6 +67,8 @@ struct Session {
     step: usize,
     /// One question of the summary is being answered again.
     changing: bool,
+    /// What was on the desktop when the topic was opened.
+    icons: Option<Rc<Vec<crate::desktop_icons::Icon>>>,
     /// What was done, once the answers have been applied.
     result: Option<Vec<String>>,
 }
@@ -75,6 +81,8 @@ struct Question {
     key: &'static str,
     /// Short name for the summary.
     label: &'static str,
+    /// Takes the place of `label` if the user has named it.
+    name: String,
     title: String,
     hint: String,
     why: String,
@@ -84,10 +92,22 @@ struct Question {
     optional: bool,
     browse: bool,
     plain: bool,
+    /// How many choices can be selected, 0 for all.
+    limit: usize,
+    /// Offers to select everything at once. The choices depend on earlier answers,
+    /// so an answer keeps those that are still offered.
+    whole: bool,
 }
+/// The card that selects everything. No folder or file has this name.
+const WHOLE: &str = "*";
 impl Session {
     fn selected(&self, question: &Question) -> Vec<String> {
         match self.answers.get(question.key) {
+            Some(values) if question.whole => values
+                .iter()
+                .filter(|value| question.choices.iter().any(|c| &c.value == *value))
+                .cloned()
+                .collect(),
             Some(values)
                 if values.is_empty()
                     || values
@@ -423,6 +443,7 @@ fn questions(
                 startup_question(settings, true),
             ]
         }
+        Flow::Desktop => desktop::questions(settings, session),
         Flow::NewPanel => {
             let mut result = vec![Question {
                 key: "kind",
@@ -1095,7 +1116,10 @@ impl App {
         // New panels were shown in front of other windows for a moment.
         self.sync_panel_visibility();
     }
-    fn show_session(&self, session: Session) {
+    fn show_session(&self, mut session: Session) {
+        if session.flow == Some(Flow::Desktop) && session.icons.is_none() {
+            session.icons = Some(Rc::new(crate::desktop_icons::load(&self.settings)));
+        }
         SESSION.with(|current| *current.borrow_mut() = session);
         self.refresh_assistant();
     }
@@ -1148,11 +1172,26 @@ impl App {
             if question.plain && session.step + 1 == questions.len() {
                 page.next = tr("Go to overview");
             }
-            page.ready = question.plain || question.optional || !selected.is_empty();
+            page.ready = question.plain
+                || (question.optional || !selected.is_empty())
+                    && (question.limit == 0 || selected.len() <= question.limit);
             page.title = question.title.clone();
             page.hint = question.hint.clone();
             page.why = question.why.clone();
             page.choices = question.choices.clone();
+            if question.whole && page.choices.len() > 2 {
+                let (title, icon) = if selected.len() == page.choices.len() {
+                    ("Select none", "\u{e8e6}")
+                } else {
+                    ("Select all", "\u{e8b3}")
+                };
+                let count = tr("{count} of {total} selected")
+                    .replace("{count}", &selected.len().to_string())
+                    .replace("{total}", &page.choices.len().to_string());
+                let mut whole = choice(WHOLE, title, title, icon);
+                whole.hint = count;
+                page.choices.insert(0, whole);
+            }
             page.plain = question.plain;
             page.browse = question.browse;
             page.selected = selected;
@@ -1174,9 +1213,16 @@ impl App {
                         .map(|choice| choice.title.clone())
                         .collect();
                     (
-                        tr(question.label),
+                        if question.name.is_empty() {
+                            tr(question.label)
+                        } else {
+                            question.name.clone()
+                        },
                         if value.is_empty() {
                             tr("Nothing chosen")
+                        } else if question.whole {
+                            // Long lists are cut off, the number is not.
+                            format!("{}: {}", value.len(), value.join(", "))
                         } else {
                             value.join(", ")
                         },
@@ -1199,6 +1245,13 @@ impl App {
                     let mut selected = session.selected(question);
                     if !question.multiple {
                         selected = vec![value];
+                    } else if question.whole && value == WHOLE {
+                        selected = if selected.len() == question.choices.len() {
+                            Vec::new()
+                        } else {
+                            let all = question.choices.iter();
+                            all.map(|choice| choice.value.clone()).collect()
+                        };
                     } else if let Some(index) = selected.iter().position(|v| *v == value) {
                         selected.remove(index);
                     } else {
@@ -1307,6 +1360,7 @@ impl App {
                 }
                 self.apply_tidy(&one("tidy"), &mut done)?;
             }
+            Flow::Desktop => self.apply_desktop(answers, &mut done)?,
             Flow::NewPanel => match one("kind").as_str() {
                 "folder" => self.create_panels(&[one("folder")], &one("view"), &mut done)?,
                 kind => {
