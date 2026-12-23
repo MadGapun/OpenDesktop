@@ -72,24 +72,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.
 
 ## 5) GitHub release (automated)
 
-The workflow `.github/workflows/release.yml` runs on:
+The workflow `.github/workflows/release.yml` is started by hand (`workflow_dispatch`) with an optional `version`:
 
-- tag push `v*.*.*`
-- manual `workflow_dispatch` with optional `version`
-  - if `version` is empty, the workflow resolves the newest version header from `CHANGELOG.md` (first `## [X.Y.Z]` after `[Unreleased]`)
+- if `version` is empty, the workflow resolves the newest version header from `CHANGELOG.md` (first `## [X.Y.Z]` after `[Unreleased]`)
 
 It performs:
 
 - preflight checks
 - release build
 - artifact upload
-- GitHub release publish with:
+- GitHub draft release with:
   - portable zip
   - installer exe
   - `SHA256SUMS.txt`
   - `release-manifest.json`
 
-Release notes are taken from the matching changelog section. All files are uploaded to a draft first; the workflow publishes it as the latest release only after every asset is attached, so auto-update checks cannot see an incomplete upload. CI runs formatting, lint, code tests and a release build. Full GUI suites require a manual CI dispatch with `run_gui_tests` enabled.
+Release notes are taken from the matching changelog section. The workflow only creates drafts; publishing is a separate manual step. It stops if a release or draft of that version already exists, so published files are never replaced. CI runs formatting, lint, code tests and a release build. Full GUI suites require a manual CI dispatch with `run_gui_tests` enabled.
 
 ## 6) Release checklist (manual)
 
@@ -98,7 +96,7 @@ Release notes are taken from the matching changelog section. All files are uploa
 3. Build with `build-release.ps1 -Version X.Y.Z`.
 4. Verify hashes in `artifacts\SHA256SUMS.txt`.
 5. If the visible interface changed, visually check only the affected area. Run a full GUI smoke suite only when explicitly requested.
-6. Create and push tag `vX.Y.Z` (or trigger workflow manually).
+6. Start the Release workflow by hand, check the draft and publish it. Publishing creates the tag `vX.Y.Z`.
 7. Validate attached GitHub release files.
 8. Ensure the release page contains a visible `Code signing policy` link (added automatically by workflow body).
 

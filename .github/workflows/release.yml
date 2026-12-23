@@ -1,9 +1,8 @@
 name: Release
 
+# Started by hand only: publishing a draft creates its tag, and a run for that tag
+# would replace the files of the published release.
 on:
-  push:
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
     inputs:
       version:
@@ -38,22 +37,17 @@ jobs:
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $version = "$env:REQUESTED_VERSION".Trim()
-            if ([string]::IsNullOrWhiteSpace($version)) {
-              $changelog = Get-Content -Path ".\CHANGELOG.md" -Raw
-              $match = [regex]::Match(
-                $changelog,
-                '(?m)^##\s+\[(?!Unreleased\])(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z\.-]+)?(?:\+[0-9A-Za-z\.-]+)?)\]'
-              )
-              if (-not $match.Success) {
-                throw "No release version found in CHANGELOG.md."
-              }
-              $version = $match.Groups["version"].Value.Trim()
+          $version = "$env:REQUESTED_VERSION".Trim()
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            $changelog = Get-Content -Path ".\CHANGELOG.md" -Raw
+            $match = [regex]::Match(
+              $changelog,
+              '(?m)^##\s+\[(?!Unreleased\])(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z\.-]+)?(?:\+[0-9A-Za-z\.-]+)?)\]'
+            )
+            if (-not $match.Success) {
+              throw "No release version found in CHANGELOG.md."
             }
-          } else {
-            $version = "${{ github.ref_name }}"
-            if ($version.StartsWith("v")) { $version = $version.Substring(1) }
+            $version = $match.Groups["version"].Value.Trim()
           }
 
           if ([string]::IsNullOrWhiteSpace($version)) {
@@ -70,6 +64,16 @@ jobs:
           if ($version -ne $packageVersion) { throw "Release version must match the desktopplus Cargo package ($packageVersion)." }
 
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Stop if the release exists
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw "Cannot read the existing releases." }
+          if ($tags -contains "v$env:RELEASE_VERSION") { throw "v$env:RELEASE_VERSION already exists. Raise the version, or delete the draft first." }
 
       - name: Preflight checks
         shell: pwsh
@@ -103,6 +107,16 @@ jobs:
           $notes = "DesktopPlus M $env:RELEASE_VERSION — Rust / Win32 for Windows 10/11 (x64).`n`n" + $section.Groups['notes'].Value.Trim()
           $notes += "`n`n### Downloads and upgrading`n`nUse the Setup executable for an installed copy, or extract the portable ZIP. Settings from v1.x are imported automatically. Native auto-updates require the matching release manifest and SHA-256 checksums attached below. These build artifacts are unsigned.`n`n### Origin`n`nBased on [DesktopPlus by Koala280](https://github.com/Koala280/OpenDesktop), MIT license. Differences: [FORK.md](https://github.com/MadGapun/OpenDesktop/blob/madgapun/FORK.md)`n"
           Set-Content -LiteralPath artifacts/release-notes.md -Value $notes -Encoding utf8
+
+      - name: Stop if the release was created meanwhile
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw "Cannot read the existing releases." }
+          if ($tags -contains "v$env:RELEASE_VERSION") { throw "v$env:RELEASE_VERSION already exists. Raise the version, or delete the draft first." }
 
       - name: Upload complete draft release
         uses: softprops/action-gh-release@v2
