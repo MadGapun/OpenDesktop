@@ -41,7 +41,12 @@ First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.
 - Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop.
 - Retry saving for up to a second while a backup tool or virus scanner reads the settings file. The change was lost with an error before.
 - Fit the panel height with the second double-click on the resize grip in icon view. It could only correct the width by a pixel instead.
-- Always show the icon named in an internet shortcut in full resolution. Windows sometimes answered with a blurred or different one.
+- Always show the icon named in an internet shortcut in full resolution. It was sometimes missing or blurred.
+
+### Known issues
+
+- With automatic sorting on, files returned to the desktop by a backup are sorted away again after a few seconds. Turn automatic sorting off before restoring.
+- Sorting also moves desktop folders that a panel is showing, and the panel then points to a missing folder. Turn the rules "Folders" and "Other" off if you use such panels.
 
 ## [2.3.0] - 2026-11-16
 

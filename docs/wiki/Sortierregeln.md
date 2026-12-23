@@ -6,6 +6,8 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 
 ![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/04-sort-rules.png)
 
+> **Zeigt ein Panel einen Ordner, der auf dem Desktop liegt?** Dann schalte vorher die Regeln **Folders** und **Other** aus. Sonst wird auch dieser Ordner verschoben, und das Panel findet ihn nicht mehr.
+
 ## Erst testen, dann sortieren
 
 1. Klicke links auf **Sortierregeln**.
@@ -53,8 +55,9 @@ Ab der Version nach 2.3.100 bleiben diese Dinge immer liegen:
 
 Vor jedem Sortieren merkt sich das Programm, wo deine Dateien lagen.
 
-1. Klicke links auf **Backups**.
-2. Wähle einen Stand aus und klicke auf **Dieses Backup wiederherstellen**.
+1. Schalte **Automatisch sortieren** aus, sonst räumt das Programm die Dateien nach wenigen Sekunden wieder weg.
+2. Klicke links auf **Backups**.
+3. Wähle einen Stand aus und klicke auf **Dieses Backup wiederherstellen**.
 
 Es werden fünf automatische Stände aufgehoben. Der Stand von vor dem allerersten Sortieren bleibt immer dabei.
 
