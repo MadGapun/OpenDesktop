@@ -234,7 +234,7 @@ pub fn refresh(hwnd: HWND, settings: &AutoSort) {
         }
         for (index, rule) in settings.rules.iter().enumerate() {
             let cells = [
-                rule.rule_name.clone(),
+                rule.label(),
                 matching_text(rule),
                 rule.target_panel_name.clone(),
                 crate::locale::text(if rule.enabled { "Enabled" } else { "Disabled" }),
@@ -324,7 +324,7 @@ fn selection_changed(hwnd: HWND) {
                 } else {
                     "Custom rule"
                 }),
-                rule.rule_name,
+                rule.label(),
                 matching_text(&rule),
                 rule.target_panel_name
             )

@@ -24,7 +24,9 @@ fn parse_rule(original: &SortRule, values: &[String]) -> Result<SortRule, String
         );
     }
     let mut rule = original.clone();
-    rule.rule_name = name.trim().into();
+    if name.trim() != original.label() {
+        rule.rule_name = name.trim().into();
+    }
     rule.target_panel_name = target.into();
     rule.enabled = enabled == "1";
     rule.match_folders = kind == "1";
@@ -77,7 +79,7 @@ impl App {
                 )
                 .replace(
                     "{name}",
-                    &self.settings.desktop_auto_sort.rules[index].rule_name,
+                    &self.settings.desktop_auto_sort.rules[index].label(),
                 );
                 if unsafe {
                     MessageBoxW(
@@ -135,7 +137,7 @@ impl App {
                     let name = answer.values[0].trim();
                     let result = match crate::sort::matching_rule(&self.settings.desktop_auto_sort.rules, Path::new(name), answer.values[1] == "1") {
                         Some(rule) => crate::locale::text("{file} → {target}\nMatched rule: {rule}\n\nPreview only. No files were moved.")
-                            .replace("{file}", name).replace("{target}", &rule.target_panel_name).replace("{rule}", &rule.rule_name),
+                            .replace("{file}", name).replace("{target}", &rule.target_panel_name).replace("{rule}", &rule.label()),
                         None => crate::locale::text("No enabled rule matches this item. It would stay on the desktop.\n\nPreview only. No files were moved."),
                     };
                     unsafe {
@@ -220,6 +222,41 @@ mod tests {
         assert_eq!(parsed.rule_id, original.rule_id);
         assert!(parsed.is_built_in);
         assert_eq!(parsed.extra, original.extra);
+    }
+    #[test]
+    fn included_rules_follow_the_language_until_they_are_renamed() {
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        crate::locale::configure("de", &directory);
+        let rules = crate::model::default_rules();
+        let labels: Vec<_> = rules.iter().map(SortRule::label).collect();
+        let mut values = values("0", "pdf", "Documents");
+        values[0] = rules[4].label();
+        let saved = parse_rule(&rules[4], &values).unwrap();
+        values[0] = "Papiere".into();
+        let renamed = parse_rule(&rules[4], &values).unwrap();
+        crate::locale::configure("en", &directory);
+        assert_eq!(
+            labels,
+            [
+                "Ordner",
+                "Bilder",
+                "Videos",
+                "Audio",
+                "Dokumente",
+                "Archive",
+                "Installer",
+                "Verknüpfungen",
+                "Code",
+                "Sonstige"
+            ]
+        );
+        // Saving without a new name keeps the stored one, so the language can change.
+        assert_eq!(saved.rule_name, "Documents");
+        assert_eq!(saved.target_panel_name, "Documents");
+        assert_eq!(
+            (renamed.rule_name.as_str(), renamed.label().as_str()),
+            ("Papiere", "Papiere")
+        );
     }
     #[test]
     fn rejects_empty_names_destinations_and_invalid_extensions() {
