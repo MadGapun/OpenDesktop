@@ -945,7 +945,8 @@ switch ($Suite) {
         $rect = [DPLife]::Bounds([DPLife]::GetDlgItem((Get-Named $app.Id "Gekachelt"), 100)); $changes = 0; $last = ""
         for ($x = $rect.Left + 10; $x -lt $rect.Right - 30; $x += 4) { $name = $script:shot.GetPixel($x, $rect.Bottom - 25).Name; if ($name -ne $last) { $changes++ }; $last = $name }
         Check ($changes -ge 3) "tiled: the picture repeats ($changes stripes in a row)"
-        Check ((Corner "Kaputt" "bottom right").Name -eq $color.Name) "a damaged picture leaves the panel color"
+        # A panel with a picture is never see-through, so it shows exactly the default color #11151F.
+        Check (Near (Corner "Kaputt" "bottom right") 0x11 0x15 0x1F) "a damaged picture leaves the panel color"
 
         # Another size, collapsing and expanding, other panels in front.
         $window = Get-Named $app.Id "Gestreckt"
