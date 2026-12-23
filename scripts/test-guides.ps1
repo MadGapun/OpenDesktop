@@ -265,7 +265,7 @@ function Test-Startup { [bool](Get-ScheduledTask -TaskName "DesktopPlus Startup"
 
 # Answers one topic. $Answers maps the title of a question to the cards to click,
 # a path stands for "Anderer Ordner". Every other question keeps its suggestion.
-function Invoke-Topic([string]$Topic, [hashtable]$Answers = @{}, [scriptblock]$Before = {}, [switch]$Inside, [switch]$LookOnly) {
+function Invoke-Topic([string]$Topic, [hashtable]$Answers = @{}, [scriptblock]$Before = {}, [switch]$Inside, [switch]$LookOnly, [switch]$Allow) {
     Write-Host "== $Topic"
     try {
         if (-not $Inside) {
@@ -310,6 +310,12 @@ function Invoke-Topic([string]$Topic, [hashtable]$Answers = @{}, [scriptblock]$B
         & $Before
         Check ([IO.File]::ReadAllText($settingsFile) -eq $settings) "${Topic}: nothing is saved before the confirmation"
         Click-Page "Jetzt einrichten"
+        if ($Allow) {
+            if (-not (Test-Until { Get-OwnWindows | Where-Object Class -eq "#32770" })) { throw "Nobody asked about the icons of all users" }
+            Start-Sleep -Milliseconds 500; Save-Picture "$Topic Rueckfrage" -Screen
+            $dialog = Get-OwnWindows | Where-Object Class -eq "#32770" | Select-Object -First 1
+            Click-Entry ([Walk]::Children($dialog.Handle) | Where-Object { $_.Class -eq "Button" -and $_.Id -eq 6 } | Select-Object -First 1)
+        }
         if ($Topic -eq "Sicherung anlegen oder laden" -and $Answers.Count) { return }
         Wait-Title $(if ($Answers["Welche Sprache m$([char]0xF6)chtest du?"] -eq "English") { "Done!" } else { "Geschafft!" }) 20
         Start-Sleep -Milliseconds 600
@@ -444,17 +450,17 @@ function Test-Topics {
     Click-Navigation "Sortierregeln"; Start-Sleep -Milliseconds 900; Save-Picture "Sortierregeln danach"
 
     New-Samples $desktop "Urlaub.jpg", "Rechnung.pdf"
-    [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Einmal aufräumen" })
+    [void](Invoke-Topic "Dateien vom Desktop sortieren" @{ "Soll der Desktop aufgeräumt werden?" = "Einmal aufräumen" })
     Check-Until { (Test-Path (Join-Path $projects "Urlaub.jpg")) -and -not (Test-Path (Join-Path $desktop "Rechnung.pdf")) } "The desktop is tidied up, the picture follows the new rule" 20
     Check (@(Get-ChildItem $documents, $downloads, (Split-Path $projects), (Join-Path $env:APPDATA "DesktopPlus"), (Join-Path $env:LOCALAPPDATA "DesktopPlus") -Recurse -File -Filter "Rechnung.pdf" -ErrorAction SilentlyContinue).Count -eq 1) "The document still exists exactly once"
     Check (-not (Read-Settings).DesktopAutoSort.AutoSortEnabled) "Once does not switch on automatic sorting"
     Save-Picture "Desktop danach" -Screen
-    [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Immer automatisch" })
+    [void](Invoke-Topic "Dateien vom Desktop sortieren" @{ "Soll der Desktop aufgeräumt werden?" = "Immer automatisch" })
     Check-Until { (Read-Settings).DesktopAutoSort.AutoSortEnabled } "Automatic sorting is on"
     # The program waits until a new file has not changed for 30 seconds.
     New-Samples $desktop "Strand.jpg"
     Check-Until { Test-Path (Join-Path $projects "Strand.jpg") } "A new file is sorted by itself" 90
-    [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Nein, alles so lassen" })
+    [void](Invoke-Topic "Dateien vom Desktop sortieren" @{ "Soll der Desktop aufgeräumt werden?" = "Nein, alles so lassen" })
     Check-Until { -not (Read-Settings).DesktopAutoSort.AutoSortEnabled } "Automatic sorting is off again"
 
     [void](Invoke-Topic "Panels ein- und ausblenden" @{ "Welche Panels möchtest du sehen?" = "Papierkorb" })
@@ -508,6 +514,60 @@ function Test-Topics {
     $script:app.Kill(); $script:app.WaitForExit()
 }
 
+# Puts real icons from the real desktop into panels and gets them back.
+function Test-Desktop {
+    $shared = [Environment]::GetFolderPath("CommonDesktopDirectory")
+    Get-ChildItem -LiteralPath $desktop, $shared -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force
+    Reset-Data; Start-Program
+    Click-Navigation "Assistent"; Click-Page "Desktop-Symbole aufräumen"; Click-Page "Weiter"
+    Wait-Title "Dein Desktop ist schon aufgeräumt"; Save-Picture "Leerer Desktop"
+
+    $shell = New-Object -ComObject WScript.Shell
+    $targets = @{ "Editor" = "$env:WINDIR\System32\notepad.exe"; "Rechner" = "$env:WINDIR\System32\calc.exe"; "Schach" = "$env:SystemDrive\Spiele\Schach\schach.exe"; "Kasse" = "$env:WINDIR\System32\cmd.exe" }
+    foreach ($name in $targets.Keys) { $link = $shell.CreateShortcut((Join-Path $desktop "$name.lnk")); $link.TargetPath = $targets[$name]; $link.Save() }
+    [IO.File]::WriteAllText((Join-Path $desktop "Wetter.url"), "[InternetShortcut]`r`nURL=https://example.org/`r`n")
+    New-Samples $desktop "Notiz.txt"
+    foreach ($name in "Gemeinsam", "Browser") { Copy-Item (Join-Path $desktop "Editor.lnk") (Join-Path $shared "$name.lnk") }
+    function Get-Icons { @(Get-ChildItem -LiteralPath $desktop, $shared -Force | Where-Object Name -ne "desktop.ini" | ForEach-Object Name | Sort-Object) -join ", " }
+    function Get-Names([string]$Title) { @((Get-Saved $Title).PinnedItems | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object) -join ", " }
+
+    # Files and websites stay, "Kasse" goes to a panel for work.
+    [void](Invoke-Topic "Desktop-Symbole aufräumen" @{ "Welche Panels möchtest du dafür?" = "Webseiten", "Dateien und Ordner", "Arbeit"; "Symbole für Arbeit" = "Kasse" } -Allow)
+    Check-Until { (Get-Icons) -eq "Notiz.txt, Wetter.url" } "The chosen icons have left the desktop, the others stay ($(Get-Icons))" 20
+    Check-Until { (Get-Names "Programme") -eq "Browser.lnk, Editor.lnk, Gemeinsam.lnk, Rechner.lnk" } "Programs are in their panel ($(Get-Names "Programme"))"
+    Check ((Get-Names "Spiele") -eq "Schach.lnk") "The game is in its panel ($(Get-Names "Spiele"))"
+    Check ((Get-Names "Arbeit") -eq "Kasse.lnk") "The panel for work has the chosen icon ($(Get-Names "Arbeit"))"
+    foreach ($title in "Programme", "Spiele", "Arbeit") {
+        Check (@((Get-Saved $title).PinnedItems | Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) "Everything in $title exists"
+        Test-Area $title
+    }
+    Click-Navigation "Übersicht"; Hide-Pointer
+    Check-Until { (Get-Panel "Programme").Area.Height -lt 120 } "The new panel is folded"
+    $folded = (Get-Panel "Programme").Area
+    Move-Pointer ($folded.Left + 90) ($folded.Top + 20)
+    Check-Until { (Get-Panel "Programme").Area.Height -gt 200 } "It unfolds when the pointer is on it"
+    Start-Sleep -Seconds 1
+    # Taken without Save-Picture, which moves the pointer away.
+    $area = (Get-Panel "Programme").Area
+    $bitmap = New-Object Drawing.Bitmap $area.Width, $area.Height
+    $graphics = [Drawing.Graphics]::FromImage($bitmap); $graphics.CopyFromScreen($area.Left, $area.Top, 0, 0, $bitmap.Size)
+    $file = Join-Path $output "Panel Programme offen.png"; $bitmap.Save($file, [Drawing.Imaging.ImageFormat]::Png); $graphics.Dispose(); $bitmap.Dispose(); $script:pictures += $file
+    Hide-Pointer
+    Check-Until { (Get-Panel "Programme").Area.Height -lt 120 } "It folds again when the pointer leaves"
+
+    # The rest goes together into one panel that stays open.
+    [void](Invoke-Topic "Desktop-Symbole aufräumen" @{ "Ein Panel oder mehrere?" = "Ein Panel"; "Soll das Panel immer offen sein?" = "Immer offen" })
+    Check-Until { (Get-Icons) -eq "" } "The desktop is empty ($(Get-Icons))"
+    Check-Until { (Get-Names "Desktop-Symbole") -eq "Notiz.txt, Wetter.url" } "The rest is in one panel"
+    Check ((Get-Panel "Desktop-Symbole").Area.Height -gt 200) "This panel is open"
+    Save-Picture "Leerer Desktop mit Panels" -Screen
+
+    foreach ($title in "Programme", "Spiele", "Arbeit", "Desktop-Symbole") { [void](Invoke-Topic "Ein Panel entfernen" @{ "Welches Panel möchtest du entfernen?" = $title }) }
+    Check-Until { (Get-Icons) -eq "Browser.lnk, Editor.lnk, Gemeinsam.lnk, Kasse.lnk, Notiz.txt, Rechner.lnk, Schach.lnk, Wetter.url" } "Removing the panels brings every icon back ($(Get-Icons))" 20
+    # They stay there for the pages on small screens.
+    Stop-Program
+}
+
 # Every page once more on small screens and with high scaling, without changing anything.
 function Test-Pages([int]$Width, [int]$Height, [int]$Percent) {
     Set-DisplayResolution -Width $Width -Height $Height -Force | Out-Null; Start-Sleep -Seconds 2
@@ -524,7 +584,7 @@ function Test-Pages([int]$Width, [int]$Height, [int]$Percent) {
     Click-Page "Weiter"; Wait-Title "Geschafft!"; Save-Picture "Einfuehrung 3" -Screen
     Click-Page "Zur Übersicht"
     Click-Navigation "Assistent"; Wait-Title "Wobei soll ich dir helfen?"; Save-Picture "Themen"
-    foreach ($topic in "Alles einrichten", "Neues Panel anlegen", "Ein Panel anpassen", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Desktop aufräumen", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen", "Hilfe und Fehler melden") {
+    foreach ($topic in "Alles einrichten", "Desktop-Symbole aufräumen", "Neues Panel anlegen", "Ein Panel anpassen", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Dateien vom Desktop sortieren", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen", "Hilfe und Fehler melden") {
         [void](Invoke-Topic $topic -LookOnly)
     }
     [void](Invoke-Topic "Sortierregel anlegen" @{ "Für welche Dateien gilt die Regel?" = "Bilder" } -LookOnly)
@@ -536,6 +596,7 @@ function Test-Pages([int]$Width, [int]$Height, [int]$Percent) {
 $steps = @(
     @{ Name = "Einfuehrung"; Run = { Test-Introduction } },
     @{ Name = "Themen"; Run = { Test-Topics } },
+    @{ Name = "Desktop"; Run = { Test-Desktop } },
     @{ Name = "1366x768"; Run = { Test-Pages 1366 768 100 } },
     @{ Name = "1366x768-125"; Run = { Test-Pages 1366 768 125 } },
     @{ Name = "1920x1080-150"; Run = { Test-Pages 1920 1080 150 } },

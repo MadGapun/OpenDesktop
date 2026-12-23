@@ -1,4 +1,5 @@
 use super::*;
+use crate::desktop_icons::{Icon, Kind};
 use crate::ui::app::preferences::tests::{Workspace, capture_area};
 
 fn register_panels() {
@@ -31,6 +32,39 @@ fn furnished() -> (Workspace, PathBuf) {
 }
 fn page(workspace: &Workspace) -> HWND {
     assistant::page(workspace.0.main)
+}
+fn icon(path: &Path, kind: Kind) -> Icon {
+    Icon {
+        path: path.to_owned(),
+        name: path.file_stem().unwrap().to_string_lossy().into_owned(),
+        kind,
+        shared: false,
+    }
+}
+/// Replaces what is really on the desktop of this computer.
+fn place_icons(workspace: &mut Workspace, icons: Vec<Icon>) {
+    let mut session = workspace.0.session();
+    session.icons = Some(Rc::new(icons));
+    workspace.0.show_session(session);
+}
+fn sample_icons() -> Vec<Icon> {
+    let mut icons: Vec<_> = [
+        ("Browser", Kind::Program),
+        ("Schach", Kind::Game),
+        ("Wetter", Kind::Website),
+        ("Einkaufsliste", Kind::File),
+        ("Urlaub", Kind::Folder),
+    ]
+    .map(|(name, kind)| icon(Path::new(&format!("C:\\Missing\\{name}.lnk")), kind))
+    .into();
+    icons.extend((1..=30).map(|n| {
+        icon(
+            Path::new(&format!("C:\\Missing\\Programm {n}.lnk")),
+            Kind::Program,
+        )
+    }));
+    icons[0].shared = true;
+    icons
 }
 fn title(workspace: &Workspace) -> String {
     text(control(page(workspace), TITLE))
@@ -85,8 +119,27 @@ fn every_flow_is_complete_in_every_language_and_fits_the_smallest_window() {
         for entry in FLOWS {
             workspace.0.open_assistant(Some(entry.flow)).unwrap();
             let hwnd = page(&workspace);
+            if entry.flow == Flow::Desktop {
+                place_icons(&mut workspace, Vec::new());
+                assert_eq!(workspace.0.questions(&workspace.0.session()).len(), 1);
+                check_layout(hwnd);
+                place_icons(&mut workspace, sample_icons());
+                // The most panels that one summary can hold.
+                answer(
+                    &mut workspace,
+                    "groups",
+                    &[
+                        "programs",
+                        "games",
+                        "websites",
+                        "documents",
+                        "work",
+                        "private",
+                    ],
+                );
+            }
             let count = workspace.0.questions(&workspace.0.session()).len();
-            assert!((1..=7).contains(&count), "{}", entry.id);
+            assert!((1..=9).contains(&count), "{}", entry.id);
             for step in 0..count {
                 let question = &workspace.0.questions(&workspace.0.session())[step];
                 assert!(!question.title.is_empty() && !question.hint.is_empty());
@@ -96,7 +149,7 @@ fn every_flow_is_complete_in_every_language_and_fits_the_smallest_window() {
                 assert_eq!(title(&workspace), question.title);
                 // Without an answer there is always a usable default, except
                 // where a wrong guess would be worse.
-                if question.default.is_empty() && !question.plain {
+                if question.default.is_empty() && !question.plain && !question.optional {
                     assert_eq!(question.key, "kinds");
                     answer(&mut workspace, "kinds", &["builtin-1"]);
                 }
@@ -490,6 +543,9 @@ fn preview_assistant() {
         capture(&mut workspace, format!("{language}-menu"));
         for entry in FLOWS {
             workspace.0.open_assistant(Some(entry.flow)).unwrap();
+            if entry.flow == Flow::Desktop {
+                place_icons(&mut workspace, sample_icons());
+            }
             if entry.flow == Flow::Rule {
                 answer(&mut workspace, "kinds", &["builtin-1", "builtin-2"]);
             }
@@ -531,4 +587,112 @@ fn a_quick_second_click_goes_on_but_never_confirms() {
     assert_eq!(title(&workspace), tr("Is everything right?"));
     assert!(double(back) && !double(forward));
     assert!(assistant::counts_as_click(hwnd, forward, BN_CLICKED));
+}
+
+/// The items lie in a folder that is not the desktop, so the lists only refer to
+/// them. Moving them is checked on a real desktop by `scripts/test-guides.ps1`.
+#[test]
+fn desktop_icons_are_divided_into_new_and_existing_lists() {
+    let (mut workspace, directory) = furnished();
+    let mut icons = Vec::new();
+    for (name, kind) in [
+        ("Editor.lnk", Kind::Program),
+        ("Mail.lnk", Kind::Program),
+        ("Schach.lnk", Kind::Game),
+        ("Wetter.url", Kind::Website),
+    ] {
+        let path = directory.join(name);
+        std::fs::write(&path, "x").unwrap();
+        icons.push(icon(&path, kind));
+    }
+    let path = |name: &str| directory.join(name).to_string_lossy().into_owned();
+    let app = |workspace: &mut Workspace, action| workspace.0.assistant_action(action).unwrap();
+    let selected = |workspace: &Workspace, key: &str| {
+        let session = workspace.0.session();
+        let questions = workspace.0.questions(&session);
+        let question = questions.iter().find(|question| question.key == key);
+        question.map(|question| session.selected(question))
+    };
+    workspace.0.open_assistant(Some(Flow::Desktop)).unwrap();
+    place_icons(&mut workspace, icons.clone());
+    let before = state(&workspace.0);
+    // Only panels that suit the icons are suggested.
+    assert_eq!(
+        selected(&workspace, "groups").unwrap(),
+        ["programs", "games", "websites"]
+    );
+    // Without a panel for games they count as programs.
+    answer(&mut workspace, "groups", &["programs"]);
+    assert_eq!(selected(&workspace, "programs").unwrap().len(), 3);
+    // Panels for a free choice come first and offer everything.
+    answer(&mut workspace, "groups", &["programs", "games", "work"]);
+    next(&mut workspace);
+    next(&mut workspace);
+    let question = |name: &str| tr("Icons for {name}").replace("{name}", &tr(name));
+    assert_eq!(title(&workspace), question("Work"));
+    for expected in [4, 0] {
+        app(&mut workspace, Action::Pick(WHOLE.into()));
+        assert_eq!(selected(&workspace, "work").unwrap().len(), expected);
+    }
+    app(&mut workspace, Action::Pick(path("Mail.lnk")));
+    next(&mut workspace);
+    assert_eq!(
+        selected(&workspace, "programs").unwrap(),
+        [path("Editor.lnk")]
+    );
+    next(&mut workspace);
+    app(&mut workspace, Action::Pick(path("Wetter.url")));
+    assert_eq!(selected(&workspace, "games").unwrap().len(), 2);
+    // An icon that an earlier panel takes leaves the later one, the rest stays.
+    app(&mut workspace, Action::Back);
+    app(&mut workspace, Action::Back);
+    app(&mut workspace, Action::Pick(path("Wetter.url")));
+    assert_eq!(selected(&workspace, "games").unwrap(), [path("Schach.lnk")]);
+    // Nothing is left for the others: no empty questions.
+    app(&mut workspace, Action::Pick(WHOLE.into()));
+    assert!(selected(&workspace, "games").is_none());
+    app(&mut workspace, Action::Pick(WHOLE.into()));
+    app(&mut workspace, Action::Pick(path("Mail.lnk")));
+    for _ in 0..4 {
+        next(&mut workspace);
+    }
+    assert_eq!(title(&workspace), tr("Is everything right?"));
+    assert_eq!(before, state(&workspace.0));
+    next(&mut workspace);
+    let windows = &workspace.0.settings.windows;
+    assert_eq!(windows.len(), 5);
+    let items = |panel: &Panel| panel.active().pinned_items.clone();
+    assert_eq!(windows[3].panel_title, tr("Programs"));
+    assert_eq!(items(&windows[2]), [path("Mail.lnk")]);
+    assert_eq!(items(&windows[3]), [path("Editor.lnk")]);
+    assert_eq!(items(&windows[4]), [path("Schach.lnk"), path("Wetter.url")]);
+    for panel in &windows[2..] {
+        assert!(panel.is_collapsed && panel_options::Options::read(panel).hover);
+        assert_eq!(panel.active().view_mode, "icons");
+    }
+
+    // A second time the panel with this name is used again, also if it is hidden.
+    workspace.0.set_panel_visibility(&[3], false);
+    workspace.0.open_assistant(Some(Flow::Desktop)).unwrap();
+    place_icons(&mut workspace, icons[1..2].to_vec());
+    answer(&mut workspace, "groups", &["programs"]);
+    for _ in 0..5 {
+        next(&mut workspace);
+    }
+    let windows = &workspace.0.settings.windows;
+    assert_eq!(windows.len(), 5);
+    assert!(!windows[3].hidden());
+    assert_eq!(items(&windows[3]), [path("Editor.lnk"), path("Mail.lnk")]);
+
+    // Everything into one panel that stays open.
+    workspace.0.open_assistant(Some(Flow::Desktop)).unwrap();
+    place_icons(&mut workspace, icons);
+    answer(&mut workspace, "split", &["one"]);
+    answer(&mut workspace, "fold", &["open"]);
+    for _ in 0..4 {
+        next(&mut workspace);
+    }
+    let panel = workspace.0.settings.windows.last().unwrap();
+    assert_eq!(panel.panel_title, tr("Desktop icons"));
+    assert!(items(panel).len() == 4 && !panel.is_collapsed);
 }
