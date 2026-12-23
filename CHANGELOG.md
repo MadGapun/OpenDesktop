@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Never touch an existing release when building a new one. The Release workflow starts by hand only and stops if the version already exists.
+
 ## [2.3.100] - 2026-12-22
 
 First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.3.0 by Koala280. All differences are listed in FORK.md.
