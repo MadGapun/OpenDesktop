@@ -116,7 +116,7 @@ fn verifies_stages_caches_and_rechecks_the_downloaded_binary() {
             .cloned()
             .ok_or_else(|| "Unexpected URL".into())
     };
-    let pending = check_and_stage(&fixture.0, &target, "2.0.0", &get)
+    let pending = check_and_stage(&fixture.0, &target, "2.0.0", false, &get)
         .unwrap()
         .unwrap();
     let staged = pending.verify(&fixture.0).unwrap();
@@ -125,7 +125,7 @@ fn verifies_stages_caches_and_rechecks_the_downloaded_binary() {
     assert!(!fixture.0.join("pending.json").exists()); // UI decides whether to opt in.
     remember(&fixture.0, &pending).unwrap();
     requests.borrow_mut().clear();
-    let cached = check_and_stage(&fixture.0, &target, "2.0.0", &get)
+    let cached = check_and_stage(&fixture.0, &target, "2.0.0", false, &get)
         .unwrap()
         .unwrap();
     assert_eq!(cached.directory, pending.directory);
@@ -148,6 +148,7 @@ fn never_installs_releases_of_the_original_project() {
         &fixture.0,
         &fixture.0.join("installed.exe"),
         "2.0.0",
+        false,
         &|url, _| {
             responses
                 .get(url)
@@ -208,6 +209,7 @@ fn corrupt_or_incompatible_releases_never_stage_an_executable() {
             &fixture.0,
             &fixture.0.join("installed.exe"),
             "2.0.0",
+            false,
             &|url, _| {
                 responses
                     .get(url)
@@ -235,6 +237,7 @@ fn old_draft_and_prerelease_metadata_do_not_download_assets() {
             &fixture.0,
             &fixture.0.join("installed.exe"),
             "2.0.0",
+            false,
             &|url, _| {
                 assert_eq!(url, API);
                 Ok(response.clone())
@@ -385,4 +388,181 @@ fn live_release_metadata_uses_windows_https() {
     assert!(!release.assets.is_empty());
     let sums = http::get(asset(&release, "SHA256SUMS.txt").unwrap(), METADATA_LIMIT).unwrap();
     assert!(!sums.is_empty());
+}
+
+/// Releases as the GitHub list returns them, newest first.
+fn releases(versions: &[&str]) -> HashMap<String, Vec<u8>> {
+    let mut responses = HashMap::new();
+    let mut list = Vec::new();
+    for version in versions {
+        let mut bytes = executable();
+        bytes.extend_from_slice(version.as_bytes());
+        for (url, body) in release(package(&[("DesktopPlus.exe", &bytes)])) {
+            // The checksum covers the package, which only differs in its name.
+            let body = if url.ends_with(".zip") {
+                body
+            } else {
+                String::from_utf8(body)
+                    .unwrap()
+                    .replace("2.1.0", version)
+                    .into_bytes()
+            };
+            if url == API {
+                list.push(json::<serde_json::Value>(&body).unwrap());
+            } else {
+                responses.insert(url.replace("2.1.0", version), body);
+            }
+        }
+    }
+    responses.insert(LIST.into(), serde_json::to_vec(&list).unwrap());
+    responses
+}
+const LIST: &str = "https://api.github.com/repos/MadGapun/OpenDesktop/releases?per_page=100";
+fn answer(
+    responses: &HashMap<String, Vec<u8>>,
+) -> impl Fn(&str, usize) -> Result<Vec<u8>, String> + '_ {
+    |url, _| {
+        responses
+            .get(url)
+            .cloned()
+            .ok_or_else(|| "Unexpected URL".into())
+    }
+}
+fn offline(_: &str, _: usize) -> Result<Vec<u8>, String> {
+    Err("Network error".into())
+}
+fn names(list: &versions::List) -> Vec<(&str, bool)> {
+    list.entries
+        .iter()
+        .map(|entry| (entry.version.as_str(), entry.saved))
+        .collect()
+}
+
+#[test]
+fn lists_only_released_versions_of_this_edition() {
+    let fixture = Fixture::new();
+    let mut responses = releases(&["2.4.101", "2.4.100", "2.3.101", "2.3.100", "2.4.0", "2.3.0"]);
+    let mut list: serde_json::Value = json(&responses[LIST]).unwrap();
+    list[0]["draft"] = true.into();
+    list[1]["prerelease"] = true.into();
+    responses.insert(LIST.into(), serde_json::to_vec(&list).unwrap());
+    let list = versions::list_with(&fixture.0, "2.3.101", &answer(&responses));
+    assert_eq!(names(&list), [("2.3.100", false)]);
+    assert!(list.error.is_none());
+    assert!(list.outdated("2.3.100"));
+    assert!(!list.outdated("2.3.101"));
+}
+#[test]
+fn a_chosen_older_version_is_downloaded_and_checked_like_an_update() {
+    let fixture = Fixture::new();
+    let target = fixture.0.join("installed.exe");
+    let mut responses = releases(&["2.3.101", "2.3.100"]);
+    let list = versions::list_with(&fixture.0, "2.3.101", &answer(&responses));
+    let pending =
+        versions::prepare_with(&fixture.0, &target, &list.entries[0], &answer(&responses)).unwrap();
+    assert_eq!(pending.version, "2.3.100");
+    assert!(pending.chosen);
+    assert!(
+        fs::read(pending.verify(&fixture.0).unwrap())
+            .unwrap()
+            .ends_with(b"2.3.100")
+    );
+    let sums = format!("{}v2.3.100/SHA256SUMS.txt", ASSET_ROOTS[0]);
+    responses.insert(sums, vec![b'0'; 64]);
+    assert!(
+        versions::prepare_with(&fixture.0, &target, &list.entries[0], &answer(&responses)).is_err()
+    );
+}
+#[test]
+fn a_saved_version_can_be_restored_without_internet() {
+    let fixture = Fixture::new();
+    let target = fixture.0.join("installed.exe");
+    versions::keep(&fixture.0, "2.3.100", &executable(), b"{}").unwrap();
+    let list = versions::list_with(&fixture.0, "2.3.101", &offline);
+    assert_eq!(names(&list), [("2.3.100", true)]);
+    assert_eq!(list.error.as_deref(), Some("Network error"));
+    assert!(list.outdated("2.3.100"));
+    let pending = versions::prepare_with(&fixture.0, &target, &list.entries[0], &offline).unwrap();
+    assert_eq!(
+        fs::read(pending.verify(&fixture.0).unwrap()).unwrap(),
+        executable()
+    );
+    // A damaged copy is neither offered nor installed.
+    fs::write(
+        fixture.0.join("Versions/2.3.100/DesktopPlus.exe"),
+        b"damaged",
+    )
+    .unwrap();
+    assert!(versions::prepare_with(&fixture.0, &target, &list.entries[0], &offline).is_err());
+    assert!(
+        versions::list_with(&fixture.0, "2.3.101", &offline)
+            .entries
+            .is_empty()
+    );
+}
+#[test]
+fn keeps_the_last_three_versions_with_their_settings() {
+    let fixture = Fixture::new();
+    for number in 100..105 {
+        let settings = format!("{{\"number\":{number}}}");
+        versions::keep(
+            &fixture.0,
+            &format!("2.3.{number}"),
+            &executable(),
+            settings.as_bytes(),
+        )
+        .unwrap();
+    }
+    versions::keep(&fixture.0, "0.0.1-dev", &executable(), b"{}").unwrap();
+    let list = versions::list_with(&fixture.0, "2.3.105", &offline);
+    assert_eq!(
+        names(&list),
+        [("2.3.104", true), ("2.3.103", true), ("2.3.102", true)]
+    );
+    assert_eq!(
+        fs::read(fixture.0.join("Versions/2.3.102/settings.json")).unwrap(),
+        b"{\"number\":102}"
+    );
+    assert_eq!(fs::read_dir(fixture.0.join("Versions")).unwrap().count(), 3);
+}
+#[test]
+fn a_version_that_did_not_start_is_only_offered_by_a_manual_check() {
+    let fixture = Fixture::new();
+    let target = fixture.0.join("installed.exe");
+    let responses = release(package(&[("DesktopPlus.exe", &executable())]));
+    write_failure(
+        &fixture.0,
+        &Failure {
+            version: "2.1.0".into(),
+            reported: false,
+        },
+    );
+    let check = |manual| {
+        check_and_stage(&fixture.0, &target, "2.0.0", manual, &answer(&responses)).unwrap()
+    };
+    assert!(check(false).is_none());
+    assert!(check(true).is_some());
+    assert_eq!(unreported_failure(&fixture.0).as_deref(), Some("2.1.0"));
+    assert_eq!(unreported_failure(&fixture.0), None);
+    assert!(check(false).is_none());
+}
+#[test]
+fn only_a_program_that_ends_with_an_error_counts_as_failed() {
+    let run = |command: &str, ready: bool| {
+        let mut child = Command::new("cmd").args(["/c", command]).spawn().unwrap();
+        let result = watch(
+            &mut child,
+            |_| ready,
+            Duration::from_millis(300),
+            Duration::from_secs(3),
+        );
+        let _ = child.kill();
+        let _ = child.wait();
+        result
+    };
+    assert!(run("exit 3", false).is_err());
+    assert!(run("exit 0", false).is_ok());
+    assert!(run("ping -n 20 127.0.0.1 >nul", true).is_ok());
+    // Still running without a window, for example while it shows a message.
+    assert!(run("ping -n 20 127.0.0.1 >nul", false).is_ok());
 }
