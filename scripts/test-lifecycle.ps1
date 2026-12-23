@@ -1051,7 +1051,7 @@ switch ($Suite) {
         }
         function Get-Icon([string]$Name) {
             $root = [Windows.Automation.AutomationElement]::FromHandle([DPLife]::DesktopIcons())
-            $root.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$Name*" } | Select-Object -First 1
+            $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$Name*" } | Select-Object -First 1
         }
         function Drag($From, $To, [byte[]]$Keys = @()) {
             [DPLife]::Move($From[0], $From[1]); Start-Sleep -Milliseconds 200
@@ -1065,7 +1065,15 @@ switch ($Suite) {
             foreach ($key in $Keys) { [DPLife]::Key($key, $false) }
         }
         function Drag-Icon([string]$Name, [string]$Panel, [byte[]]$Keys = @()) {
-            Wait-For { Get-Icon $Name } "icon $Name on the desktop" 40
+            try { Wait-For { Get-Icon $Name } "icon $Name on the desktop" 20 }
+            catch {
+                $list = [DPLife]::DesktopIcons()
+                Write-Host "  Icons: $([DPLife]::Send($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)), window $list '$([DPLife]::Describe($list))' visible $([DPLife]::IsWindowVisible($list)), at $([DPLife]::Place($list))"
+                $all = [Windows.Automation.AutomationElement]::FromHandle($list).FindAll([Windows.Automation.TreeScope]::Subtree, [Windows.Automation.Condition]::TrueCondition)
+                foreach ($entry in $all) { Write-Host "  $($entry.Current.ControlType.ProgrammaticName) '$($entry.Current.Name)' $($entry.Current.BoundingRectangle)" }
+                Write-Host "  Files: $((Get-ChildItem -LiteralPath $desktop, $public -Force).FullName -join '; ')"
+                throw
+            }
             Start-Sleep -Seconds 1
             $box = (Get-Icon $Name).Current.BoundingRectangle; $to = Middle $Panel
             $from = @([int]($box.Left + $box.Width / 2), [int]($box.Top + [Math]::Min(24, $box.Height / 2)))
@@ -1096,6 +1104,7 @@ switch ($Suite) {
         Check ($different -lt $before.Width * 4 * 0.05) "the panel looks the same on the screen ($different different points)"
         [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7402, [IntPtr]::Zero)
         Wait-For { [DPLife]::IsWindowVisible([DPLife]::DesktopIcons()) } "desktop icons are back"
+        [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7103, [IntPtr]::Zero)
 
         Drag-Icon "Eigenes" "Programme"
         Wait-For { (Rows "Programme") -eq 1 } "shortcut in the list"
