@@ -3,6 +3,7 @@
 mod about;
 mod backup;
 mod config;
+mod desktop_items;
 mod index;
 mod locale;
 mod metadata;
@@ -64,6 +65,13 @@ fn start() -> Result<(), String> {
         let enabled = match args.next().as_deref().and_then(|arg| arg.to_str()) {
             Some("enable") => true,
             Some("disable") => false,
+            // Used by the uninstaller. An earlier program in the same folder
+            // rejects it here without a message box, which could block Setup.
+            Some("return-desktop-items") if args.len() == 0 => {
+                let store = config::Store::new(None);
+                let mut settings = store.load(true)?;
+                std::process::exit(ui::return_desktop_items(&store, &mut settings)?);
+            }
             _ => return Err("--configure-startup requires enable or disable".into()),
         };
         if args.next().is_some() {

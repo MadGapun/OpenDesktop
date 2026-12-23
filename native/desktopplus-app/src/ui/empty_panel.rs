@@ -68,7 +68,7 @@ pub(super) fn confirm(owner: HWND, tab: &Tab, contents: &Contents) -> Result<boo
         &tab.folder_path
     };
     let body = crate::locale::text(if pinned {
-        "Remove {count} references from this list. The original files are kept."
+        "Remove {count} references from this list. The original files are kept. Items from the desktop return to it."
     } else {
         "Move all {count} items, including hidden items and subfolders, to the Recycle Bin."
     })

@@ -42,6 +42,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 german.UninstallRestoreBackup=Es sind Backups von DesktopPlus M vorhanden. Möchten Sie vor der Deinstallation ein Backup wiederherstellen?%n%nSie können anschließend ein Backup auswählen. Einstellungen und gesicherte Desktop-Elemente werden wiederhergestellt; danach wird DesktopPlus M deinstalliert. Die Backup-Archive bleiben erhalten.%n%nJa: Backup auswählen und wiederherstellen%nNein: Ohne Wiederherstellung deinstallieren%nAbbrechen: Deinstallation abbrechen
 english.UninstallRestoreBackup=DesktopPlus M backups are available. Would you like to restore a backup before uninstalling?%n%nYou can choose a backup next. Settings and backed-up desktop items will be restored, then DesktopPlus M will be uninstalled. Backup archives will be kept.%n%nYes: Choose and restore a backup%nNo: Uninstall without restoring%nCancel: Cancel uninstall
+german.UninstallItemsKept=Einige Symbole konnten nicht auf den Desktop zurückgelegt werden. Sie liegen weiterhin im Speicherort von DesktopPlus M, normalerweise hier:%n%n%1
+english.UninstallItemsKept=Some icons could not be returned to the desktop. They are still in the storage location of DesktopPlus M, usually here:%n%n%1
 german.UninstallRestoreFailed=Die Wiederherstellung konnte nicht abgeschlossen werden. Die Deinstallation wurde abgebrochen. Ihre Backups bleiben erhalten.
 english.UninstallRestoreFailed=The restore could not be completed. Uninstall has been cancelled. Your backups are kept.
 german.UninstallRestoreAppRunning=Bitte beenden Sie DesktopPlus M vollständig (auch im Infobereich) und starten Sie die Deinstallation erneut, um ein Backup wiederherzustellen.
@@ -313,12 +315,32 @@ begin
   end;
 end;
 
+{ Icons that were dragged into a list lie in the storage folder of the program. }
+procedure ReturnDesktopItems();
+var
+  ResultCode: Integer;
+  Folder: String;
+begin
+  if not Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--configure-startup return-desktop-items',
+    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    ResultCode := 1;
+  end;
+  { An earlier version of the program does not know the command and returns 1. }
+  Folder := ExpandConstant('{localappdata}\DesktopPlus\AutoSortStorage\.DesktopItems');
+  if (ResultCode <> 0) and ((ResultCode <> 1) or DirExists(Folder)) and not UninstallSilent then
+  begin
+    MsgBox(FmtMessage(CustomMessage('UninstallItemsKept'), [Folder]), mbInformation, MB_OK);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
     CloseProgram();
     OfferUninstallBackupRestore();
+    ReturnDesktopItems();
     ConfigureStartup(False);
   end;
   if CurUninstallStep = usPostUninstall then

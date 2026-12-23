@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force files/candidate, files/original-230, files/original-220 | Out-Null
-          foreach ($version in "2.3.100", "2.3.101") {
+          foreach ($version in "2.3.100", "2.3.101", "2.3.102") {
             Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/DesktopPlus-$version-win-x64-portable.zip" -OutFile earlier.zip
             Expand-Archive earlier.zip "earlier-$version"
             New-Item -ItemType Directory -Force "files/older/$version" | Out-Null
@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -141,6 +141,7 @@ jobs:
             "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
             "Update" { $parameters.OlderDirectory = "files/older" }
             "Storage" { $parameters.OlderDirectory = "files/older" }
+            "Desktop" { $parameters.OlderDirectory = "files/older" }
             "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/older/2.3.100/DesktopPlus.exe" }
           }
           ./scripts/test-lifecycle.ps1 @parameters

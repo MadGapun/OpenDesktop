@@ -909,9 +909,9 @@ pub fn configure(code: &str, directory: &Path) {
                 "Pārvietot visus {count} vienumus, tostarp slēptos vienumus un apakšmapes, uz atkritni.",
             ),
             (
-                "Remove {count} references from this list. The original files are kept.",
-                "{count} Verweise aus dieser Liste entfernen. Die Originaldateien bleiben erhalten.",
-                "Noņemt {count} atsauces no šī saraksta. Sākotnējie faili tiks saglabāti.",
+                "Remove {count} references from this list. The original files are kept. Items from the desktop return to it.",
+                "{count} Verweise aus dieser Liste entfernen. Die Originaldateien bleiben erhalten. Was vom Desktop kam, liegt danach wieder dort.",
+                "Noņemt {count} atsauces no šī saraksta. Sākotnējie faili tiks saglabāti. Vienumi no darbvirsmas atgriezīsies tajā.",
             ),
             ("Auto-sort", "Auto-Sortierung", "Automātiskā kārtošana"),
             (
@@ -1141,6 +1141,36 @@ pub fn configure(code: &str, directory: &Path) {
             ("Go to overview", "Zur Übersicht", "Uz pārskatu"),
             ("Show introduction", "Einführung anzeigen", "Rādīt ievadu"),
             ("Ctrl", "Strg", "Ctrl"),
+            (
+                "Put back on the desktop",
+                "Auf den Desktop zurücklegen",
+                "Atlikt atpakaļ uz darbvirsmas",
+            ),
+            (
+                "These icons are on the desktop of all users of this computer:\n{names}\n\nIf they move into the panel, they disappear for everyone. Windows may ask for permission. If you remove them from the panel later, they return to your own desktop.\n\nMove them? With No they stay there, and you can still open them from the panel.",
+                "Diese Symbole liegen auf dem Desktop für alle Benutzer dieses Computers:\n{names}\n\nWandern sie in das Panel, verschwinden sie bei allen. Windows fragt dafür eventuell nach deiner Erlaubnis. Nimmst du sie später wieder heraus, liegen sie auf deinem eigenen Desktop.\n\nVerschieben? Bei Nein bleiben sie dort liegen und lassen sich trotzdem aus dem Panel öffnen.",
+                "Šīs ikonas atrodas visu šī datora lietotāju darbvirsmā:\n{names}\n\nJa tās pārvieto panelī, tās pazūd visiem. Windows var lūgt atļauju. Ja tās vēlāk izņem no paneļa, tās atgriežas tavā darbvirsmā.\n\nPārvietot? Izvēloties Nē, tās paliek turpat un tās joprojām var atvērt no paneļa.",
+            ),
+            (
+                "These items stay on the desktop. The panel only refers to them:",
+                "Diese Elemente bleiben auf dem Desktop. Das Panel verweist nur darauf:",
+                "Šie vienumi paliek uz darbvirsmas. Panelis tikai norāda uz tiem:",
+            ),
+            (
+                "These items could not return to the desktop. The program tries again at the next start:",
+                "Diese Elemente konnten nicht auf den Desktop zurück. Das Programm versucht es beim nächsten Start noch einmal:",
+                "Šos vienumus neizdevās atlikt uz darbvirsmas. Programma mēģinās vēlreiz nākamajā palaišanas reizē:",
+            ),
+            (
+                "Items back on the desktop: {count}",
+                "Wieder auf dem Desktop: {count}",
+                "Atkal uz darbvirsmas: {count}",
+            ),
+            (
+                "Windows did not allow it.",
+                "Windows hat es nicht erlaubt.",
+                "Windows to neatļāva.",
+            ),
         ]
         .iter()
         .chain(guides::TEXTS)

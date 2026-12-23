@@ -1,4 +1,5 @@
 use crate::{
+    desktop_items::{self, Desktop, Moved},
     index::Index,
     model::Tab,
     shell,
@@ -96,6 +97,15 @@ pub enum Job {
         sources: Vec<PathBuf>,
         destination: Option<PathBuf>,
     },
+    /// Items dragged from the desktop into a pinned list.
+    Collect {
+        owner: usize,
+        tab: String,
+        items: Vec<(PathBuf, Desktop)>,
+        folder: PathBuf,
+    },
+    /// Items that no list shows any more.
+    GiveBack(Vec<PathBuf>),
     Sort {
         settings: Box<crate::model::Settings>,
         roots: Vec<PathBuf>,
@@ -134,6 +144,11 @@ pub enum Output {
         error: Option<String>,
     },
     Done(Result<(), String>),
+    Collected {
+        tab: String,
+        moved: Vec<Moved>,
+    },
+    GaveBack(Vec<Moved>),
     Sorted(Result<crate::sort::Report, String>),
     Image {
         path: PathBuf,
@@ -318,18 +333,10 @@ impl Worker {
                                 });
                             }
                         }
-                        Ok(Job::Transfer {
-                            owner,
-                            action,
-                            sources,
-                            destination,
-                        }) => {
-                            let _ = transfers.send(Transfer {
-                                owner,
-                                action,
-                                sources,
-                                destination,
-                            });
+                        Ok(
+                            job @ (Job::Transfer { .. } | Job::Collect { .. } | Job::GiveBack(_)),
+                        ) => {
+                            let _ = transfers.send(job);
                         }
                         Ok(Job::Sort {
                             settings,
@@ -498,12 +505,6 @@ impl Drop for Worker {
     }
 }
 
-struct Transfer {
-    owner: usize,
-    action: shell::FileAction,
-    sources: Vec<PathBuf>,
-    destination: Option<PathBuf>,
-}
 type TransferFn = dyn Fn(
         windows_sys::Win32::Foundation::HWND,
         shell::FileAction,
@@ -515,7 +516,7 @@ type TransferFn = dyn Fn(
 /// have to stay usable meanwhile. Transfers still run one after another.
 fn transfer_thread(
     main: usize,
-    jobs: Receiver<Transfer>,
+    jobs: Receiver<Job>,
     outputs: Sender<Output>,
     stopping: Arc<AtomicBool>,
     transfer: Box<TransferFn>,
@@ -530,13 +531,40 @@ fn transfer_thread(
                 if stopping.load(Ordering::Relaxed) {
                     break;
                 }
-                let result = transfer(
-                    job.owner as _,
-                    job.action,
-                    &job.sources,
-                    job.destination.as_deref(),
-                );
-                if outputs.send(Output::Done(result)).is_ok() {
+                let output = match job {
+                    Job::Transfer {
+                        owner,
+                        action,
+                        sources,
+                        destination,
+                    } => Output::Done(transfer(
+                        owner as _,
+                        action,
+                        &sources,
+                        destination.as_deref(),
+                    )),
+                    Job::Collect {
+                        owner,
+                        tab,
+                        items,
+                        folder,
+                    } => Output::Collected {
+                        tab,
+                        moved: desktop_items::collect(items, &folder, &|path| {
+                            transfer(
+                                owner as _,
+                                shell::FileAction::Recycle,
+                                &[path.to_owned()],
+                                None,
+                            )
+                        }),
+                    },
+                    Job::GiveBack(items) => {
+                        Output::GaveBack(desktop_items::give_back(items, &shell::desktop()))
+                    }
+                    _ => continue,
+                };
+                if outputs.send(output).is_ok() {
                     unsafe {
                         PostMessageW(main as _, WAKE, 0, 0);
                     }

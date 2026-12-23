@@ -55,6 +55,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.102 | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
 | 2.3.102 | Fehler melden | Öffnet ein vorbereitetes Formular bei GitHub, nur mit Programm- und Windows-Version. Meldungen gehen an diese Fassung | Es gab keinen Weg aus dem Programm heraus | nur zum Teil, Links gehören zu dieser Fassung |
 | nächste | Bedienung | Vorgeschlagene Namen für neue Listen, Ordner, Layouts und Papierkorb-Panels sind übersetzt | Sie waren immer englisch | ja, noch ohne Zweig |
+| nächste | Desktop | Was man vom Desktop in ein Panel zieht, verschwindet vom Desktop und kehrt beim Entfernen zurück. Mit `Strg` bleibt es wie im Original | Das Original kopiert oder verweist nur, der Desktop wird nicht leerer | ja, noch ohne Zweig |
+| nächste | Angeheftete Listen | Ein umbenannter Eintrag bleibt in der Liste | Er verschwand aus der Liste | ja, noch ohne Zweig |
 | nächste | Darstellung | Jedes Panel kann ein eigenes Hintergrundbild haben: Ausschnitt, gestreckt oder gekachelt, mit Regler zum Abdunkeln. Ältere Versionen behalten die Einstellung und zeigen die Farbe | Panels auf einen Blick unterscheiden | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.

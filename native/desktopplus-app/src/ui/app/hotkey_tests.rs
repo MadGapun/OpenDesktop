@@ -78,6 +78,7 @@ impl Windows {
             smoke_errors: Vec::new(),
             settling: Default::default(),
             displays_changing: false,
+            kept_items: HashSet::new(),
         };
         for (hwnd, is_hidden) in [(visible, false), (hidden, true)] {
             let mut panel = Panel {

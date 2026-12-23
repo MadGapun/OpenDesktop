@@ -73,17 +73,7 @@ pub fn run(
             }
         }
     }
-    // A panel would lose its folder if sorting moved it.
-    let shown: Vec<_> = settings
-        .windows
-        .iter()
-        .flat_map(|panel| panel.tabs.as_deref().unwrap_or_default())
-        .filter(|tab| !tab.pinned())
-        .flat_map(|tab| [&tab.folder_path, &tab.default_folder_path])
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .chain(storages.iter().cloned())
-        .collect();
+    let shown = shown_folders(settings);
     let mut plan = Vec::new();
     let mut reserved = HashSet::new();
     let mut links: HashMap<PathBuf, HashMap<String, PathBuf>> = HashMap::new();
@@ -317,6 +307,19 @@ pub fn run(
     }
     Ok(report)
 }
+/// A panel would lose its folder if one of these moved.
+pub fn shown_folders(settings: &Settings) -> Vec<PathBuf> {
+    settings
+        .windows
+        .iter()
+        .flat_map(|panel| panel.tabs.as_deref().unwrap_or_default())
+        .filter(|tab| !tab.pinned())
+        .flat_map(|tab| [&tab.folder_path, &tab.default_folder_path])
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .chain(settings.storages())
+        .collect()
+}
 /// Resolve a sample name using exactly the same enabled rules as a real sort.
 pub fn matching_rule<'a>(
     rules: &'a [SortRule],
@@ -370,7 +373,7 @@ fn resolve<'a>(rules: &[&'a SortRule], path: &Path, directory: bool) -> Option<&
         })
 }
 /// Whether a folder is `parent` or lies inside it, in any spelling.
-fn contains(parent: &Path, folder: &Path) -> bool {
+pub fn contains(parent: &Path, folder: &Path) -> bool {
     let mut folder = folder.components();
     parent.components().all(|part| {
         folder.next().is_some_and(|other| {
@@ -407,7 +410,7 @@ fn sanitize(name: &str) -> String {
         value.into()
     }
 }
-fn unique(folder: &Path, name: &std::ffi::OsStr, reserved: &mut HashSet<String>) -> PathBuf {
+pub fn unique(folder: &Path, name: &std::ffi::OsStr, reserved: &mut HashSet<String>) -> PathBuf {
     let original = Path::new(name);
     let stem = original.file_stem().unwrap_or(name).to_string_lossy();
     let extension = original

@@ -4,6 +4,7 @@ mod behavior;
 mod displays;
 mod files;
 mod first_panel;
+mod from_desktop;
 mod help;
 mod preferences;
 mod rules;
@@ -12,10 +13,12 @@ mod updates;
 use crate::{
     backup,
     config::Store,
+    desktop_items,
     model::{Layout, Panel, Settings, Tab},
     worker::{Job, Output, Worker},
 };
 use dialog::Field;
+pub use from_desktop::return_desktop_items;
 use std::{
     collections::HashSet,
     path::Path,
@@ -68,6 +71,8 @@ struct App {
     smoke_errors: Vec<String>,
     settling: crate::settle::Settling,
     displays_changing: bool,
+    /// Items from the desktop that the lists showed last.
+    kept_items: HashSet<PathBuf>,
 }
 
 fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
@@ -369,7 +374,9 @@ pub fn run(
             smoke_errors: Vec::new(),
             settling: Default::default(),
             displays_changing: false,
+            kept_items: HashSet::new(),
         };
+        app.return_forgotten_items();
         app.use_displays();
         for folder in app.settings.continue_storage() {
             // An unreachable drive must not prevent the start.
@@ -428,6 +435,7 @@ pub fn run(
                 }
             }
             app.outputs();
+            app.return_dropped_items();
             app.update_results();
         }
         app.capture_geometry();
@@ -891,6 +899,14 @@ impl App {
                 folders.push(desktop);
             }
         }
+        // Notices when an item is dragged out of a list.
+        for item in desktop_items::listed(&self.settings) {
+            if let Some(folder) = item.parent() {
+                if seen.insert(folder.to_string_lossy().to_lowercase()) {
+                    folders.push(folder.to_owned());
+                }
+            }
+        }
         let _ = self.worker.sender.send(Job::Configure(folders));
     }
     fn refresh(&mut self, hwnd: usize) {
@@ -1326,6 +1342,7 @@ impl App {
                     }
                 }
                 Output::Changed(paths) => {
+                    self.forget_moved_items(&paths);
                     if self.settings.desktop_auto_sort.auto_sort_enabled && self.smoke.is_none() {
                         let desktop = shell::desktop();
                         let now = Instant::now();
@@ -1446,6 +1463,8 @@ impl App {
                         self.refresh(hwnd);
                     }
                 }
+                Output::Collected { tab, moved } => self.collected(&tab, moved),
+                Output::GaveBack(moved) => self.gave_back(moved),
                 Output::Sorted(result) => {
                     self.sorting = false;
                     sort_rules::busy(control(self.main, dashboard::form_id(AUTO_SORT)), false);
@@ -1994,6 +2013,10 @@ impl App {
                 if matches!(kind.as_str(), "Folder" | "List" | "RecycleBin") {
                     items.extend([(0, ""), (EMPTY_PANEL, empty_panel::caption(kind))]);
                 }
+                if !self.selected_kept_items(hwnd).is_empty() {
+                    let after = items.iter().position(|(id, _)| *id == DELETE).unwrap();
+                    items.insert(after + 1, (PUT_BACK, "Put back on the desktop"));
+                }
             }
         }
         if let Some(command) = popup(
@@ -2308,6 +2331,8 @@ impl App {
                     ) {
                         let target = files::renamed(path, &values[0])?;
                         fs_rename(path, &target)?;
+                        desktop_items::relink(&mut self.settings, &[(path.clone(), target)]);
+                        self.changed();
                         self.refresh(hwnd);
                     }
                 }
@@ -2476,6 +2501,7 @@ impl App {
             AUTO_SORT => self.open_preference(AUTO_SORT)?,
             SORT_NOW => self.sort_desktop()?,
             GUIDE => self.open_guide(hwnd)?,
+            PUT_BACK => self.put_back(hwnd),
             _ => {}
         }
         Ok(())
@@ -2494,6 +2520,14 @@ impl App {
         let Some(index) = self.panel_index(hwnd) else {
             return Ok(());
         };
+        let files = if copy {
+            files
+        } else {
+            self.take_from_desktop(hwnd, index, files, shift, folder.as_deref())
+        };
+        if files.is_empty() {
+            return Ok(());
+        }
         let tab = self.settings.windows[index].active_mut();
         if folder.is_none() && tab.pinned() {
             for file in files {
