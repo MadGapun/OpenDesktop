@@ -1155,6 +1155,11 @@ switch ($Suite) {
         Wait-For { Same $own $ownHash } "shortcut dragged back"
         Wait-For { (Rows "Programme") -eq 0 } "list after dragging back"
         Check (-not (Test-Path -LiteralPath (Join-Path $kept "Eigenes.lnk"))) "dragging it back to the desktop removes it from the list"
+        Drag-Icon "Eigenes" "Programme"
+        Wait-For { (Rows "Programme") -eq 1 -and -not (Test-Path -LiteralPath $own) } "shortcut in the list again"
+        Select-First "Programme"; Panel-Command "Programme" 240
+        Wait-For { (Same $own $ownHash) -and (Rows "Programme") -eq 0 } "command to put it back"
+        Check $true "the menu puts it back on the desktop"
 
         Drag-Icon "Br${ae}f" "Ablage"
         Wait-For { -not (Test-Path -LiteralPath $letter) } "file leaves the desktop"
@@ -1194,7 +1199,7 @@ switch ($Suite) {
         }
         $process = Start-Process -FilePath $Executable -ArgumentList "--configure-startup", "return-desktop-items" -PassThru -Wait
         Check ($process.ExitCode -eq 0 -and (Same (Join-Path $desktop "Gelistet.lnk") $listedHash)) "uninstalling returns the items to the desktop"
-        Check (@(Get-ChildItem -LiteralPath $kept -Force).Count -eq 0) "nothing is left behind"
+        Check (-not (Test-Path -LiteralPath $kept)) "nothing is left behind"
     }
     "Soak" {
         Reset-Data
