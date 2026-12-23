@@ -1420,6 +1420,20 @@ unsafe extern "system" fn search_proc(
     }
     result
 }
+/// Scroll bars drawn by Windows, matching light and dark colors.
+pub(super) fn theme_scrollbars(control: HWND) {
+    let light = with_palette(control, |p| {
+        (p.background & 255) + ((p.background >> 8) & 255) + ((p.background >> 16) & 255) >= 384
+    });
+    let name = if light {
+        "Explorer"
+    } else {
+        "DarkMode_Explorer"
+    };
+    unsafe {
+        SetWindowTheme(control, wide(name).as_ptr(), null());
+    }
+}
 pub(super) fn setup_list(list: HWND, parent: HWND, main: bool) {
     unsafe {
         SetWindowTheme(list, wide("DarkMode_Explorer").as_ptr(), null());

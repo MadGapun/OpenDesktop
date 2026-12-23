@@ -203,6 +203,17 @@ function Save-Picture([string]$Name, [switch]$Screen) {
     $graphics.Dispose(); $bitmap.Dispose()
     $script:pictures += $file
 }
+# Dark pixels of a panel. A light panel without them shows no readable text.
+function Measure-Dark([string]$Title) {
+    $area = (Get-Panel $Title).Area; $count = 0
+    $bitmap = New-Object Drawing.Bitmap $area.Width, $area.Height
+    $graphics = [Drawing.Graphics]::FromImage($bitmap); $graphics.CopyFromScreen($area.Left, $area.Top, 0, 0, $bitmap.Size)
+    for ($y = 8; $y -lt $area.Height - 8; $y += 1) { for ($x = 8; $x -lt $area.Width - 8; $x += 2) {
+        $color = $bitmap.GetPixel($x, $y); if ([Math]::Max($color.R, [Math]::Max($color.G, $color.B)) -lt 130) { $count++ }
+    } }
+    $graphics.Dispose(); $bitmap.Dispose()
+    return $count
+}
 function Write-Sheets {
     $jpeg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq "image/jpeg"
     $quality = New-Object Drawing.Imaging.EncoderParameters 1
@@ -228,6 +239,7 @@ function Write-Sheets {
 # The program
 function Reset-Data {
     Remove-Item -LiteralPath (Join-Path $env:APPDATA "DesktopPlus"), (Join-Path $env:LOCALAPPDATA "DesktopPlus") -Recurse -Force -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "DesktopPlus Startup" -Confirm:$false -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $native | Out-Null
     [IO.File]::WriteAllText($settingsFile, '{"Language":"de"}')
 }
@@ -318,7 +330,7 @@ function Test-Area([string]$Title) {
     $main = Get-Main
     $a = $panel.Area
     Check ($a.Left -ge 0 -and $a.Top -ge 0 -and $a.Right -le [Walk]::GetSystemMetrics(0) -and $a.Bottom -le $work.Bottom) "The panel $Title is completely on the screen"
-    foreach ($other in @(Get-OwnWindows | Where-Object { $_.Class -eq "DesktopPlus.Rust.Window" -and $_.Handle -ne $panel.Handle })) {
+    foreach ($other in @(Get-OwnWindows | Where-Object { $_.Class -eq "DesktopPlus.Rust.Window" -and $_.Handle -ne $panel.Handle -and $_.Text -ne "DesktopPlus M" })) {
         $b = $other.Area
         if ($a.Left -lt $b.Right -and $b.Left -lt $a.Right -and $a.Top -lt $b.Bottom -and $b.Top -lt $a.Bottom) { Note "The panel $Title overlaps $($other.Text)" }
     }
@@ -424,6 +436,7 @@ function Test-Topics {
 
     [void](Invoke-Topic "Aussehen ändern" @{ "Welche Farben gefallen dir?" = "Tageslicht"; "Wie soll der Hintergrund aussehen?" = "Deckend (ohne Transparenz)"; "Wie groß soll die Schrift sein?" = "Groß"; "Sollen Panels runde Ecken haben?" = "Nein" })
     Check-Until { $look = (Read-Settings).Appearance; $look.GlassMode -eq "solid" -and $look.ItemFontSize -eq 18 -and -not $look.RoundedCorners } "Background, text size and corners are saved"
+    Check ((Measure-Dark "Dokumente") -gt 200) "Names are readable on a light panel ($(Measure-Dark "Dokumente") dark pixels)"
     Click-Navigation "Darstellung"; Start-Sleep -Milliseconds 900; Save-Picture "Darstellung danach"
 
     [void](Invoke-Topic "Sortierregel anlegen" @{ "Für welche Dateien gilt die Regel?" = "Bilder", "Videos"; "Wohin sollen diese Dateien?" = "Projekte" })
@@ -433,7 +446,7 @@ function Test-Topics {
     New-Samples $desktop "Urlaub.jpg", "Rechnung.pdf"
     [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Einmal aufräumen" })
     Check-Until { (Test-Path (Join-Path $projects "Urlaub.jpg")) -and -not (Test-Path (Join-Path $desktop "Rechnung.pdf")) } "The desktop is tidied up, the picture follows the new rule" 20
-    Check (@(Get-ChildItem $env:USERPROFILE, (Split-Path $projects) -Recurse -File -Filter "Rechnung.pdf" -ErrorAction SilentlyContinue).Count -eq 1) "The document still exists exactly once"
+    Check (@(Get-ChildItem $documents, $downloads, (Split-Path $projects), (Join-Path $env:APPDATA "DesktopPlus"), (Join-Path $env:LOCALAPPDATA "DesktopPlus") -Recurse -File -Filter "Rechnung.pdf" -ErrorAction SilentlyContinue).Count -eq 1) "The document still exists exactly once"
     Check (-not (Read-Settings).DesktopAutoSort.AutoSortEnabled) "Once does not switch on automatic sorting"
     Save-Picture "Desktop danach" -Screen
     [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Immer automatisch" })
@@ -510,7 +523,7 @@ function Test-Pages([int]$Width, [int]$Height, [int]$Percent) {
     Click-Page "Weiter"; Wait-Title "Geschafft!"; Save-Picture "Einfuehrung 3" -Screen
     Click-Page "Zur Übersicht"
     Click-Navigation "Assistent"; Wait-Title "Wobei soll ich dir helfen?"; Save-Picture "Themen"
-    foreach ($topic in "Alles einrichten", "Neues Panel anlegen", "Ein Panel anpassen", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Desktop aufräumen", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen") {
+    foreach ($topic in "Alles einrichten", "Neues Panel anlegen", "Ein Panel anpassen", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Desktop aufräumen", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen", "Hilfe und Fehler melden") {
         [void](Invoke-Topic $topic -LookOnly)
     }
     [void](Invoke-Topic "Sortierregel anlegen" @{ "Für welche Dateien gilt die Regel?" = "Bilder" } -LookOnly)

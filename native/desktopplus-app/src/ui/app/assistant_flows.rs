@@ -1007,7 +1007,13 @@ fn menu(settings: &Settings) -> Question {
 }
 
 /// Finds free places for new panels, column by column from the right edge.
-fn free_places(work: RECT, size: (i32, i32), gap: i32, taken: &[RECT], count: usize) -> Vec<RECT> {
+pub(super) fn free_places(
+    work: RECT,
+    size: (i32, i32),
+    gap: i32,
+    taken: &[RECT],
+    count: usize,
+) -> Vec<RECT> {
     let (width, height) = (
         size.0.min(work.right - work.left - 2 * gap),
         size.1.min(work.bottom - work.top - 2 * gap),
@@ -1046,7 +1052,7 @@ fn free_places(work: RECT, size: (i32, i32), gap: i32, taken: &[RECT], count: us
     }
     result
 }
-fn overlaps(a: RECT, b: RECT) -> bool {
+pub(super) fn overlaps(a: RECT, b: RECT) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 

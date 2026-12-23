@@ -205,7 +205,8 @@ fn places(hwnd: HWND, page: &Page, first: usize) -> Places {
     } else if compact {
         58
     } else {
-        72
+        // Two lines of explanation, also with a larger font.
+        76
     };
     let gap = if compact { 7 } else { 12 };
     let content = if compact { 104 } else { 142 };
@@ -254,7 +255,14 @@ fn arrange(hwnd: HWND) {
     let body = (place.width - 48).max(1);
     let title = if compact { 20 } else { 52 };
     move_control(hwnd, TITLE, 24, title, body, 40);
-    move_control(hwnd, SUBTITLE, 25, title + 40, body - 1, 42);
+    move_control(
+        hwnd,
+        SUBTITLE,
+        25,
+        title + 40,
+        body - 1,
+        if compact { 42 } else { 50 },
+    );
     move_control(hwnd, WHY, 42, place.why + 8, body - 30, 62);
     set_text(control(hwnd, TITLE), &page.title);
     set_text(control(hwnd, SUBTITLE), &page.hint);

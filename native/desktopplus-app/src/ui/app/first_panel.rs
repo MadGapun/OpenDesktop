@@ -1,8 +1,47 @@
 //! Connects the introduction page with real panels and settings.
+use super::assistant_flows::{free_places, overlaps};
 use super::*;
 use introduction::{Action, Step};
 
 const FINISHED: &str = "IntroductionDone";
+
+/// Moves a panel away from the ones that are already there. If the screen is
+/// full, it lies slightly shifted on top so that all titles stay in reach.
+fn clear_place(panel: RECT, window: RECT, work: RECT, gap: i32, taken: &[RECT]) -> RECT {
+    let covered = |place: RECT| taken.iter().any(|other| overlaps(place, *other));
+    if !covered(panel) {
+        return panel;
+    }
+    let size = (panel.right - panel.left, panel.bottom - panel.top);
+    // Best right below an earlier panel, then anywhere else.
+    for other in taken {
+        let place = RECT {
+            top: other.bottom + gap,
+            bottom: other.bottom + gap + size.1,
+            ..panel
+        };
+        if place.bottom <= work.bottom && !covered(place) {
+            return place;
+        }
+    }
+    let mut full = taken.to_vec();
+    full.push(window);
+    for others in [&full[..], taken] {
+        let place = free_places(work, size, gap, others, 1)[0];
+        if !covered(place) {
+            return place;
+        }
+    }
+    let shift = (taken.len() as i32 % 8) * 3 * gap;
+    let left = (panel.left - shift).max(work.left);
+    let top = (panel.top + shift).min(work.bottom - size.1).max(work.top);
+    RECT {
+        left,
+        top,
+        right: left + size.0,
+        bottom: top + size.1,
+    }
+}
 
 #[cfg(test)]
 #[path = "first_panel_tests.rs"]
@@ -252,7 +291,18 @@ impl App {
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
             }
-            panel
+            // A further panel must not cover the earlier ones.
+            let taken: Vec<_> = self
+                .windows
+                .keys()
+                .filter(|hwnd| IsWindowVisible(**hwnd as _) != 0)
+                .map(|hwnd| {
+                    let mut area = RECT::default();
+                    GetWindowRect(*hwnd as _, &mut area);
+                    area
+                })
+                .collect();
+            clear_place(panel, window, info.rcWork, s(12), &taken)
         }
     }
 }

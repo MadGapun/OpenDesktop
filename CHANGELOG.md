@@ -21,6 +21,9 @@ All notable changes to this project will be documented in this file.
 - Open the main window in the size that fits the scaling of the screen, and never larger than the room beside the taskbar. On small screens "Next" lay below it. (#66)
 - Go on with every click on "Next" in the assistant, however quickly it follows. A double click never confirms the summary. (#67)
 - Show the texts of the assistant completely in narrow windows. (#68)
+- Keep the text of panels readable after switching from glass to a solid background. With light colors it disappeared. (#75)
+- Give another panel created in the introduction a free place. It covered the first one. (#76)
+- Match the scroll bars of the settings pages to light colors. (#77)
 
 ## [2.3.101] - 2026-12-23
 

@@ -147,6 +147,7 @@ pub fn embed(owner: HWND, settings: &AutoSort) -> Result<HWND, String> {
             SendMessageW(list, LVM_INSERTCOLUMNW, index, &column as *const _ as isize);
         }
         chrome::setup_list(list, hwnd, false);
+        chrome::theme_scrollbars(list);
         child(
             hwnd,
             "STATIC",
@@ -398,6 +399,7 @@ pub fn restyle(hwnd: HWND) {
     }
     chrome::restyle(hwnd);
     theme_list(control(hwnd, LIST));
+    chrome::theme_scrollbars(control(hwnd, LIST));
     unsafe {
         let images = ImageList_Create(1, chrome::scale(hwnd, 34), ILC_COLOR32, 1, 0);
         SendMessageW(

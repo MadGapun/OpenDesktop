@@ -152,6 +152,7 @@ pub fn restyle(hwnd: HWND) {
     }
     chrome::restyle(hwnd);
     chrome::restyle(control(hwnd, BODY));
+    chrome::theme_scrollbars(control(hwnd, BODY));
     layout_form(hwnd);
 }
 pub fn relabel(hwnd: HWND) {
@@ -348,7 +349,7 @@ fn create_controls(hwnd: HWND, data: &State<'_>) {
             instance,
             null(),
         );
-        SetWindowTheme(body, wide("DarkMode_Explorer").as_ptr(), null());
+        chrome::theme_scrollbars(body);
         scrollbars::attach_form(body);
         if data.embedded.is_none() {
             for (index, (name, _)) in data.pages.iter().enumerate() {
