@@ -553,3 +553,77 @@ fn clicking_search_does_not_request_dismissal_but_escape_does() {
     }));
     EVENTS.with(|events| events.borrow_mut().clear());
 }
+
+#[test]
+fn shortcuts_accept_german_key_names() {
+    assert_eq!(hotkey("Strg + Alt + P"), hotkey("Ctrl + Alt + P"));
+    assert_eq!(hotkey("strg+umschalt+f5"), hotkey("Ctrl + Shift + F5"));
+    assert!(hotkey("Strg + Umschalt").is_none());
+}
+
+#[test]
+fn search_with_text_stays_open_until_it_is_closed_on_purpose() {
+    let windows = Windows::new();
+    let edit = child(windows.visible, "EDIT", "", SEARCH, ES_AUTOHSCROLL as u32);
+    chrome::setup_search(edit);
+    let closes = |query: &str, message: u32, key: usize| {
+        set_text(edit, query);
+        EVENTS.with(|events| events.borrow_mut().clear());
+        unsafe {
+            SendMessageW(edit, message, key, 0);
+        }
+        EVENTS.with(|events| {
+            events
+                .borrow_mut()
+                .drain(..)
+                .any(|event| matches!(event, Event::SearchVisibility(_, false)))
+        })
+    };
+    assert!(closes("", WM_KILLFOCUS, 0));
+    assert!(!closes("notes", WM_KILLFOCUS, 0));
+    assert!(closes("notes", WM_KEYDOWN, VK_ESCAPE as usize));
+}
+
+#[test]
+fn backups_show_local_time_and_a_translated_reason() {
+    let seconds = 1_766_440_800;
+    let shown = time_text(seconds);
+    assert!(!shown.contains(&seconds.to_string()), "{shown}");
+    assert!(shown.contains("25") && shown.contains(':'), "{shown}");
+    assert_ne!(shown, time_text(seconds + 3600));
+}
+
+#[test]
+fn a_saved_layout_can_be_deleted_after_a_question() {
+    unsafe extern "system" fn answer(owner: HWND, _: u32, timer: usize, _: u32) {
+        unsafe {
+            let question = GetLastActivePopup(owner);
+            if question != owner {
+                KillTimer(owner, timer);
+                PostMessageW(question, WM_COMMAND, IDYES as usize, 0);
+            } else {
+                PostMessageW(owner, WM_KEYDOWN, VK_UP as usize, 0);
+                PostMessageW(owner, WM_KEYDOWN, VK_RETURN as usize, 0);
+            }
+        }
+    }
+    let mut windows = Windows::new();
+    for name in ["Work", "Home"] {
+        windows.app.settings.layouts.push(Layout {
+            name: name.into(),
+            ..Layout::default()
+        });
+    }
+    unsafe {
+        SetTimer(windows.app.main, 9901, 200, Some(answer));
+    }
+    windows.app.layouts().unwrap();
+    let names: Vec<_> = windows
+        .app
+        .settings
+        .layouts
+        .iter()
+        .map(|layout| layout.name.as_str())
+        .collect();
+    assert_eq!(names, ["Work"]);
+}

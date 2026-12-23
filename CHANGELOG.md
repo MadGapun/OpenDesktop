@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Delete saved layouts, from the Layouts menu. (#49)
+
 ### Changed
 
 - Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there. (#19)
@@ -30,6 +34,10 @@ All notable changes to this project will be documented in this file.
 - Remove files left behind by earlier updates. The previous program and the newest update files stay. (#37)
 - Ask Windows to warn before it deletes for good where no Recycle Bin exists. (#38)
 - Never use folder names reserved by Windows, such as COM2, as a sort target. (#40)
+- Show the view menu, small dialogs, backup questions and backup reasons in the selected language. (#46)
+- Show date and time in the Backups menu instead of a number. (#47)
+- Keep the search opened with Ctrl+F or by pointing at its button open while it contains text. The results disappeared before they could be clicked. Escape, Ctrl+F or a click on the title bar closes it. (#48)
+- Accept the German key names Strg and Umschalt in shortcuts. (#50)
 
 ## [2.3.100] - 2026-12-22
 

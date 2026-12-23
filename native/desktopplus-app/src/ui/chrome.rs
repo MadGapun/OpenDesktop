@@ -1236,6 +1236,10 @@ fn search_contains(hwnd: HWND, point: POINT) -> bool {
             ) != 0
         }
 }
+/// A search with text stays open, so that its results can be reached.
+fn search_in_use(hwnd: HWND) -> bool {
+    !text(control(hwnd, SEARCH)).trim().is_empty()
+}
 pub(super) fn search_mouse_leave(hwnd: HWND) {
     let opened = VIEWS.with(|views| {
         views
@@ -1253,7 +1257,7 @@ pub(super) fn search_mouse_leave(hwnd: HWND) {
         }
         ScreenToClient(hwnd, &mut point);
     }
-    if !search_contains(hwnd, point) {
+    if !search_contains(hwnd, point) && !search_in_use(hwnd) {
         emit(Event::SearchVisibility(hwnd as usize, false));
     }
 }
@@ -1374,7 +1378,7 @@ unsafe extern "system" fn search_proc(
     }
     if matches!(message, WM_SETFOCUS | WM_KILLFOCUS) {
         invalidate_header(unsafe { GetParent(hwnd) });
-        if message == WM_KILLFOCUS {
+        if message == WM_KILLFOCUS && !search_in_use(unsafe { GetParent(hwnd) }) {
             emit(Event::SearchVisibility(
                 unsafe { GetParent(hwnd) } as usize,
                 false,

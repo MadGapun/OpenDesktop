@@ -96,6 +96,126 @@ pub fn configure(code: &str, directory: &Path) {
             ),
             ("Other", "Sonstige", "Citi"),
             ("Rule: Shortcuts", "Verknüpfungen", "Īsceļi"),
+            ("Details", "Details", "Detaļas"),
+            ("Icons", "Symbole", "Ikonas"),
+            ("Photos", "Fotos", "Fotoattēli"),
+            ("Rename item", "Element umbenennen", "Pārdēvēt vienumu"),
+            ("Folder name", "Ordnername", "Mapes nosaukums"),
+            ("Save layout", "Layout speichern", "Saglabāt izkārtojumu"),
+            ("My layout", "Mein Layout", "Mans izkārtojums"),
+            ("Delete a layout…", "Layout löschen …", "Dzēst izkārtojumu…"),
+            (
+                "Delete the saved layout \"{name}\"? Your panels and files stay as they are.",
+                "Gespeichertes Layout „{name}“ löschen? Deine Panels und Dateien bleiben, wie sie sind.",
+                "Vai dzēst saglabāto izkārtojumu “{name}”? Paneļi un faili netiks mainīti.",
+            ),
+            ("Backup", "Backup", "Dublējums"),
+            (
+                "Unreadable backup",
+                "Nicht lesbares Backup",
+                "Nelasāms dublējums",
+            ),
+            (
+                "Creating backup",
+                "Backup wird erstellt",
+                "Tiek veidots dublējums",
+            ),
+            (
+                "Loading backups",
+                "Backups werden geladen",
+                "Tiek ielādēti dublējumi",
+            ),
+            (
+                "Restoring backup",
+                "Backup wird wiederhergestellt",
+                "Tiek atjaunots dublējums",
+            ),
+            (
+                "Deleting backup",
+                "Backup wird gelöscht",
+                "Tiek dzēsts dublējums",
+            ),
+            ("Please wait…", "Bitte warten …", "Lūdzu, uzgaidiet…"),
+            (
+                "Restore this layout and its recorded file moves? A safety backup will be created first.",
+                "Diesen Stand wiederherstellen und die aufgezeichneten Dateien zurücklegen? Vorher wird ein Sicherheits-Backup angelegt.",
+                "Vai atjaunot šo stāvokli un reģistrētās failu pārvietošanas? Vispirms tiks izveidots drošības dublējums.",
+            ),
+            (
+                "Delete this backup? Your files will not be deleted.",
+                "Dieses Backup löschen? Deine Dateien werden nicht gelöscht.",
+                "Vai dzēst šo dublējumu? Jūsu faili netiks dzēsti.",
+            ),
+            (
+                "Before restore",
+                "Vor dem Wiederherstellen",
+                "Pirms atjaunošanas",
+            ),
+            (
+                "Before removing panel",
+                "Vor dem Entfernen eines Panels",
+                "Pirms paneļa noņemšanas",
+            ),
+            (
+                "Before changing tabs",
+                "Vor dem Ändern der Tabs",
+                "Pirms ciļņu maiņas",
+            ),
+            (
+                "Before applying layout",
+                "Vor dem Laden eines Layouts",
+                "Pirms izkārtojuma lietošanas",
+            ),
+            (
+                "Before uninstall restore",
+                "Vor dem Wiederherstellen bei der Deinstallation",
+                "Pirms atjaunošanas atinstalējot",
+            ),
+            (
+                "Restore before uninstall",
+                "Vor der Deinstallation wiederherstellen",
+                "Atjaunot pirms atinstalēšanas",
+            ),
+            (
+                "Imported backup",
+                "Importiertes Backup",
+                "Importēts dublējums",
+            ),
+            (
+                "Sorting desktop…",
+                "Desktop wird sortiert …",
+                "Tiek kārtota darbvirsma…",
+            ),
+            (
+                "Sorted {count} items; saved {duplicates} duplicate shortcuts; {errors} errors.",
+                "{count} Elemente sortiert, {duplicates} doppelte Verknüpfungen gesichert, {errors} Fehler.",
+                "Sakārtoti {count} vienumi; saglabāti {duplicates} dublēti īsceļi; {errors} kļūdas.",
+            ),
+            (
+                "Shortcut already in use: {value}",
+                "Tastenkürzel wird schon verwendet: {value}",
+                "Īsinājumtaustiņš jau tiek izmantots: {value}",
+            ),
+            (
+                "Invalid shortcut: {value}",
+                "Ungültiges Tastenkürzel: {value}",
+                "Nederīgs īsinājumtaustiņš: {value}",
+            ),
+            (
+                "Enter a valid folder name.",
+                "Bitte einen gültigen Ordnernamen eingeben.",
+                "Ievadiet derīgu mapes nosaukumu.",
+            ),
+            (
+                "Enter a valid filename.",
+                "Bitte einen gültigen Dateinamen eingeben.",
+                "Ievadiet derīgu faila nosaukumu.",
+            ),
+            (
+                "An item with that name already exists.",
+                "Ein Element mit diesem Namen gibt es schon.",
+                "Vienums ar šādu nosaukumu jau pastāv.",
+            ),
             ("Appearance", "Darstellung", "Izskats"),
             ("Design studio", "Design-Studio", "Dizaina studija"),
             (
@@ -364,7 +484,7 @@ pub fn configure(code: &str, directory: &Path) {
             ),
             (
                 "Use a shortcut such as Ctrl + Alt + H.",
-                "Bitte ein Tastenkürzel wie Ctrl + Alt + H verwenden.",
+                "Bitte ein Tastenkürzel wie Strg + Alt + H verwenden.",
                 "Izmantojiet īsinājumtaustiņu, piemēram, Ctrl + Alt + H.",
             ),
             ("Language", "Sprache", "Valoda"),
@@ -968,6 +1088,34 @@ mod tests {
                     );
                 }
             });
+        }
+        configure("en", &directory);
+    }
+    #[test]
+    fn dialogs_backups_and_views_are_translated() {
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        for code in ["de", "lv"] {
+            configure(code, &directory);
+            for source in [
+                "Icons",
+                "Photos",
+                "Rename item",
+                "Folder name",
+                "Save layout",
+                "Restore this layout and its recorded file moves? A safety backup will be created first.",
+                "Delete this backup? Your files will not be deleted.",
+                "Restore before uninstall",
+                "Sorting desktop…",
+                crate::backup::BEFORE_SORT,
+                crate::backup::MANUAL,
+                "Before removing panel",
+                "Before changing tabs",
+                "Before applying layout",
+                "Before restore",
+                "Before uninstall restore",
+            ] {
+                assert_ne!(text(source), source, "{code}");
+            }
         }
         configure("en", &directory);
     }
