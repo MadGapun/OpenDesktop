@@ -1122,6 +1122,10 @@ unsafe extern "system" fn list_proc(
             VK_F2 => Some(RENAME),
             VK_F5 => Some(REFRESH),
             VK_BACK => Some(UP),
+            VK_ESCAPE if chrome::panel(parent as _) => {
+                emit(Event::SearchVisibility(parent, false));
+                None
+            }
             0x43 if ctrl => Some(COPY),
             0x58 if ctrl => Some(CUT),
             0x56 if ctrl => Some(PASTE),

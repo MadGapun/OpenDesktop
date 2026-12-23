@@ -973,7 +973,7 @@
     "Loc.BackupsDelete": "Delete backup",
     "Loc.InputDialogOk": "OK",
     "Loc.GeneralCurrentVersion": "Instalētā versija: {0}",
-    "Loc.BackupsTypeAutoSort": "Before auto-sort",
+    "Loc.BackupsTypeAutoSort": "Pirms automātiskās kārtošanas",
     "Loc.BackupRestoreContainsApp": "Application files of the backed up version",
     "Loc.ThemesTitle": "Priekšiestatījumu izvēle",
     "Loc.ShortcutRenameSelection": "Pārdēvēt atlasīto vienumu.",
