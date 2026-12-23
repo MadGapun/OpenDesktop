@@ -32,6 +32,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Dateibefehle | Kopieren ohne Auswahl lässt die Zwischenablage in Ruhe, reine Groß- und Kleinschreibung lässt sich ändern, Befehle ohne echten Ordner sind gesperrt | Kleine Fehler, durch Tests belegt | ja, noch ohne Zweig |
 | nächste | Sprache | Der erste Start nutzt die Sprache von Windows, wenn das Programm sie enthält | Das Original startet immer auf Englisch | ja, noch ohne Zweig |
 | nächste | Sortieren | Die Namen der mitgelieferten Regeln folgen der Sprache. Zielordner bleiben gleich | Sie waren immer englisch | ja, noch ohne Zweig |
+| nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
+| nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
 | nächste | Einstellungen | Eine beschädigte Einstellungsdatei wird durch den letzten guten Stand ersetzt, mit Hinweis | Das Programm startete nicht mehr | ja, noch ohne Zweig |
 
 „nächste“ meint die Version nach 2.3.100.

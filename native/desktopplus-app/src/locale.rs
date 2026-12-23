@@ -80,6 +80,63 @@ pub fn configure(code: &str, directory: &Path) {
                 "Atjaunināšana neizdevās:",
             ),
             (
+                "Use another version…",
+                "Andere Version verwenden …",
+                "Izmantot citu versiju…",
+            ),
+            (
+                "Use another version",
+                "Andere Version verwenden",
+                "Izmantot citu versiju",
+            ),
+            ("Version", "Version", "Versija"),
+            ("Install", "Installieren", "Instalēt"),
+            (
+                "{version} (saved on this computer)",
+                "{version} (auf diesem Rechner gesichert)",
+                "{version} (saglabāta šajā datorā)",
+            ),
+            (
+                "{version} (download from GitHub)",
+                "{version} (von GitHub laden)",
+                "{version} (lejupielādēt no GitHub)",
+            ),
+            (
+                "Installed: {version}. Your settings are kept.",
+                "Installiert: {version}. Deine Einstellungen bleiben erhalten.",
+                "Instalēta: {version}. Iestatījumi tiek saglabāti.",
+            ),
+            (
+                "Installed: {version}. GitHub cannot be reached, only saved versions are shown.",
+                "Installiert: {version}. GitHub ist nicht erreichbar, nur gesicherte Versionen.",
+                "Instalēta: {version}. GitHub nav sasniedzams, tikai saglabātās versijas.",
+            ),
+            (
+                "Install version {version} and restart DesktopPlus?",
+                "Version {version} installieren und DesktopPlus neu starten?",
+                "Instalēt versiju {version} un restartēt DesktopPlus?",
+            ),
+            (
+                "Automatic updates will be switched off so that this version stays. You can switch them on again under General.",
+                "Automatische Updates werden dabei ausgeschaltet, damit diese Version bleibt. Unter „Allgemein“ kannst du sie wieder einschalten.",
+                "Automātiskie atjauninājumi tiks izslēgti, lai šī versija paliktu. Tos var atkal ieslēgt sadaļā “Vispārīgi”.",
+            ),
+            (
+                "There is no other version yet.",
+                "Es gibt noch keine andere Version.",
+                "Citas versijas vēl nav.",
+            ),
+            (
+                "The versions could not be loaded from GitHub:",
+                "Die Versionen konnten nicht von GitHub geladen werden:",
+                "Versijas neizdevās ielādēt no GitHub:",
+            ),
+            (
+                "Version {version} did not start. The previous version and its settings were restored.",
+                "Version {version} ließ sich nicht starten. Die vorige Version und ihre Einstellungen sind wieder da.",
+                "Versija {version} nepalaidās. Iepriekšējā versija un tās iestatījumi ir atjaunoti.",
+            ),
+            (
                 "Automatic sorting is now off so that restored files stay on the desktop. You can switch it on again under Sort rules.",
                 "Das automatische Sortieren ist jetzt aus, damit die wiederhergestellten Dateien auf dem Desktop bleiben. Unter „Sortierregeln“ kannst du es wieder einschalten.",
                 "Automātiskā kārtošana tagad ir izslēgta, lai atjaunotie faili paliktu uz darbvirsmas. To var atkal ieslēgt kārtošanas kārtulās.",

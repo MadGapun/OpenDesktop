@@ -40,7 +40,7 @@ Uninstall DesktopPlus M in the Windows settings under **Apps**. If you used sort
 
 ## Privacy
 
-DesktopPlus M works on your computer. It only contacts GitHub to look for updates, and only if you turn that on or click **Check for updates now**.
+DesktopPlus M works on your computer. It only contacts GitHub to look for updates, and only if you turn that on or click **Check for updates now** or **Use another version…**.
 
 ## Help and contributions
 

@@ -40,7 +40,7 @@ Deinstalliere DesktopPlus M in den Windows-Einstellungen unter **Apps**. Hast du
 
 ## Datenschutz
 
-DesktopPlus M arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Updates auf, und nur, wenn du das einschaltest oder auf **Jetzt nach Updates suchen** klickst.
+DesktopPlus M arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für Updates auf, und nur, wenn du das einschaltest oder auf **Jetzt nach Updates suchen** oder **Andere Version verwenden …** klickst.
 
 ## Hilfe und Mitmachen
 

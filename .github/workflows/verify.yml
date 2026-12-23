@@ -49,6 +49,19 @@ jobs:
           New-Item -ItemType Directory -Force files/older, files/candidate, files/original-230, files/original-220 | Out-Null
           Copy-Item target/release/DesktopPlus.exe files/older/
 
+      - name: Build a newer version for going back
+        shell: pwsh
+        env:
+          DESKTOPPLUS_VERSION: "2.3.9999"
+        run: |
+          cargo build --locked --release -p desktopplus
+          New-Item -ItemType Directory -Force files/newer, files/published | Out-Null
+          Copy-Item target/release/DesktopPlus.exe files/newer/
+          # The first release of this edition stays available, see DEPLOYMENT.md.
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v2.3.100/DesktopPlus-2.3.100-win-x64-portable.zip" -OutFile published.zip
+          Expand-Archive published.zip published
+          Copy-Item published/DesktopPlus.exe files/published/
+
       - name: Build the candidate
         if: ${{ !inputs.published }}
         shell: pwsh
@@ -97,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -121,6 +134,7 @@ jobs:
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
             "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
             "Update" { $parameters.Executable = "files/older/DesktopPlus.exe" }
+            "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/published/DesktopPlus.exe" }
           }
           ./scripts/test-lifecycle.ps1 @parameters
 

@@ -104,6 +104,8 @@ The portable build contains the Rust `DesktopPlus.exe` and LICENSE. No .NET runt
 
 The native updater consumes the latest non-prerelease GitHub release from `MadGapun/OpenDesktop`. Publish `release-manifest.json`, `SHA256SUMS.txt` and `DesktopPlus-X.Y.Z-win-ARCH-portable.zip` together. The manifest must identify `Rust / Win32`, `Release`, the exact release version and the current runtime identifier. The ZIP must include a root-level native `DesktopPlus.exe`; older WPF releases, other architectures, invalid hashes, drafts and prereleases are rejected. The manifest currently describes one architecture per release, matching this build script. The updater replaces only the executable and does not run Inno Setup or change uninstall registration metadata. Installer changes or additional required files must be delivered through the installer. See [docs/TECHNICAL.md](docs/TECHNICAL.md) for scheduling, backups and recovery logs.
 
+The releases on GitHub are also the list of versions a person can go back to, so do not delete old ones. To withdraw a faulty version, mark its release as a pre-release: it disappears from updates and from the list, while its files stay available. The Verify workflow needs 2.3.100.
+
 The full GUI suites are optional and require an explicit request; building or distributing an artifact does not require clicking through all windows. When explicitly requested, `scripts/test-native-ui.ps1 -Executable artifacts/publish/win-x64/DesktopPlus.exe -Capture` uses isolated settings and temporary fixture files.
 
 ## Windows startup behavior

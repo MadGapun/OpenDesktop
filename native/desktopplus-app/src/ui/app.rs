@@ -328,6 +328,7 @@ pub fn run(
             ShowWindow(main, SW_SHOW);
             UpdateWindow(main);
         }
+        app.report_failed_update();
         if app.smoke.is_some() {
             SetTimer(main, SMOKE_TIMER, 30000, None);
         }

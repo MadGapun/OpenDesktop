@@ -4,7 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays.
+- Save the installed version with its settings before every update. The last three can be used again without internet.
+
 ### Changed
+
+- Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again.
 
 - Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there.
 - Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds.
