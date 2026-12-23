@@ -329,6 +329,44 @@ switch ($Suite) {
         Install $Installer
         Check ((Get-FileHash -LiteralPath $exe).Hash -ne $originalHash) "our setup replaces the original program"
         if ($ExpectedExecutable) { Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "setup and portable ZIP contain the same program" }
+        # Setup over a running program: first the original, then this version, which hides when it is closed.
+        Install $originalSetup
+        $hidden = Read-Settings; $hidden.CloseBehavior = "Minimize"
+        [IO.File]::WriteAllText($settingsFile, ($hidden | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding $false))
+        function Find-Running { Get-Process -Name DesktopPlus -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1 }
+        foreach ($name in "the running original", "the running program") {
+            $app = Find-Running
+            if (-not $app) { $app = Start-App $exe }
+            Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel before setup over $name"
+            Install $Installer
+            Check $app.HasExited "setup closes $name"
+            Wait-For { Find-Running } "start after setup over $name"
+            Check ((Find-Running).Id -ne $app.Id) "$name was replaced and started again"
+        }
+        $app = Find-Running; [void]$app.Handle
+        Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel of the restarted program"
+        $main = Get-Named $app.Id "DesktopPlus"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        Check (-not $app.HasExited) "closing the window still only hides the program"
+        # Windows asks every window before the end of a session and then announces it.
+        # The panel moves right before, so the new place has not been saved yet.
+        $panel = Get-Named $app.Id "Mein Panel $ae"
+        [void][DPLife]::SetWindowPos($panel, [IntPtr]::Zero, 345, 234, 0, 0, 0x15)
+        [void][DPLife]::Send($panel, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Milliseconds 200
+        foreach ($window in $main, $panel) { Check ([DPLife]::Send($window, 0x11, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]::Zero) "the program agrees to the end of the session" }
+        [void][DPLife]::Send($main, 0x16, [IntPtr]1, [IntPtr]::Zero)
+        $left = (Read-Settings).Windows[0].Left
+        Check ($left -eq 345) "the new place is saved before Windows goes on ($left)"
+        Check ($app.WaitForExit(15000)) "the program ends with the session"
+        # The same with an open dialog.
+        $app = Start-App $exe
+        Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel before the dialog"
+        [void][DPLife]::PostMessage((Get-Named $app.Id "Mein Panel $ae"), 0x111, [IntPtr]218, [IntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        [void][DPLife]::Send((Get-Named $app.Id "DesktopPlus"), 0x16, [IntPtr]1, [IntPtr]1)
+        Check ($app.WaitForExit(15000)) "the program ends although a dialog is open"
         $entries = Entries
         Check ($entries.Count -eq 1 -and $entries[0].DisplayVersion -eq $ExpectedVersion) "exactly one entry under Apps, version $ExpectedVersion"
         $app = Start-App $exe

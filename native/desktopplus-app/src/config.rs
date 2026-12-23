@@ -25,6 +25,7 @@ pub fn local_data() -> PathBuf {
         .join("DesktopPlus")
 }
 
+#[derive(Clone)]
 pub struct Store {
     pub path: PathBuf,
     pub data: PathBuf,

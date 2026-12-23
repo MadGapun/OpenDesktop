@@ -380,6 +380,7 @@ pub fn run(
         app.capture_geometry();
         if app.smoke.is_none() {
             let _ = app.store.save(&app.settings);
+            UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
             Shell_NotifyIconW(NIM_DELETE, &app.tray);
         }
         UnregisterHotKey(main, 1);
@@ -951,6 +952,9 @@ impl App {
         unsafe {
             SetTimer(self.main, SAVE_TIMER, 500, None);
         }
+        UNSAVED.with(|unsaved| {
+            *unsaved.borrow_mut() = Some((self.store.clone(), self.settings.clone()));
+        });
     }
     fn capture_geometry(&mut self) {
         for (hwnd, window) in &self.windows {
@@ -1711,6 +1715,10 @@ impl App {
                 }
             }
             Event::SearchVisibility(hwnd, open) => self.set_search_open(hwnd, open),
+            Event::EndSession => {
+                END_ACCEPTED.store(true, Ordering::Relaxed);
+                self.exiting = true;
+            }
             Event::Tab(hwnd, tab) => {
                 // Tab selection preserves the panel's temporary hover expansion.
                 if let Some(index) = self.panel_index(hwnd) {
@@ -1776,6 +1784,7 @@ impl App {
                 }
                 self.capture_geometry();
                 self.store.save(&self.settings)?;
+                UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
             }
             Event::Timer(FOREGROUND_TIMER) => {
                 if !hotkey_held(&self.settings.global_shortcuts.foreground_panels_hotkey) {

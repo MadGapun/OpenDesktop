@@ -32,6 +32,8 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; The program is started again by an entry under [Run].
+RestartApplications=no
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
@@ -64,6 +66,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--startup"; Flags: nowait skipifnotsilent; Check: WasRunning
 
 [Code]
 const
@@ -72,10 +75,53 @@ const
   StartupRunRegistryValue = 'DesktopPlus';
   StartupTaskName = 'DesktopPlus Startup';
   SettingsFileName = 'DesktopPlus_Settings.json';
+  RunningMutex = 'Local\DesktopPlus.Native';
+  WindowClass = 'DesktopPlus.Rust.Window';
+  WM_COMMAND = $0111;
+  ExitCommand = 204;
 
 var
   StartupEntryExistsBeforeInstall: Boolean;
   StartupShouldBeEnabledAfterInstall: Boolean;
+  ProgramWasRunning: Boolean;
+
+function WasRunning(): Boolean;
+begin
+  Result := ProgramWasRunning;
+end;
+
+{ Sends the same command as "Exit" in the tray menu. Versions up to 2.3.101 only
+  hide when they are asked to close, so Setup could not replace them. }
+function CloseProgram(): Boolean;
+var
+  Window: HWND;
+  Attempt: Integer;
+begin
+  Result := not CheckForMutexes(RunningMutex);
+  if Result then Exit;
+  Window := FindWindowByClassName(WindowClass);
+  if Window <> 0 then PostMessage(Window, WM_COMMAND, ExitCommand, 0);
+  for Attempt := 1 to 60 do
+  begin
+    Sleep(250);
+    if not CheckForMutexes(RunningMutex) then
+    begin
+      { The process ends shortly after it has released its lock. }
+      Sleep(500);
+      Result := True;
+      Exit;
+    end;
+  end;
+  Log('The program did not end by itself.');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  ProgramWasRunning := CheckForMutexes(RunningMutex);
+  { If a dialog is open there, Windows asks next, and Setup reports the rest. }
+  CloseProgram();
+end;
 
 function HasStartupTask(): Boolean;
 var
@@ -271,6 +317,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
+    CloseProgram();
     OfferUninstallBackupRestore();
     ConfigureStartup(False);
   end;

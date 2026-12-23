@@ -122,6 +122,7 @@ const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
 const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
+static END_ACCEPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Start of GUID_IO_VOLUME_LOCK, which no other event shares.
 const VOLUME_LOCK: u32 = 0x5070_8874;
 
@@ -138,6 +139,7 @@ enum Event {
     Geometry(usize),
     Search(usize),
     SearchVisibility(usize, bool),
+    EndSession,
     Tab(usize, usize),
     Activate(usize, usize),
     Column(usize, usize),
@@ -182,6 +184,9 @@ struct ViewData {
 thread_local! {
     static TASKBAR_CREATED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static WATCHER: RefCell<Option<crate::watcher::Watcher>> = const { RefCell::new(None) };
+    /// Changes that are not saved yet. Windows can end the program at once.
+    static UNSAVED: RefCell<Option<(crate::config::Store, crate::model::Settings)>> =
+        const { RefCell::new(None) };
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static VIEWS: RefCell<HashMap<usize, ViewData>> = RefCell::new(HashMap::new());
     static PALETTE: RefCell<Palette> = RefCell::new(Palette::new(&Theme::default()));
@@ -202,6 +207,29 @@ fn with_palette<T>(hwnd: HWND, apply: impl FnOnce(&Palette) -> T) -> T {
         }
         PALETTE.with(|palette| apply(&palette.borrow()))
     })
+}
+fn save_unsaved() {
+    if let Some((store, settings)) = UNSAVED.with(|unsaved| unsaved.borrow_mut().take()) {
+        let _ = store.save(&settings);
+    }
+}
+/// Every window of the program gets the message, so this runs several times.
+fn end_session() {
+    use std::sync::atomic::Ordering;
+    static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    // Windows does not wait any longer once the message has been answered.
+    save_unsaved();
+    if ENDING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    emit(Event::EndSession);
+    // An open dialog keeps the event waiting. Nobody will answer it any more.
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        if !END_ACCEPTED.load(Ordering::Relaxed) {
+            std::process::exit(0);
+        }
+    });
 }
 fn emit(event: Event) {
     let wake = EVENTS.with(|events| {
@@ -1444,6 +1472,14 @@ unsafe extern "system" fn window_proc(
         }
         WM_CLOSE => {
             emit(Event::Close(hwnd as usize));
+            return 0;
+        }
+        WM_QUERYENDSESSION => return 1,
+        // Setup asks for the end like this, and so does Windows when signing out.
+        WM_ENDSESSION => {
+            if wparam != 0 {
+                end_session();
+            }
             return 0;
         }
         WM_DESTROY => {

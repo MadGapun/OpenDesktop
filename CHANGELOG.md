@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Let Setup replace the running program, also versions up to 2.3.101, and start it again after a silent installation. Setup stopped after 30 seconds, because the program only hid itself. (#60)
+- Save the settings and end when Windows signs out or shuts down. A change from the last half second was lost. (#60)
 - Let Windows eject a drive that a panel shows. The panel shows the files again after the drive returns. (#43)
 - Read a folder again if Windows could not report every change in it. (#44)
 - Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
