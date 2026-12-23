@@ -18,6 +18,7 @@
 - **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
 - **Eine kurze Einführung** bringt dich beim ersten Start zu deinem ersten Panel.
 - **Der Assistent** richtet alles für dich ein. Er erklärt, stellt ein paar Fragen und ändert nichts, bevor du zustimmst. Ohne KI, ohne Internet.
+- **Zurück** zu einer früheren Version, falls dir eine neue nicht gefällt.
 
 | | |
 |---|---|

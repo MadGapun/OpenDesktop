@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.102] - 2026-12-23
+
+You can go back to an earlier version, choose where sorted files are stored, and open help or report a problem from the program. Setup, drives and small screens cause less trouble.
+
 ### Added
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
