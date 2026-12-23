@@ -233,12 +233,11 @@ Pause-Step
 Save-Picture "06-language-save.png" ([Guide]::Frame($main)) @(Get-Item $form 1)
 Click (Get-Item $form 1)
 Pause-Step 1200
-Save-Picture "07-overview-button.png" ([Guide]::Frame($main)) @(Get-Item $main 244)
 
 # 3. Create the first panel.
 Click (Get-Item $main 244)
 Pause-Step
-Save-Picture "08-folder-panel.png" ([Guide]::Frame($main)) @(Get-Item $main 200)
+Save-Picture "08-folder-panel.png" ([Guide]::Frame($main)) @((Get-Item $main 244), (Get-Item $main 200))
 Click (Get-Item $main 200)
 $dialog = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32770" | Select-Object -First 1 } "folder dialog").Handle
 Pause-Step 1500
@@ -287,3 +286,238 @@ Pause-Step
 $m = [Guide]::Bounds($menu)
 Save-Picture "14-panel-menu.png" (New-Rect $desk.Left $desk.Top $desk.Right ([Math]::Max($desk.Bottom, $m.Bottom + 10)))
 Send-Key 0x1B
+Pause-Step
+
+# 5. The other guides, with prepared panels.
+$app = Get-Process DesktopPlus
+[void]$app.Handle
+[void][Guide]::PostMessage($main, 0x111, [IntPtr]204, [IntPtr]::Zero)
+if (-not $app.WaitForExit(15000)) { throw "DesktopPlus did not exit" }
+[void](New-Item -ItemType Directory -Force -Path "$samples\Dokumente\Reisen\Norwegen", "$samples\Dokumente\Rechnungen")
+[IO.File]::WriteAllBytes("$samples\Dokumente\Reisen\Norwegen\Packliste Norwegen.txt", (New-Object byte[] 2100))
+[IO.File]::WriteAllBytes("$samples\Dokumente\Rechnungen\Rechnung Hotel Norwegen.pdf", (New-Object byte[] 90000))
+$settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
+function New-Panel([string]$Title, [int]$Left, [int]$Top, [int]$Width, [int]$Height, [hashtable]$More = @{}) {
+    @{ PanelTitle = $Title; FolderPath = "$samples\$Title"; DefaultFolderPath = "$samples\$Title"; Left = $Left; Top = $Top; Width = $Width; Height = $Height } + $More
+}
+$tabs = "Dokumente", "Projekte" | ForEach-Object { @{ TabName = $_; FolderPath = "$samples\$_"; DefaultFolderPath = "$samples\$_"; ViewMode = "details" } }
+$settings = @{
+    Language = "de"; CloseBehavior = "Minimize"
+    Windows = @(
+        (New-Panel "Dokumente" 40 40 700 420 @{ Tabs = @($tabs) }),
+        (New-Panel "Downloads" 780 40 480 300 @{ ViewMode = "icons" }),
+        @{ PanelTitle = "Favoriten"; PanelType = "List"; PinnedItems = @("$samples\Projekte", "$samples\Dokumente\Einkaufsliste.txt"); ViewMode = "icons"; Left = 780; Top = 380; Width = 480; Height = 240 }
+    )
+}
+[IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 10))
+[void](Start-Process -FilePath "$env:LOCALAPPDATA\Programs\DesktopPlus\DesktopPlus.exe")
+$main = (Wait-For { Find-Window "DesktopPlus M" "DesktopPlus.Rust.Window" } "main window with sample panels" 30).Handle
+$documents = (Wait-For { Find-Window "Dokumente" "DesktopPlus.Rust.Window" } "sample panel").Handle
+Pause-Step 1500
+function Show-Main { [void][Guide]::ShowWindow($main, 5); [void][Guide]::SetWindowPos($main, [IntPtr]::Zero, 420, 120, 1100, 740, 0x40); [void][Guide]::SetForegroundWindow($main); Pause-Step 900 }
+function Hide-Main { [void][Guide]::ShowWindow($main, 0); Pause-Step }
+function Send-Command([IntPtr]$Window, [int]$Command) { [void][Guide]::PostMessage($Window, 0x111, [IntPtr]$Command, [IntPtr]::Zero); Pause-Step }
+function Get-Menu { Pause-Step 400; (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32768" | Select-Object -Last 1 } "menu").Handle }
+function Join-Area([object[]]$Areas, [int]$Margin = 16) {
+    $r = $Areas | ForEach-Object { Get-Bounds $_ }
+    New-Rect (($r.Left | Measure-Object -Minimum).Minimum - $Margin) (($r.Top | Measure-Object -Minimum).Minimum - $Margin) (($r.Right | Measure-Object -Maximum).Maximum + $Margin) (($r.Bottom | Measure-Object -Maximum).Maximum + $Margin)
+}
+function Get-Row([IntPtr]$Window, [int]$Row, [int]$Header = 38, [int]$Height = 37) {
+    $list = [Guide]::Bounds((Get-Item $Window 100)); New-Rect ($list.Left + 6) ($list.Top + $Header + $Row * $Height) ($list.Left + 240) ($list.Top + $Header + ($Row + 1) * $Height)
+}
+function Get-Dialog([string]$Title) { $d = (Wait-For { Find-Window $Title | Where-Object { $_.Handle -ne $main } } "dialog $Title").Handle; Pause-Step 900; $d }
+function Save-Dialog([string]$Name, [IntPtr]$Dialog, [object[]]$Marks = @()) { Save-Picture $Name ([Guide]::Frame($Dialog)) $Marks 20 }
+# A failing picture must not cost the others; the run still ends as failed.
+$script:failed = @()
+function Try-Picture([string]$Name, [scriptblock]$Action) {
+    Write-Host "- $Name"
+    try { & $Action } catch {
+        Write-Host "  FAILED $Name at line $($_.InvocationInfo.ScriptLineNumber): $_"; $script:failed += $Name
+        Save-Picture "failed-$Name.png" $screen
+    }
+    foreach ($i in 1..4) {
+        if ([Guide]::Windows() | Where-Object Class -eq "#32768") { Send-Key 0x1B; Pause-Step 200; continue }
+        $open = [Guide]::Windows() | Where-Object { $_.Process -eq (Get-Process DesktopPlus).Id -and ($_.Class -in "DesktopPlus.Rust.PanelSettings", "DesktopPlus.Rust.EmptyPanel", "DesktopPlus.Rust.RuleEditor", "DesktopPlus.Rust.DesignStudio", "#32770") } | Select-Object -First 1
+        if (-not $open) { break }
+        [void][Guide]::PostMessage($open.Handle, 0x111, [IntPtr]2, [IntPtr]::Zero); Pause-Step 400
+    }
+}
+
+Hide-Main
+Try-Picture "parts" {
+    $r = [Guide]::Bounds($documents)
+    Save-Picture "20-panel-parts.png" $r @((Get-Item $documents 214), (New-Rect ($r.Left + 235) ($r.Top + 5) ($r.Right - 235) ($r.Top + 44)), (Get-Item $documents 219), (Get-Item $documents 231), (Get-Item $documents 242)) 24
+    Save-Picture "60-tabs.png" $r @(Get-Item $documents 101) 24
+}
+Try-Picture "collapsed" {
+    Send-Command $documents 219; Pause-Step 900
+    Save-Picture "23-collapsed.png" ([Guide]::Bounds($documents)) @(Get-Item $documents 219) 24
+    Send-Command $documents 219; Pause-Step 900
+}
+Try-Picture "file menu" {
+    Click (Get-Row $documents 2) -Right
+    $menu = Get-Menu
+    Save-Picture "30-file-menu.png" (Join-Area @($documents, $menu))
+    Save-Picture "61-add-tab.png" (Join-Area @($documents, $menu)) @(,([Guide]::MenuItem($menu, 216)))
+}
+Try-Picture "rename" {
+    Click (Get-Row $documents 2); Pause-Step 300; Send-Key 0x71
+    $dialog = Get-Dialog "Rename item"
+    Save-Dialog "31-rename.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "empty" {
+    Send-Command $documents 246
+    $dialog = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "DesktopPlus.Rust.EmptyPanel" | Select-Object -First 1 } "confirmation").Handle
+    Pause-Step
+    Save-Picture "32-empty.png" (Join-Area @($documents, $dialog)) @(Get-Item $dialog 1)
+}
+Try-Picture "view" {
+    $r = [Guide]::Bounds($documents); Move-Pointer ($r.Left + 260) ($r.Top + 250)
+    [void][Guide]::PostMessage($documents, 0x111, [IntPtr]217, [IntPtr]::Zero)
+    $menu = Get-Menu
+    Save-Picture "50-view.png" (Join-Area @($documents, $menu))
+}
+Try-Picture "columns" {
+    Click (New-Rect ($([Guide]::Bounds((Get-Item $documents 100)).Left) + 20) ($([Guide]::Bounds((Get-Item $documents 100)).Top) + 5) ($([Guide]::Bounds((Get-Item $documents 100)).Left) + 90) ($([Guide]::Bounds((Get-Item $documents 100)).Top) + 30)) -Right
+    $dialog = Get-Dialog "Spalteneinstellungen"
+    Save-Dialog "51-columns.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "tabs" {
+    Send-Command $documents 250
+    $dialog = Get-Dialog "Tabs verwalten"
+    Save-Dialog "62-manage-tabs.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "panel settings" {
+    Send-Command $documents 218
+    $dialog = Get-Dialog "Panel-Einstellungen"
+    Write-Host "  Controls: $(([Guide]::Children($dialog) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')"
+    $number = 70
+    foreach ($page in @(@("Allgemein", "general"), @("Ansicht", "view"), @("Kopfzeile", "header"), @("Verhalten", "behavior"), @("Spalten", "columns"))) {
+        $button = Find-Child $dialog $page[0]
+        Click $button; Pause-Step 500
+        Save-Dialog "$number-settings-$($page[1]).png" $dialog @(,$button)
+        $number++
+    }
+    # Permanent search field for the search guide.
+    Click (Find-Child $dialog "Kopfzeile"); Pause-Step 500
+    $label = [Guide]::Children($dialog) | Where-Object Text -eq "Suche in der Kopfzeile" | Select-Object -First 1
+    $choice = [Guide]::Children($dialog) | Where-Object { $_.Class -eq "ComboBox" -and $_.Id -eq $label.Id - 1000 } | Select-Object -First 1
+    [void][Guide]::Send($choice.Handle, 0x14E, [IntPtr]1, [IntPtr]::Zero)
+    Save-Dialog "40-search-setting.png" $dialog @((Find-Child $dialog "Kopfzeile"), $choice.Handle, (Get-Item $dialog 1))
+    Click (Get-Item $dialog 1); Pause-Step 900
+}
+Try-Picture "search" {
+    $search = Get-Item $documents 102
+    Click $search
+    [Windows.Forms.SendKeys]::SendWait("norwegen")
+    Pause-Step 9000
+    Save-Picture "41-search.png" ([Guide]::Bounds($documents)) @(,$search) 24
+    # The hits must still be there after a click on one of them.
+    Click (Get-Row $documents 1); Pause-Step 900
+    Write-Host "  Rows after a click on a hit: $([Guide]::Send((Get-Item $documents 100), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)), text '$(([Guide]::Children($documents) | Where-Object Id -eq 102).Text)'"
+    Click $search; [Windows.Forms.SendKeys]::SendWait("^a{DEL}"); Pause-Step
+}
+
+Show-Main
+Send-Command $main 244
+Try-Picture "visibility" {
+    $list = [Guide]::Bounds((Get-Item $main 100))
+    Click (New-Rect ($list.Left + 10) ($list.Top + 95) ($list.Left + 120) ($list.Top + 145)); Pause-Step
+    $row = New-Rect ($list.Right - 190) ($list.Top + 40) ($list.Right - 60) ($list.Top + 88)
+    Save-Picture "24-visibility.png" ([Guide]::Frame($main)) @(,$row)
+    Click (New-Rect ($list.Left + 10) ($list.Top + 95) ($list.Left + 120) ($list.Top + 145)) -Right
+    $menu = Get-Menu
+    Save-Picture "22-overview-menu.png" (Join-Area @([Guide]::Frame($main), $menu) 0) @(,([Guide]::MenuItem($menu, 235)))
+}
+Try-Picture "pinned" {
+    Click (Get-Item $main 201)
+    $dialog = Get-Dialog "Neue Dateiliste"
+    Save-Dialog "21-pinned-name.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "rules" {
+    Send-Command $main 228
+    $page = Get-Item $main 1128
+    Click (Get-Item $page 400)
+    $dialog = Get-Dialog "Neue Regel"
+    [void][Guide]::SetText((Get-Item $dialog 1000), 12, [IntPtr]::Zero, "Rechnungen")
+    [void][Guide]::SetText((Get-Item $dialog 1003), 12, [IntPtr]::Zero, "Rechnungen")
+    Click (Get-Item $dialog 433); Pause-Step 400
+    $chip = Find-Child $dialog "*.pdf*"
+    Click $chip; Pause-Step 400
+    Save-Dialog "85-rule-editor.png" $dialog @((Get-Item $dialog 1000), (Get-Item $dialog 420), (Get-Item $dialog 433), $chip, (Get-Item $dialog 1002), (Get-Item $dialog 1))
+}
+Try-Picture "rule test" {
+    $page = Get-Item $main 1128
+    Click (Get-Item $page 406)
+    $dialog = Get-Dialog "Dateinamen testen"
+    $input = [Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1
+    [void][Guide]::SetText($input.Handle, 12, [IntPtr]::Zero, "rechnung.pdf")
+    Click (Get-Item $dialog 1)
+    $result = Get-Dialog "Testergebnis"
+    Save-Dialog "86-rule-test.png" $result
+}
+Send-Command $main 244
+Try-Picture "layouts" {
+    Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
+    $menu = Get-Menu
+    Save-Picture "80-layout-menu.png" ([Guide]::Frame($main)) @((Get-Item $main 226), [Guide]::MenuItem($menu, 1))
+    Click ([Guide]::MenuItem($menu, 1))
+    $dialog = Get-Dialog "Save layout"
+    [void][Guide]::SetText(([Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1).Handle, 12, [IntPtr]::Zero, "Arbeit")
+    Click (Get-Item $dialog 1); Pause-Step 900
+    Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
+    $menu = Get-Menu
+    Save-Picture "81-layout-load.png" ([Guide]::Frame($main)) @((Get-Item $main 226), [Guide]::MenuItem($menu, 1000))
+}
+Try-Picture "backups" {
+    foreach ($i in 1..2) {
+        Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]227, [IntPtr]::Zero)
+        $menu = Get-Menu
+        Save-Picture "90-backup-menu.png" ([Guide]::Frame($main)) @((Get-Item $main 227), [Guide]::MenuItem($menu, 1))
+        Click ([Guide]::MenuItem($menu, $(if ($i -eq 1) { 1 } else { 1000 }))); Pause-Step 1500
+    }
+    $menu = Get-Menu
+    Save-Picture "91-backup-restore.png" ([Guide]::Frame($main)) @(,([Guide]::MenuItem($menu, 1)))
+}
+Try-Picture "general" {
+    Send-Command $main 203
+    Save-Picture "95-general.png" ([Guide]::Frame($main))
+    Send-Command $main 245
+    Save-Picture "97-shortcuts.png" ([Guide]::Frame($main)) @((Get-Item (Get-Item $main 1145) 801, 1000), (Get-Item (Get-Item $main 1145) 1))
+}
+Hide-Main
+Try-Picture "tray" {
+    Move-Pointer ($screen.Right - 200) ($screen.Bottom - 60)
+    [void][Guide]::PostMessage($main, 0x8001, [IntPtr]::Zero, [IntPtr]0x205)
+    $menu = Get-Menu
+    Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 260) $screen.Right $screen.Bottom)
+}
+# Checks the workaround described in the guide: does restoring switch automatic sorting on again?
+Try-Picture "restore" {
+    Show-Main
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    $file = Join-Path $desktop "Rechnung Muster.pdf"
+    [IO.File]::WriteAllBytes($file, (New-Object byte[] 4000))
+    function Get-Automatic { [regex]::Match([IO.File]::ReadAllText($settingsFile), '"AutoSortEnabled":\s*\w+').Value }
+    Send-Command $main 228
+    $page = Get-Item $main 1128
+    Click (Get-Item $page 405); Pause-Step 1500
+    Write-Host "  Windows after switching on: $(([Guide]::Windows() | Where-Object Text | ForEach-Object { "[$($_.Class)] $($_.Text)" }) -join '; ')"
+    [void](Wait-For { -not (Test-Path -LiteralPath $file) } "automatic sorting" 30)
+    Write-Host "  Sorted. Settings: $(Get-Automatic)"
+    Click (Get-Item $page 405); Pause-Step 1500
+    Write-Host "  Switched off. Settings: $(Get-Automatic)"
+    Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]227, [IntPtr]::Zero)
+    Click ([Guide]::MenuItem((Get-Menu), 1000)); Pause-Step 900
+    Click ([Guide]::MenuItem((Get-Menu), 1))
+    $question = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32770" | Select-Object -First 1 } "restore question").Handle
+    Click (Get-Item $question 6)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 20) {
+        Write-Host "  $([int]$timer.Elapsed.TotalSeconds) s after restoring: on the desktop $(Test-Path -LiteralPath $file)"
+        Start-Sleep -Seconds 2
+    }
+    Write-Host "  Settings: $(Get-Automatic)"
+    Save-Picture "check-restore.png" $screen
+}
+if ($script:failed) { throw "Missing pictures: $($script:failed -join ', ')" }
