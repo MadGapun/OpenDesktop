@@ -1,6 +1,8 @@
 use serde_json::Value;
 use std::{cell::RefCell, collections::HashMap, path::Path, sync::OnceLock};
 
+mod guides;
+
 fn bundled() -> &'static Value {
     static BUNDLED: OnceLock<Value> = OnceLock::new();
     BUNDLED.get_or_init(|| {
@@ -817,10 +819,117 @@ pub fn configure(code: &str, directory: &Path) {
                 "Elemente mit einem Klick öffnen",
                 "Atvērt vienumus ar vienu klikšķi",
             ),
-        ] {
+            ("Choose a folder", "Ordner wählen", "Izvēlies mapi"),
+            ("Try it out", "Ausprobieren", "Izmēģini"),
+            ("Done", "Fertig", "Gatavs"),
+            (
+                "Your first panel",
+                "Dein erstes Panel",
+                "Tavs pirmais panelis",
+            ),
+            (
+                "A panel is a small window on your desktop that shows what is in a folder. Which folder would you like to keep in view?",
+                "Ein Panel ist ein kleines Fenster auf dem Desktop, das den Inhalt eines Ordners zeigt. Welchen Ordner möchtest du immer im Blick haben?",
+                "Panelis ir neliels logs uz darbvirsmas, kas rāda mapes saturu. Kuru mapi vēlies vienmēr redzēt?",
+            ),
+            (
+                "Your files stay where they are. Nothing is moved.",
+                "Deine Dateien bleiben, wo sie sind. Es wird nichts verschoben.",
+                "Tavi faili paliek savā vietā. Nekas netiek pārvietots.",
+            ),
+            ("Another folder", "Anderer Ordner", "Cita mape"),
+            ("Pick one yourself", "Selbst aussuchen", "Izvēlies pats"),
+            (
+                "Letters, tables, notes",
+                "Briefe, Tabellen, Notizen",
+                "Vēstules, tabulas, piezīmes",
+            ),
+            (
+                "Saved from the internet",
+                "Aus dem Internet geladen",
+                "Lejupielādēts no interneta",
+            ),
+            ("Pictures", "Bilder", "Attēli"),
+            (
+                "Photos and images",
+                "Fotos und andere Bilder",
+                "Fotogrāfijas un attēli",
+            ),
+            (
+                "This is your panel",
+                "Das ist dein Panel",
+                "Šis ir tavs panelis",
+            ),
+            (
+                "“{name}” is now on your desktop. Give it a try:",
+                "„{name}“ liegt jetzt auf deinem Desktop. Probier es gleich aus:",
+                "„{name}” tagad ir uz tavas darbvirsmas. Izmēģini:",
+            ),
+            ("Move it", "Verschieben", "Pārvieto to"),
+            (
+                "Drag the panel by the bar at its top.",
+                "Ziehe das Panel oben an seiner Kopfzeile.",
+                "Velc paneli aiz joslas tā augšpusē.",
+            ),
+            ("Change its size", "Größe ändern", "Maini izmēru"),
+            (
+                "Drag the corner at the bottom right.",
+                "Ziehe an der Ecke unten rechts.",
+                "Velc apakšējo labo stūri.",
+            ),
+            ("You are all set!", "Geschafft!", "Viss gatavs!"),
+            (
+                "Your panel is ready. Good to know:",
+                "Dein Panel ist fertig. Gut zu wissen:",
+                "Tavs panelis ir gatavs. Noderīgi zināt:",
+            ),
+            (
+                "It is the real folder",
+                "Es ist der echte Ordner",
+                "Tā ir īstā mape",
+            ),
+            (
+                "Double-click opens a file. If you delete a file here, it is also gone from the folder and lies in the Recycle Bin.",
+                "Ein Doppelklick öffnet eine Datei. Löschst du sie hier, ist sie auch im Ordner weg und liegt im Papierkorb.",
+                "Dubultklikšķis atver failu. Ja to šeit izdzēs, tas pazūd arī no mapes un nonāk atkritnē.",
+            ),
+            (
+                "Finding everything again",
+                "Alles wiederfinden",
+                "Kā visu atrast",
+            ),
+            (
+                "Hold {shortcut} to bring your panels in front of other windows. The program itself is next to the clock.",
+                "Halte {shortcut} gedrückt, um Panels vor andere Fenster zu holen. Das Programm selbst findest du neben der Uhr.",
+                "Turi nospiestu {shortcut}, lai paneļus parādītu virs citiem logiem. Pati programma ir blakus pulkstenim.",
+            ),
+            (
+                "Your panels are then there right after you switch on.",
+                "Dann sind deine Panels nach dem Einschalten gleich da.",
+                "Tad paneļi būs redzami uzreiz pēc ieslēgšanas.",
+            ),
+            ("Skip", "Überspringen", "Izlaist"),
+            (
+                "Choose another folder",
+                "Anderen Ordner wählen",
+                "Izvēlēties citu mapi",
+            ),
+            ("Next", "Weiter", "Tālāk"),
+            (
+                "Add another panel",
+                "Weiteres Panel anlegen",
+                "Pievienot vēl paneli",
+            ),
+            ("Go to overview", "Zur Übersicht", "Uz pārskatu"),
+            ("Show introduction", "Einführung anzeigen", "Rādīt ievadu"),
+            ("Ctrl", "Strg", "Ctrl"),
+        ]
+        .iter()
+        .chain(guides::TEXTS)
+        {
             phrases.insert(
-                source.into(),
-                if code == "de" { german } else { latvian }.into(),
+                (*source).into(),
+                (*if code == "de" { german } else { latvian }).into(),
             );
         }
     }
@@ -845,6 +954,14 @@ fn use_edition_name(phrases: &mut HashMap<String, String>) {
             *target = target.replace("DesktopPlus", crate::APP_NAME);
         }
     }
+}
+/// Whether the selected language has its own text for an English source.
+#[cfg(test)]
+pub fn known(source: &str) -> bool {
+    CURRENT.with(|current| {
+        let current = current.borrow();
+        current.contains_key(source) || !current.contains_key("What can I help you with?")
+    })
 }
 pub fn text(source: &str) -> String {
     let (label, shortcut) = source

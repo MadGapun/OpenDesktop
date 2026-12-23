@@ -364,6 +364,16 @@ fn contains(parent: &Path, folder: &Path) -> bool {
         })
     })
 }
+/// Windows reserves these names, also with an extension.
+fn is_device(name: &str) -> bool {
+    let name = name.split('.').next().unwrap_or_default().trim_end();
+    let name = name.to_ascii_uppercase();
+    matches!(name.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || name
+            .strip_prefix("COM")
+            .or_else(|| name.strip_prefix("LPT"))
+            .is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
+}
 fn sanitize(name: &str) -> String {
     let value: String = name
         .chars()
@@ -376,12 +386,7 @@ fn sanitize(name: &str) -> String {
         })
         .collect();
     let value = value.trim().trim_end_matches('.');
-    if value.is_empty()
-        || matches!(
-            value.to_ascii_uppercase().as_str(),
-            "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "LPT1"
-        )
-    {
+    if value.is_empty() || is_device(value) {
         "Sorted".into()
     } else {
         value.into()
@@ -718,6 +723,22 @@ mod tests {
             ..SortRule::default()
         }];
         assert!(matching_rule(&rules, Path::new("a.tmp"), false).is_some());
+    }
+    #[test]
+    fn names_reserved_by_windows_are_not_used_for_folders() {
+        for name in ["CON", "nul", "COM1", "com7", "LPT9", "LPT3.old", " AUX "] {
+            assert_eq!(sanitize(name), "Sorted", "{name}");
+        }
+        for name in [
+            "COM",
+            "COM0",
+            "COM10",
+            "Console",
+            "Communication",
+            "Lpt-Files",
+        ] {
+            assert_eq!(sanitize(name), name);
+        }
     }
     #[test]
     fn a_sort_that_moves_nothing_leaves_no_restore_point() {

@@ -20,11 +20,9 @@ pub fn error_text() -> String {
     std::io::Error::last_os_error().to_string()
 }
 
-pub fn desktop() -> PathBuf {
+pub fn known_folder(id: &windows_sys::core::GUID) -> Option<PathBuf> {
     let mut path = null_mut();
-    if unsafe { SHGetKnownFolderPath(&FOLDERID_Desktop, 0, null_mut(), &mut path) } >= 0
-        && !path.is_null()
-    {
+    if unsafe { SHGetKnownFolderPath(id, 0, null_mut(), &mut path) } >= 0 && !path.is_null() {
         let mut length = 0;
         unsafe {
             while *path.add(length) != 0 {
@@ -35,13 +33,18 @@ pub fn desktop() -> PathBuf {
         unsafe {
             CoTaskMemFree(path.cast());
         }
-        result
+        Some(result)
     } else {
+        None
+    }
+}
+pub fn desktop() -> PathBuf {
+    known_folder(&FOLDERID_Desktop).unwrap_or_else(|| {
         std::env::var_os("USERPROFILE")
             .map(PathBuf::from)
             .unwrap_or_default()
             .join("Desktop")
-    }
+    })
 }
 
 pub fn open(owner: HWND, path: &Path) -> Result<(), String> {
@@ -154,10 +157,15 @@ pub fn transfer(
         operation
             .SetOwnerWindow(windows::Win32::Foundation::HWND(owner))
             .map_err(|e| e.to_string())?;
-        // Keep Windows' conflict/permission dialogs and undo/recycle behavior.
+        // Keep Windows' conflict/permission dialogs and undo/recycle behavior. Ask
+        // before deleting for good where no Recycle Bin exists.
         operation
             .SetOperationFlags(
-                FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE,
+                FOF_ALLOWUNDO
+                    | FOF_NOCONFIRMMKDIR
+                    | FOF_WANTNUKEWARNING
+                    | FOFX_ADDUNDORECORD
+                    | FOFX_RECYCLEONDELETE,
             )
             .map_err(|e| e.to_string())?;
         let target: Option<IShellItem> = destination

@@ -4,27 +4,37 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
+- Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
+
 ### Changed
 
-- Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there.
-- Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds.
-- Keep restore points made by hand until they are deleted by hand. Five automatic ones are kept as before.
-- Start in the display language of Windows if no settings exist and the program includes it. A saved language always wins.
-- Show the names of the included sort rules in the selected language. Stored names and target folders stay the same.
-- Replace a damaged settings file with the last good state and say so. The damaged file is kept. The program did not start before.
-- Never touch an existing release when building a new one. The Release workflow starts by hand only and stops if the version already exists.
+- Sorting leaves unfinished downloads (`.crdownload`, `.opdownload`, `.part`, `.partial`, `.tmp`) on the desktop unless a rule names their extension, and always leaves hidden and system files there. (#19)
+- Turn automatic sorting off after restoring, and say so. It moved the restored files away again within seconds. (#17)
+- Keep restore points made by hand until they are deleted by hand. Five automatic ones are kept as before. (#20)
+- Start in the display language of Windows if no settings exist and the program includes it. A saved language always wins. (#14)
+- Show the names of the included sort rules in the selected language. Stored names and target folders stay the same. (#7)
+- Replace a damaged settings file with the last good state and say so. The damaged file is kept. The program did not start before. (#34)
+- Never touch an existing release when building a new one. The Release workflow starts by hand only and stops if the version already exists. (#29)
 
 ### Fixed
 
-- Leave folders on the desktop that a panel shows. Sorting moved them, and the panel then pointed to nothing.
-- Do not create a restore point for a sort that moves nothing. Such points pushed out useful ones.
-- Create new restore points even if another program has locked an old one that should be removed.
-- Keep panels loading while files are copied or moved. A large copy blocked every panel until it had finished.
-- Show and watch folders on drives that appear after the start, or that were disconnected in between.
-- Apply many file changes to the search index in one pass. 500 changes at once in an index of 20,000 files took about a third of the time in a test.
-- Keep the clipboard when copying without a selection.
-- Allow changing only the upper and lower case of a name.
-- Do not start New folder, Rename or pasting copied files where there is no real folder, in pinned lists and the Recycle Bin.
+- Leave folders on the desktop that a panel shows. Sorting moved them, and the panel then pointed to nothing. (#18)
+- Do not create a restore point for a sort that moves nothing. Such points pushed out useful ones. (#20)
+- Create new restore points even if another program has locked an old one that should be removed. (#22)
+- Keep panels loading while files are copied or moved. A large copy blocked every panel until it had finished. (#25)
+- Show and watch folders on drives that appear after the start, or that were disconnected in between. (#28)
+- Apply many file changes to the search index in one pass. 500 changes at once in an index of 20,000 files took about a third of the time in a test. (#30)
+- Keep the clipboard when copying without a selection. (#31)
+- Allow changing only the upper and lower case of a name. (#32)
+- Do not start New folder, Rename or pasting copied files where there is no real folder, in pinned lists and the Recycle Bin. (#33)
+- Select an icon by both lines of its name. The lowest part of the second line did not react in icon view. (#12)
+- Show large folders faster. The details of every file were read a second time. (#35)
+- Remove files left behind by earlier updates. The previous program and the newest update files stay. (#37)
+- Ask Windows to warn before it deletes for good where no Recycle Bin exists. (#38)
+- Never use folder names reserved by Windows, such as COM2, as a sort target. (#40)
 
 ## [2.3.100] - 2026-12-22
 
@@ -32,25 +42,25 @@ First release of DesktopPlus M, the edition by MadGapun, based on DesktopPlus 2.
 
 ### Changed
 
-- Show the name DesktopPlus M in the program, tray, setup and Windows apps list. File names, data folders and the setup identifier are unchanged, so settings and updates keep working in both directions.
-- Open the page of this edition from Help, and translate the tray command for opening the program.
-- Check and install updates only from the releases of this edition (MadGapun/OpenDesktop), so that neither project replaces the other one.
-- Number releases of this edition from 100 in the last position to keep them apart from the original versions.
-- Create releases as drafts. Publishing is a separate manual step.
-- Add a voluntary sponsor link for DesktopPlus M to the repository and both start pages.
+- Show the name DesktopPlus M in the program, tray, setup and Windows apps list. File names, data folders and the setup identifier are unchanged, so settings and updates keep working in both directions. (#26)
+- Open the page of this edition from Help, and translate the tray command for opening the program. (#26)
+- Check and install updates only from the releases of this edition (MadGapun/OpenDesktop), so that neither project replaces the other one. (#21)
+- Number releases of this edition from 100 in the last position to keep them apart from the original versions. (#21)
+- Create releases as drafts. Publishing is a separate manual step. (#4)
+- Add a voluntary sponsor link for DesktopPlus M to the repository and both start pages. (#9)
 
 ### Fixed
 
-- Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release.
-- Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop.
-- Retry saving for up to a second while a backup tool or virus scanner reads the settings file. The change was lost with an error before.
-- Fit the panel height with the second double-click on the resize grip in icon view. It could only correct the width by a pixel instead.
-- Always show the icon named in an internet shortcut in full resolution. It was sometimes missing or blurred.
+- Accept release assets under both repository names, DesktopPlus and OpenDesktop. GitHub reports download URLs under the current name after a rename, so the updater rejected every newer release. (#21)
+- Always keep the restore point from before the first sort. With automatic sorting on, five new desktop files were enough to drop it, and files sorted earlier could no longer be returned to the desktop. (#2)
+- Retry saving for up to a second while a backup tool or virus scanner reads the settings file. The change was lost with an error before. (#23)
+- Fit the panel height with the second double-click on the resize grip in icon view. It could only correct the width by a pixel instead. (#24)
+- Always show the icon named in an internet shortcut in full resolution. It was sometimes missing or blurred. (#8)
 
 ### Known issues
 
-- With automatic sorting on, files returned to the desktop by a backup are sorted away again after a few seconds. Turn automatic sorting off before restoring.
-- Sorting also moves desktop folders that a panel is showing, and the panel then points to a missing folder. Turn the rules "Folders" and "Other" off if you use such panels.
+- With automatic sorting on, files returned to the desktop by a backup are sorted away again after a few seconds. Turn automatic sorting off before restoring. (#17)
+- Sorting also moves desktop folders that a panel is showing, and the panel then points to a missing folder. Turn the rules "Folders" and "Other" off if you use such panels. (#18)
 
 ## [2.3.0] - 2026-11-16
 
