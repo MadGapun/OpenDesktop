@@ -160,40 +160,78 @@ fn move_to(from: &Path, folder: &Path) -> Result<PathBuf, String> {
         Ok(to)
     }
 }
-/// A copy belongs to the user, unlike a moved shortcut of an administrator. The
-/// original goes only after the copy exists, and the copy if the original stays.
+/// Copies belong to the user, unlike moved shortcuts of an administrator. An
+/// original goes only after its copy exists, and a copy if its original stays.
+/// `remove` gets all of them at once, so that Windows asks only once.
 fn take_shared(
-    from: &Path,
+    items: &[PathBuf],
     folder: &Path,
-    remove: &dyn Fn(&Path) -> Result<(), String>,
-) -> Result<PathBuf, String> {
-    let name = from.file_name().ok_or("Enter a valid filename.")?;
-    let to = sort::unique(folder, name, &mut HashSet::new());
-    fs::copy(from, &to).map_err(|error| error.to_string())?;
-    let removed = remove(from);
-    if from.symlink_metadata().is_err() {
-        return Ok(to);
+    remove: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+) -> Vec<Result<PathBuf, String>> {
+    let copies: Vec<_> = items
+        .iter()
+        .map(|from| {
+            let name = from.file_name().ok_or("Enter a valid filename.")?;
+            let to = sort::unique(folder, name, &mut HashSet::new());
+            fs::copy(from, &to).map_err(|error| error.to_string())?;
+            Ok(to)
+        })
+        .collect();
+    let ready: Vec<_> = items
+        .iter()
+        .zip(&copies)
+        .filter(|(_, copy)| copy.is_ok())
+        .map(|(from, _)| from.clone())
+        .collect();
+    if ready.is_empty() {
+        return copies;
     }
-    let _ = fs::remove_file(&to);
-    Err(removed
-        .err()
-        .unwrap_or_else(|| crate::locale::text("Windows did not allow it.")))
+    let removed = remove(&ready);
+    items
+        .iter()
+        .zip(copies)
+        .map(|(from, copy)| {
+            let to = copy?;
+            if from.symlink_metadata().is_err() {
+                return Ok(to);
+            }
+            let _ = fs::remove_file(&to);
+            Err(removed
+                .clone()
+                .err()
+                .unwrap_or_else(|| crate::locale::text("Windows did not allow it.")))
+        })
+        .collect()
 }
-/// Moves items from the desktop to `folder`. `remove` deletes a file and asks for
-/// the permission that the desktop of all users needs.
+/// Moves items from the desktop to `folder` and keeps their order. `remove` deletes
+/// files and asks for the permission that the desktop of all users needs.
 pub fn collect(
     items: Vec<(PathBuf, Desktop)>,
     folder: &Path,
-    remove: &dyn Fn(&Path) -> Result<(), String>,
+    remove: &dyn Fn(&[PathBuf]) -> Result<(), String>,
 ) -> Vec<Moved> {
-    let ready = fs::create_dir_all(folder).map_err(|error| error.to_string());
+    if let Err(error) = fs::create_dir_all(folder) {
+        return items
+            .into_iter()
+            .map(|(from, _)| Moved {
+                from,
+                to: Err(error.to_string()),
+            })
+            .collect();
+    }
+    let shared: Vec<_> = items
+        .iter()
+        .filter(|(_, desktop)| *desktop == Desktop::Shared)
+        .map(|(path, _)| path.clone())
+        .collect();
+    let mut taken = take_shared(&shared, folder, remove).into_iter();
     items
         .into_iter()
         .map(|(from, desktop)| Moved {
-            to: ready.clone().and_then(|()| match desktop {
+            to: match desktop {
                 Desktop::Own => move_to(&from, folder),
-                Desktop::Shared => take_shared(&from, folder, remove),
-            }),
+                Desktop::Shared => taken.next().expect("one result for every shared item"),
+            },
             from,
         })
         .collect()
@@ -271,9 +309,12 @@ mod tests {
                     .map(|(path, d)| (path.to_path_buf(), *d))
                     .collect(),
                 &folder(&self.settings),
-                &|path| {
+                &|paths| {
                     if remove {
-                        fs::remove_file(path).map_err(|error| error.to_string())
+                        paths
+                            .iter()
+                            .try_for_each(fs::remove_file)
+                            .map_err(|error| error.to_string())
                     } else {
                         Err("cancelled".into())
                     }
@@ -360,6 +401,33 @@ mod tests {
             fs::read_to_string(moved[0].to.as_ref().unwrap()).unwrap(),
             "shared"
         );
+    }
+    #[test]
+    fn windows_is_asked_once_for_all_shared_items() {
+        let fixture = Fixture::new();
+        let items: Vec<_> = ["A.lnk", "B.lnk", "C.lnk"]
+            .map(|name| fixture.file(name, name))
+            .into();
+        let calls = std::cell::Cell::new(0);
+        let desktops = [Desktop::Shared, Desktop::Own, Desktop::Shared];
+        // Windows deletes the first one and refuses the other one.
+        let moved = collect(
+            items.iter().cloned().zip(desktops).collect(),
+            &folder(&fixture.settings),
+            &|paths| {
+                calls.set(calls.get() + 1);
+                assert_eq!(paths, [items[0].clone(), items[2].clone()]);
+                fs::remove_file(&paths[0]).unwrap();
+                Err("cancelled".into())
+            },
+        );
+        assert_eq!(calls.get(), 1);
+        for (item, name) in moved.iter().zip(["A.lnk", "B.lnk"]) {
+            assert_eq!(fs::read_to_string(item.to.as_ref().unwrap()).unwrap(), name);
+        }
+        assert_eq!(moved[2].to, Err("cancelled".into()));
+        assert!(items[2].exists() && !items[0].exists() && !items[1].exists());
+        assert_eq!(fs::read_dir(folder(&fixture.settings)).unwrap().count(), 2);
     }
     #[test]
     fn an_item_in_use_stays_and_is_reported() {

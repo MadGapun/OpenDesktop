@@ -153,16 +153,6 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Krāsas, stikls un teksta lielums",
     ),
     (
-        "Tidy up the desktop",
-        "Desktop aufräumen",
-        "Sakārtot darbvirsmu",
-    ),
-    (
-        "Sort files by kind",
-        "Dateien nach Art sortieren",
-        "Kārtot failus pēc veida",
-    ),
-    (
         "Create a sort rule",
         "Sortierregel anlegen",
         "Izveidot kārtošanas noteikumu",
@@ -1376,5 +1366,250 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "The page also names the publisher, the original project and the license.",
         "Die Seite nennt auch Herausgeber, Originalprojekt und Lizenz.",
         "Lapā norādīts arī izdevējs, oriģinālais projekts un licence.",
+    ),
+    (
+        "Tidy up desktop icons",
+        "Desktop-Symbole aufräumen",
+        "Sakārtot darbvirsmas ikonas",
+    ),
+    (
+        "Group shortcuts in panels",
+        "Verknüpfungen in Panels gruppieren",
+        "Grupēt saīsnes paneļos",
+    ),
+    (
+        "Sort files from the desktop",
+        "Dateien vom Desktop sortieren",
+        "Kārtot failus no darbvirsmas",
+    ),
+    (
+        "By kind, once or always",
+        "Nach Art, einmal oder immer",
+        "Pēc veida, vienreiz vai vienmēr",
+    ),
+    (
+        "Programs",
+        "Programme",
+        "Programmas",
+    ),
+    (
+        "Shortcuts to programs",
+        "Verknüpfungen zu Programmen",
+        "Saīsnes uz programmām",
+    ),
+    (
+        "Games",
+        "Spiele",
+        "Spēles",
+    ),
+    (
+        "Recognized by where they are installed",
+        "Erkannt am Ort der Installation",
+        "Atpazītas pēc instalēšanas vietas",
+    ),
+    (
+        "Websites",
+        "Webseiten",
+        "Tīmekļa vietnes",
+    ),
+    (
+        "Shortcuts to pages on the internet",
+        "Verknüpfungen ins Internet",
+        "Saīsnes uz lapām internetā",
+    ),
+    (
+        "Files and folders",
+        "Dateien und Ordner",
+        "Faili un mapes",
+    ),
+    (
+        "Everything that is not a program",
+        "Alles, was kein Programm ist",
+        "Viss, kas nav programma",
+    ),
+    (
+        "Work",
+        "Arbeit",
+        "Darbs",
+    ),
+    (
+        "Private",
+        "Privat",
+        "Privāti",
+    ),
+    (
+        "You choose the icons yourself",
+        "Du wählst die Symbole selbst",
+        "Ikonas izvēlies pats",
+    ),
+    (
+        "You already have this panel",
+        "Dieses Panel hast du schon",
+        "Šis panelis tev jau ir",
+    ),
+    (
+        "Desktop icons",
+        "Desktop-Symbole",
+        "Darbvirsmas ikonas",
+    ),
+    (
+        "Division",
+        "Aufteilung",
+        "Sadalījums",
+    ),
+    (
+        "One panel or several?",
+        "Ein Panel oder mehrere?",
+        "Viens panelis vai vairāki?",
+    ),
+    (
+        "They move into panels and disappear from the desktop.",
+        "Sie wandern in Panels und verschwinden vom Desktop.",
+        "Tās pāriet uz paneļiem un pazūd no darbvirsmas.",
+    ),
+    (
+        "You still open everything as usual, just from the panel. In the panel, right-click an icon to put it back on the desktop. If you remove a panel, all its icons return by themselves.",
+        "Du öffnest alles wie gewohnt, nur eben im Panel. Mit einem Rechtsklick legst du ein Symbol auf den Desktop zurück. Entfernst du ein Panel, kehren seine Symbole von selbst zurück.",
+        "Visu atver kā parasti, tikai panelī. Ar labo klikšķi ikonu vari atlikt uz darbvirsmas. Ja noņem paneli, tā ikonas atgriežas pašas.",
+    ),
+    (
+        "Several panels",
+        "Mehrere Panels",
+        "Vairāki paneļi",
+    ),
+    (
+        "Such as programs and games",
+        "Zum Beispiel Programme und Spiele",
+        "Piemēram, programmas un spēles",
+    ),
+    (
+        "One panel",
+        "Ein Panel",
+        "Viens panelis",
+    ),
+    (
+        "All icons together or only some",
+        "Alle Symbole zusammen oder nur einige",
+        "Visas ikonas kopā vai tikai dažas",
+    ),
+    (
+        "Which panels do you want for them?",
+        "Welche Panels möchtest du dafür?",
+        "Kādus paneļus tām vēlies?",
+    ),
+    (
+        "Choose up to six. Next, you choose the icons for each one.",
+        "Wähle bis zu sechs. Danach bestimmst du für jedes die Symbole.",
+        "Izvēlies līdz sešiem. Pēc tam katram izvēlēsies ikonas.",
+    ),
+    (
+        "I have preselected what suits the icons on your desktop. You can rename every panel later.",
+        "Vorausgewählt ist, was zu den Symbolen auf deinem Desktop passt. Jedes Panel kannst du später umbenennen.",
+        "Jau atlasīts tas, kas atbilst ikonām uz tavas darbvirsmas. Katru paneli vēlāk vari pārdēvēt.",
+    ),
+    (
+        "Icons for {name}",
+        "Symbole für {name}",
+        "Ikonas panelim {name}",
+    ),
+    (
+        "Selected icons move into this panel. All others stay on the desktop.",
+        "Ausgewählte Symbole wandern in dieses Panel. Alle anderen bleiben auf dem Desktop.",
+        "Atlasītās ikonas pāriet uz šo paneli. Pārējās paliek uz darbvirsmas.",
+    ),
+    (
+        "Click an icon to select it or to leave it out. An icon goes into one panel only, so the next panels no longer offer it.",
+        "Klicke ein Symbol an, um es auszuwählen oder wegzulassen. Jedes Symbol kommt nur in ein Panel, die nächsten Panels bieten es nicht mehr an.",
+        "Noklikšķini uz ikonas, lai to atlasītu vai izlaistu. Katra ikona nonāk tikai vienā panelī, nākamie to vairs nepiedāvā.",
+    ),
+    (
+        "Program",
+        "Programm",
+        "Programma",
+    ),
+    (
+        "Game",
+        "Spiel",
+        "Spēle",
+    ),
+    (
+        "Website",
+        "Webseite",
+        "Tīmekļa vietne",
+    ),
+    (
+        "{kind}, for all users",
+        "{kind}, für alle Benutzer",
+        "{kind}, visiem lietotājiem",
+    ),
+    (
+        "A folded panel shows only its title. This applies to new panels.",
+        "Eingeklappt ist nur der Titel zu sehen. Das gilt für neue Panels.",
+        "Sakļauts panelis rāda tikai virsrakstu. Tas attiecas uz jauniem paneļiem.",
+    ),
+    (
+        "You see all icons at once",
+        "Du siehst alle Symbole sofort",
+        "Visas ikonas redzamas uzreiz",
+    ),
+    (
+        "Your desktop is already tidy",
+        "Dein Desktop ist schon aufgeräumt",
+        "Tava darbvirsma jau ir sakārtota",
+    ),
+    (
+        "There is no icon that could move into a panel.",
+        "Es gibt kein Symbol, das in ein Panel wandern könnte.",
+        "Nav nevienas ikonas, ko varētu pārvietot uz paneli.",
+    ),
+    (
+        "Recycle Bin and This PC",
+        "Papierkorb und Dieser PC",
+        "Atkritne un Šis dators",
+    ),
+    (
+        "Windows hides them under Settings > Personalization > Themes > Desktop icon settings.",
+        "Windows blendet sie aus: Einstellungen > Personalisierung > Designs > Desktopsymboleinstellungen.",
+        "Windows tos paslēpj: Iestatījumi > Personalizācija > Dizaini > Darbvirsmas ikonu iestatījumi.",
+    ),
+    (
+        "Put an icon back",
+        "Ein Symbol zurücklegen",
+        "Atlikt ikonu atpakaļ",
+    ),
+    (
+        "Right-click it in the panel and choose Put back on the desktop.",
+        "Klicke es im Panel mit der rechten Maustaste an und wähle „Auf den Desktop zurücklegen“.",
+        "Panelī noklikšķini uz tās ar labo pogu un izvēlies “Atlikt atpakaļ uz darbvirsmas”.",
+    ),
+    (
+        "Select all",
+        "Alle auswählen",
+        "Atlasīt visas",
+    ),
+    (
+        "Select none",
+        "Keine auswählen",
+        "Neatlasīt nevienu",
+    ),
+    (
+        "{count} of {total} selected",
+        "{count} von {total} ausgewählt",
+        "Atlasītas {count} no {total}",
+    ),
+    (
+        "{name}: {count} icons",
+        "{name}: {count} Symbole",
+        "{name}: {count} ikonas",
+    ),
+    (
+        "Right-click an icon in a panel to put it back.",
+        "Per Rechtsklick im Panel legst du ein Symbol zurück.",
+        "Ar labo klikšķi panelī atliec ikonu atpakaļ.",
+    ),
+    (
+        "{name}: 1 icon",
+        "{name}: 1 Symbol",
+        "{name}: 1 ikona",
     ),
 ];

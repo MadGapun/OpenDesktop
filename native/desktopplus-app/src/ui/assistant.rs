@@ -6,7 +6,7 @@ const CHOICES: u16 = 600;
 const MAXIMUM: usize = 12;
 const MORE: u16 = 612;
 const ROWS: u16 = 620;
-const ROW_COUNT: usize = 7;
+const ROW_COUNT: usize = 10;
 const BACK: u16 = 640;
 const NEXT: u16 = 641;
 const WHY: i32 = 650;
@@ -321,7 +321,12 @@ fn arrange(hwnd: HWND) {
         position(MORE, place.shown as i32);
     }
     show_control(hwnd, MORE as i32, more);
-    let row = ((place.why - place.content) / page.rows.len().max(1) as i32 - 4).clamp(30, 46);
+    // Many answers go side by side where the window is too low for them.
+    let room = place.why - place.content;
+    let count = page.rows.len().max(1) as i32;
+    let sides = if count > 5 && count * 34 > room { 2 } else { 1 };
+    let row = (room / ((count + sides - 1) / sides) - 4).clamp(30, 46);
+    let row_width = (body - (sides - 1) * place.gap) / sides;
     for index in 0..ROW_COUNT {
         let id = (ROWS + index as u16) as i32;
         if let Some((label, value)) = page.rows.get(index) {
@@ -329,9 +334,9 @@ fn arrange(hwnd: HWND) {
             move_control(
                 hwnd,
                 id,
-                24,
-                place.content + index as i32 * (row + 4),
-                body,
+                24 + index as i32 % sides * (row_width + place.gap),
+                place.content + index as i32 / sides * (row + 4),
+                row_width,
                 row,
             );
         }
@@ -512,15 +517,18 @@ fn draw_row(draw: &DRAWITEMSTRUCT, hwnd: HWND, hot: bool) {
                 p.border
             },
         );
+        let change = crate::locale::text("Change");
         let width = area.right - area.left;
         let split = area.left + width * 36 / 100;
-        let end = area.right - s(100);
+        // A narrow row is for its answer. It can still be clicked.
+        let narrow = width < s(400);
+        let end = area.right - s(if narrow { 6 } else { 100 });
         let flags = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
         for (value, left, right, font, color, flags) in [
             (label, area.left + s(14), split - s(8), 0, p.muted, flags),
             (value, split, end - s(8), 1, p.text, flags),
             (
-                crate::locale::text("Change").as_str(),
+                if narrow { "" } else { &change },
                 end,
                 area.right - s(14),
                 0,

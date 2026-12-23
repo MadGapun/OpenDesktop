@@ -488,6 +488,42 @@ fn shortcut_image_target(path: &Path) -> Option<PathBuf> {
         (length != 0 && target.exists()).then_some(target)
     }
 }
+/// Where a shortcut leads, without searching for it or asking the network.
+pub struct ShortcutTarget {
+    /// Empty for apps from the Microsoft Store.
+    pub path: String,
+    pub arguments: String,
+    pub folder: bool,
+}
+pub fn shortcut_target(path: &Path) -> Option<ShortcutTarget> {
+    use windows::{
+        Win32::{
+            Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, WIN32_FIND_DATAW},
+            System::Com::*,
+            UI::Shell::*,
+        },
+        core::{Interface, PCWSTR},
+    };
+    let text = |value: &[u16]| {
+        let length = value.iter().position(|v| *v == 0).unwrap_or(value.len());
+        String::from_utf16_lossy(&value[..length])
+    };
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = link.cast().ok()?;
+        file.Load(PCWSTR(wide(path).as_ptr()), STGM_READ).ok()?;
+        let (mut target, mut arguments) = (vec![0u16; 32768], vec![0u16; 32768]);
+        // The attributes are the ones remembered in the shortcut.
+        let mut found = WIN32_FIND_DATAW::default();
+        let _ = link.GetPath(&mut target, &mut found, SLGP_RAWPATH.0 as u32);
+        let _ = link.GetArguments(&mut arguments);
+        Some(ShortcutTarget {
+            path: text(&target),
+            arguments: text(&arguments),
+            folder: found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
+        })
+    }
+}
 /// The shell sometimes answers with a generic icon for an internet shortcut,
 /// although the shortcut names an existing icon file. Read that file directly.
 fn internet_shortcut_icon(path: &Path, edge: i32) -> Option<Icon> {
