@@ -994,6 +994,10 @@ switch ($Suite) {
         $main = Get-Named $app.Id "DesktopPlus"
         $panels = @("Viele", "Betrieb", "Symbole", "Tief" | ForEach-Object { Get-Named $app.Id $_ })
         function Sample { $app.Refresh(); [pscustomobject]@{ MB = [Math]::Round($app.PrivateMemorySize64 / 1MB, 1); Handles = $app.HandleCount; Gdi = [DPLife]::GetGuiResources($app.Handle, 0); User = [DPLife]::GetGuiResources($app.Handle, 1); Threads = $app.Threads.Count } }
+        $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+        function Show-Stacks { & $cdb -pv -p $app.Id -y "$(Split-Path -Parent $app.Path);srv*C:\symbols*https://msdl.microsoft.com/download/symbols" -lines -c "~*kn 60;!locks;qd" 2>&1 | ForEach-Object { Write-Host "STACK $_" } }
+        if (-not (Test-Path $cdb)) { throw "No debugger" }
+        Show-Stacks
         function Exercise([int]$Round) {
             foreach ($number in 1..25) { [IO.File]::WriteAllText((Join-Path $busy "Neu $number.txt"), "$Round") }
             foreach ($panel in $panels) {
@@ -1012,15 +1016,14 @@ switch ($Suite) {
             if ($app.HasExited) { throw "DesktopPlus crashed in round $Round with code $($app.ExitCode)" }
             $answer = [Diagnostics.Stopwatch]::StartNew()
             if (-not [DPLife]::Responds($main)) {
-                $load = Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average
-                Write-Host "  No answer in round $Round, processor load $($load.Average) %"
-                $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-                Write-Host "  cdb: $(Test-Path $cdb)"
-                $folder = Split-Path -Parent $app.Path
-                if (Test-Path $cdb) { foreach ($take in 1..2) { & $cdb -pv -p $app.Id -y "$folder;srv*C:\symbols*https://msdl.microsoft.com/download/symbols" -lines -c "~*kn 60;!locks;qd" 2>&1 | ForEach-Object { Write-Host "STACK $_" }; Start-Sleep -Seconds 5 } }
+                Write-Host "  No answer in round $Round"
+                Show-Stacks; Start-Sleep -Seconds 5; Show-Stacks
+                Write-Host "  Processor load $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average) %"
+                Get-Process | Sort-Object CPU -Descending | Select-Object -First 6 | ForEach-Object { Write-Host "  $($_.Name) $($_.CPU)" }
                 foreach ($try in 1..20) { if ([DPLife]::Responds($main)) { break } }
                 throw "DesktopPlus stopped responding in round $Round, answer after $([Math]::Round($answer.Elapsed.TotalSeconds)) s: $([DPLife]::Responds($main))"
             }
+            if ($answer.ElapsedMilliseconds -gt 500) { Write-Host "  Slow answer in round ${Round}: $($answer.ElapsedMilliseconds) ms" }
         }
         foreach ($round in 1..25) { Exercise $round }
         Start-Sleep -Seconds 10
