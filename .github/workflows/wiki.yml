@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" wiki
-          rsync --archive --delete --exclude .git docs/wiki/ wiki/
+          rsync --archive --checksum --delete --exclude .git docs/wiki/ wiki/
           cd wiki
           git add --all
           git diff --cached --quiet && exit 0
