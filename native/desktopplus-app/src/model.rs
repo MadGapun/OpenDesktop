@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 mod appearance;
 pub use appearance::*;
@@ -229,6 +229,62 @@ impl Panel {
     pub fn active_mut(&mut self) -> &mut Tab {
         &mut self.tabs.as_mut().unwrap()[self.active_tab_index]
     }
+    fn follow_storage(&mut self, storages: &[PathBuf], shown: &mut Vec<PathBuf>) {
+        let active = self.active().tab_id.clone();
+        let mut tabs: Vec<Tab> = Vec::new();
+        for tab in self.tabs.take().unwrap_or_default() {
+            let category = storages.iter().find_map(|storage| {
+                if tab.pinned() {
+                    return None;
+                }
+                let folder = Path::new(&tab.default_folder_path);
+                folder
+                    .parent()
+                    .filter(|parent| same_path(parent, storage))
+                    .and(folder.file_name())
+            });
+            let Some(category) = category else {
+                tabs.push(tab);
+                continue;
+            };
+            let current = storages[0].join(category);
+            let known = |tabs: &[Tab], path: &Path| {
+                tabs.iter()
+                    .any(|tab| same_path(Path::new(&tab.default_folder_path), path))
+            };
+            if known(&tabs, &current) {
+                // Handled together with the first tab of this category.
+                continue;
+            }
+            let mut first = tab.clone();
+            first.folder_path = current.to_string_lossy().into_owned();
+            first.default_folder_path = first.folder_path.clone();
+            tabs.push(first);
+            shown.push(current);
+            for earlier in storages[1..].iter().map(|storage| storage.join(category)) {
+                let filled =
+                    std::fs::read_dir(&earlier).is_ok_and(|mut entries| entries.next().is_some());
+                if filled && !known(&tabs, &earlier) {
+                    let mut old = tab.clone();
+                    old.tab_id = new_id();
+                    old.tab_name = format!(
+                        "{} ({})",
+                        category.to_string_lossy(),
+                        crate::locale::text("earlier files")
+                    );
+                    old.folder_path = earlier.to_string_lossy().into_owned();
+                    old.default_folder_path = old.folder_path.clone();
+                    tabs.push(old);
+                }
+            }
+        }
+        self.active_tab_index = tabs
+            .iter()
+            .position(|tab| tab.tab_id == active)
+            .unwrap_or(0);
+        self.tabs = Some(tabs);
+        self.synchronize();
+    }
     pub fn synchronize(&mut self) {
         let tab = self.active().clone();
         self.folder_path = tab.folder_path;
@@ -453,6 +509,10 @@ pub struct Settings {
     pub close_behavior: String,
     pub desktop_auto_sort: AutoSort,
     pub global_shortcuts: Shortcuts,
+    /// Where sorting stores files: the current folder, then earlier ones. It is
+    /// kept at the top level because earlier versions keep unknown values only there.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sort_storage: Vec<String>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -469,11 +529,66 @@ impl Default for Settings {
             close_behavior: "Minimize".into(),
             desktop_auto_sort: AutoSort::default(),
             global_shortcuts: Shortcuts::default(),
+            sort_storage: Vec::new(),
             extra: Map::new(),
         }
     }
 }
 impl Settings {
+    /// Every folder that sorting has used, the current one first.
+    pub fn storages(&self) -> Vec<PathBuf> {
+        let standard = crate::config::sort_storage();
+        let mut result: Vec<PathBuf> = Vec::new();
+        for path in self
+            .sort_storage
+            .iter()
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .chain([standard])
+        {
+            if !result.iter().any(|known| same_path(known, &path)) {
+                result.push(path);
+            }
+        }
+        result
+    }
+    /// Remembers folders that sorting has used according to other settings.
+    pub fn remember_storages(&mut self, other: &Settings) {
+        let mut all = self.storages();
+        for path in other.storages() {
+            if !all.iter().any(|known| same_path(known, &path)) {
+                all.push(path);
+            }
+        }
+        self.set_storages(&all);
+    }
+    fn set_storages(&mut self, all: &[PathBuf]) {
+        self.sort_storage = if all.len() == 1 {
+            Vec::new()
+        } else {
+            all.iter()
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect()
+        };
+    }
+    /// Stores files in `folder` from the next sort on and moves nothing. Panels
+    /// of sorted files show the new folder and keep the old one in another tab.
+    /// Returns the folders that the panels now show.
+    pub fn use_storage(&mut self, folder: &Path) -> Vec<PathBuf> {
+        let mut all = self.storages();
+        all.retain(|known| !same_path(known, folder));
+        all.insert(0, folder.to_owned());
+        self.set_storages(&all);
+        let mut shown = Vec::new();
+        let layouts = self
+            .layouts
+            .iter_mut()
+            .flat_map(|layout| &mut layout.panels);
+        for panel in self.windows.iter_mut().chain(layouts) {
+            panel.follow_storage(&all, &mut shown);
+        }
+        shown
+    }
     pub fn normalize(&mut self) {
         let mut ids = std::collections::HashSet::new();
         for panel in &mut self.windows {
@@ -489,6 +604,10 @@ impl Settings {
             }
         }
     }
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    left.as_os_str().eq_ignore_ascii_case(right.as_os_str())
 }
 
 pub fn default_rules() -> Vec<SortRule> {
@@ -647,5 +766,22 @@ mod tests {
         assert_eq!(saved["Windows"][0]["MetadataWidths"]["name"], 250);
         assert_eq!(saved["Appearance"]["Pattern"], "Dots");
         assert_eq!(saved["AutoCheckUpdates"], true);
+    }
+    #[test]
+    fn the_storage_location_is_only_saved_if_it_was_changed() {
+        let mut settings = Settings::default();
+        settings.normalize();
+        assert!(
+            !serde_json::to_string(&settings)
+                .unwrap()
+                .contains("SortStorage")
+        );
+        settings.use_storage(Path::new("D:\\Cloud\\DesktopPlus"));
+        // Earlier versions keep unknown values only at the top level.
+        let saved = serde_json::to_value(&settings).unwrap();
+        assert_eq!(saved["SortStorage"][0], "D:\\Cloud\\DesktopPlus");
+        let mut read: Settings = serde_json::from_value(saved).unwrap();
+        read.use_storage(&crate::config::sort_storage());
+        assert_eq!(read.storages().len(), 2);
     }
 }

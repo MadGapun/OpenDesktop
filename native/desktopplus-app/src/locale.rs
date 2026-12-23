@@ -98,6 +98,16 @@ pub fn configure(code: &str, directory: &Path) {
             ),
             ("Other", "Sonstige", "Citi"),
             ("Rule: Shortcuts", "Verknüpfungen", "Īsceļi"),
+            ("Storage location…", "Speicherort …", "Glabāšanas vieta…"),
+            ("Open {folder}", "{folder} öffnen", "Atvērt {folder}"),
+            ("Choose another folder…", "Anderen Ordner wählen …", "Izvēlēties citu mapi…"),
+            ("Use the standard folder", "Standardordner verwenden", "Izmantot standarta mapi"),
+            ("earlier files", "frühere Dateien", "agrākie faili"),
+            ("Before changing the storage location", "Vor dem Ändern des Speicherorts", "Pirms glabāšanas vietas maiņas"),
+            ("Choose a folder outside the desktop.", "Bitte einen Ordner außerhalb des Desktops wählen.", "Izvēlieties mapi ārpus darbvirsmas."),
+            ("New files will be sorted into this folder:\n{folder}\n\nNothing is moved. Files sorted before stay where they are, and their panels get another tab for them. Continue?", "Neue Dateien werden künftig in diesen Ordner sortiert:\n{folder}\n\nEs wird nichts verschoben. Schon sortierte Dateien bleiben, wo sie sind, und ihre Panels bekommen dafür einen weiteren Tab. Fortfahren?", "Jauni faili turpmāk tiks kārtoti šajā mapē:\n{folder}\n\nNekas netiek pārvietots. Jau sakārtotie faili paliek savās vietās, un to paneļi iegūst vēl vienu cilni. Vai turpināt?"),
+            ("Where are the files stored?", "Wo liegen die Dateien?", "Kur glabājas faili?"),
+            ("Sorted files are stored in a folder on this computer. OneDrive does not back it up, even if it backs up your desktop. Choose another folder with Storage location, for example in OneDrive. Files sorted before stay where they are.", "Sortierte Dateien liegen in einem Ordner auf diesem Computer. OneDrive sichert ihn nicht, auch wenn dein Desktop gesichert wird. Unter „Speicherort“ wählst du einen anderen Ordner, zum Beispiel in OneDrive. Schon sortierte Dateien bleiben, wo sie sind.", "Sakārtotie faili glabājas mapē šajā datorā. OneDrive to nedublē, pat ja dublē darbvirsmu. Ar “Glabāšanas vieta” izvēlies citu mapi, piemēram, OneDrive. Jau sakārtotie faili paliek savās vietās."),
             ("Details", "Details", "Detaļas"),
             ("Icons", "Symbole", "Ikonas"),
             ("Photos", "Fotos", "Fotoattēli"),
@@ -1230,6 +1240,8 @@ mod tests {
                 "Before applying layout",
                 "Before restore",
                 "Before uninstall restore",
+                "Before changing the storage location",
+                "earlier files",
             ] {
                 assert_ne!(text(source), source, "{code}");
             }

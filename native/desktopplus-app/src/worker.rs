@@ -99,7 +99,6 @@ pub enum Job {
     Sort {
         settings: Box<crate::model::Settings>,
         roots: Vec<PathBuf>,
-        storage: PathBuf,
         backups: PathBuf,
         /// Names of desktop items to leave alone.
         waiting: HashSet<std::ffi::OsString>,
@@ -335,12 +334,11 @@ impl Worker {
                         Ok(Job::Sort {
                             settings,
                             roots,
-                            storage,
                             backups,
                             waiting,
                         }) => {
                             worker.send(Output::Sorted(crate::sort::run(
-                                &settings, &roots, &storage, &backups, &waiting,
+                                &settings, &roots, &backups, &waiting,
                             )));
                         }
                         Ok(Job::Metadata {

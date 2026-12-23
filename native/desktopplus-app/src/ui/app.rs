@@ -152,8 +152,8 @@ pub fn restore_before_uninstall(
             Vec::new(),
             Some(path),
         )?;
-        let skipped = backup::restore(&restore, &store.data)?;
-        store.save(&backup::restored_settings(restore.settings))?;
+        let skipped = backup::restore(&restore, settings, &store.data)?;
+        store.save(&backup::restored_settings(restore.settings, Some(settings)))?;
         if !skipped.is_empty() {
             let report = directory.join("last-restore.txt");
             crate::config::atomic_write(&report, skipped.join("\r\n").as_bytes())
@@ -2927,12 +2927,13 @@ impl App {
                                         Vec::new(),
                                         Some(&path),
                                     )?;
-                                    let skipped = backup::restore(&restore, &data)?;
+                                    let skipped = backup::restore(&restore, &settings, &data)?;
                                     Ok((restore, skipped))
                                 })?;
                             let sorting = self.settings.desktop_auto_sort.auto_sort_enabled
                                 || restore.settings.desktop_auto_sort.auto_sort_enabled;
-                            self.settings = backup::restored_settings(restore.settings);
+                            self.settings =
+                                backup::restored_settings(restore.settings, Some(&self.settings));
                             self.reopen()?;
                             if !skipped.is_empty() {
                                 let report = self.store.data.join("Backups/last-restore.txt");
@@ -2999,7 +3000,6 @@ impl App {
             .send(Job::Sort {
                 settings: Box::new(self.settings.clone()),
                 roots: vec![shell::desktop()],
-                storage: crate::config::local_data().join("AutoSortStorage"),
                 backups: self.store.data.join("Backups"),
                 waiting,
             })
