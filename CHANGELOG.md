@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
+- Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
 
 ## [2.3.101] - 2026-12-23
 
