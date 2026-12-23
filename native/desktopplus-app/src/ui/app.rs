@@ -127,7 +127,7 @@ pub fn restore_before_uninstall(
             .iter()
             .map(|path| {
                 backup::read(path)
-                    .map(|backup| backup_label(&backup))
+                    .map(|backup| backup_label(backup.created, &backup.reason))
                     .unwrap_or_else(|_| {
                         path.file_name()
                             .unwrap_or_default()
@@ -2872,21 +2872,18 @@ impl App {
         let directory = self.store.data.join("Backups");
         let history_directory = directory.clone();
         let history = dialog::work(self.main, "Loading backups", move || {
-            let mut history = Vec::new();
-            for path in backup::list(&history_directory)?.into_iter().take(1000) {
-                let label = backup::read(&path)
-                    .map(|backup| backup_label(&backup))
-                    .unwrap_or_else(|_| "Unreadable backup".into());
-                history.push((path, label));
-            }
-            Ok(history)
+            backup_history(&history_directory)
         })?;
         let mut items = vec![
             (1, "Create backup".into()),
             (2, "Open backup folder".into()),
         ];
-        for (i, (_, label)) in history.iter().enumerate() {
-            items.push((1000 + i as u16, label.clone()));
+        for (i, (_, point)) in history.iter().enumerate() {
+            let label = match point {
+                Some((created, reason)) => backup_label(*created, reason),
+                None => "Unreadable backup".into(),
+            };
+            items.push((1000 + i as u16, label));
         }
         match popup(self.main, None, &items) {
             Some(1) => {
@@ -3026,12 +3023,20 @@ fn fs_rename(from: &Path, to: &Path) -> Result<(), String> {
         Ok(())
     }
 }
-fn backup_label(backup: &backup::Backup) -> String {
-    format!(
-        "{} — {}",
-        time_text(backup.created),
-        crate::locale::text(&backup.reason)
-    )
+type BackupPoint = (PathBuf, Option<(u64, String)>);
+/// Time and reason of every backup, not translated: only the thread of the
+/// interface knows the selected language.
+fn backup_history(directory: &Path) -> Result<Vec<BackupPoint>, String> {
+    let paths = backup::list(directory)?.into_iter().take(1000);
+    Ok(paths
+        .map(|path| {
+            let point = backup::read(&path).ok();
+            (path, point.map(|backup| (backup.created, backup.reason)))
+        })
+        .collect())
+}
+fn backup_label(created: u64, reason: &str) -> String {
+    format!("{} — {}", time_text(created), crate::locale::text(reason))
 }
 fn hotkey(value: &str) -> Option<(u32, u32)> {
     let mut modifiers = 0;
@@ -3075,4 +3080,43 @@ fn hotkey_held_with(value: &str, pressed: impl Fn(u32) -> bool) -> bool {
     .iter()
     .all(|(modifier, key)| modifiers & modifier == 0 || pressed(*key as u32))
         && (modifiers & MOD_WIN == 0 || pressed(VK_LWIN as u32) || pressed(VK_RWIN as u32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reasons_of_backups_read_in_the_background_are_translated() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        for reason in [
+            backup::BEFORE_SORT,
+            backup::MANUAL,
+            "Before removing panel",
+            "Before changing tabs",
+            "Before applying layout",
+            "Before restore",
+            "Before uninstall restore",
+            "Before changing the storage location",
+        ] {
+            let directory = root.join(crate::model::new_id());
+            backup::create_with_references(
+                &directory,
+                &Settings::default(),
+                reason,
+                Vec::new(),
+                None,
+                Vec::new(),
+            )
+            .unwrap();
+            crate::locale::configure("de", &root);
+            let history = std::thread::spawn(move || backup_history(&directory).unwrap())
+                .join()
+                .unwrap();
+            let (created, found) = history[0].1.as_ref().unwrap();
+            assert_eq!(found, reason);
+            assert!(!backup_label(*created, found).contains(reason));
+        }
+        crate::locale::configure("en", &root);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

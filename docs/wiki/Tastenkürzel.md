@@ -10,12 +10,12 @@
 ## Eigene Tasten festlegen
 
 1. Klicke links auf **Tastenkürzel**.
-2. Klicke in ein Feld und **schreibe** die Kombination als Text, zum Beispiel `Ctrl + Alt + P`.
+2. Klicke in ein Feld und **schreibe** die Kombination als Text, zum Beispiel `Strg + Alt + P`.
 3. Klicke auf **Speichern**.
 
 ![Tastenkürzel ändern](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/97-shortcuts.png)
 
-Schreibe `Ctrl` für Strg, `Shift` für Umschalt, `Alt` und `Win`. Dazu kommt ein Buchstabe von A bis Z, eine Ziffer oder `F1` bis `F24`.
+Möglich sind `Strg`, `Umschalt`, `Alt` und `Win`. Dazu kommt ein Buchstabe von A bis Z, eine Ziffer oder `F1` bis `F24`.
 
 ## Im Panel
 

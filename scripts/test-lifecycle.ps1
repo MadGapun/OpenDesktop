@@ -265,7 +265,17 @@ switch ($Suite) {
         $device = (Get-PnpDevice -Class DiskDrive -PresentOnly | Where-Object InstanceId -like "*VIRTUAL_DISK*" | Select-Object -Last 1).InstanceId
         Check ([bool]$device) "a virtual drive is connected"
         function Connect-Drive {
-            pnputil /scan-devices | Out-Null
+            # A removed disk stays attached for Windows until it is detached.
+            foreach ($command in "detach vdisk", "attach vdisk") {
+                Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", $command)
+                $output = diskpart /s $script
+                Write-Host "  ${command}: $($output | Select-Object -Last 1)"
+            }
+            Start-Sleep -Seconds 2
+            if (-not (Test-Path "${letter}:\")) {
+                Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$image`"", "select partition 1", "assign letter=$letter")
+                diskpart /s $script | Out-Null
+            }
             Wait-For { Test-Path $folder } "drive connected again" 60
         }
         function Count-Rows($App) {

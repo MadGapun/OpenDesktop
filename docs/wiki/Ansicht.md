@@ -3,7 +3,7 @@
 ## Liste, Symbole oder Fotos
 
 1. Klicke mit der rechten Maustaste in das Panel und wähle **Ansicht**.
-2. Wähle **Details** (Liste), **Icons** (Symbole) oder **Photos** (Fotos). Diese drei Einträge sind auch in der deutschen Fassung englisch.
+2. Wähle **Details** (Liste), **Symbole** oder **Fotos**.
 
 ![Ansicht wählen](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/50-view.png)
 
