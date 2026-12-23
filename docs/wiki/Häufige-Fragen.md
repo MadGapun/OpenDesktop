@@ -4,10 +4,10 @@
 Nein. Das Programm ist kostenlos und quelloffen.
 
 **Warum warnt Windows beim ersten Start?**
-Die Dateien sind nicht signiert, denn ein Zertifikat kostet Geld. Was du dann tust, steht unter [[Installation]].
+Die Dateien sind nicht signiert, denn ein Zertifikat kostet Geld. Was du dann tust, steht unter [[Dein erstes Panel|Erste-Schritte]].
 
 **Meine Dateien sind vom Desktop verschwunden. Sind sie weg?**
-Nein. Wahrscheinlich hat eine Sortierregel sie verschoben. Sie liegen in den Panels. Wie sie zurückkommen, steht unter [[Sortierregeln]].
+Nein. Wahrscheinlich hat eine Sortierregel sie verschoben. Sie liegen in den Panels. Wie sie zurückkommen, steht unter [[Backups]].
 
 **Alle Panels sind weg.**
 Drücke `Strg + Alt + H`. Hilft das nicht, öffne das Programm über das Symbol neben der Uhr und schalte die Panels in der **Übersicht** wieder ein.
