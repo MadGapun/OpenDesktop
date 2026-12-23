@@ -334,6 +334,10 @@ pub fn run(
             displays_changing: false,
         };
         app.use_displays();
+        for folder in app.settings.continue_storage() {
+            // An unreachable drive must not prevent the start.
+            let _ = std::fs::create_dir_all(folder);
+        }
         for panel in app.settings.windows.clone() {
             app.open_panel(&panel)?;
         }

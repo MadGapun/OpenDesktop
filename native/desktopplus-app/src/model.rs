@@ -230,6 +230,27 @@ impl Panel {
     pub fn active_mut(&mut self) -> &mut Tab {
         &mut self.tabs.as_mut().unwrap()[self.active_tab_index]
     }
+    /// Whether a tab shows files from an earlier storage folder, but none shows
+    /// the same category in the current one.
+    fn left_storage(&self, storages: &[PathBuf]) -> bool {
+        let shows = |path: &Path| {
+            self.tabs
+                .iter()
+                .flatten()
+                .any(|tab| !tab.pinned() && same_path(Path::new(&tab.default_folder_path), path))
+        };
+        self.tabs.iter().flatten().any(|tab| {
+            let folder = Path::new(&tab.default_folder_path);
+            let (Some(parent), Some(category)) = (folder.parent(), folder.file_name()) else {
+                return false;
+            };
+            !tab.pinned()
+                && storages[1..]
+                    .iter()
+                    .any(|storage| same_path(storage, parent))
+                && !shows(&storages[0].join(category))
+        })
+    }
     fn follow_storage(&mut self, storages: &[PathBuf], shown: &mut Vec<PathBuf>) {
         let active = self.active().tab_id.clone();
         let mut tabs: Vec<Tab> = Vec::new();
@@ -659,6 +680,23 @@ impl Settings {
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect()
         };
+    }
+    /// An earlier version sorts into the standard folder and adds panels for it.
+    /// Lets these panels show the chosen folder again.
+    pub fn continue_storage(&mut self) -> Vec<PathBuf> {
+        if self.sort_storage.is_empty() {
+            return Vec::new();
+        }
+        let storages = self.storages();
+        if self
+            .windows
+            .iter()
+            .any(|panel| panel.left_storage(&storages))
+        {
+            self.use_storage(&storages[0])
+        } else {
+            Vec::new()
+        }
     }
     /// Stores files in `folder` from the next sort on and moves nothing. Panels
     /// of sorted files show the new folder and keep the old one in another tab.

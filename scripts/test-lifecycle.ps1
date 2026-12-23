@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Monitors")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -871,6 +871,67 @@ switch ($Suite) {
         $kept = @(Get-ChildItem -LiteralPath $native -Filter "settings.damaged-*.json")
         Check ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq $damaged) "damaged settings: the damaged file is kept"
         Stop-App $process
+    }
+    "Storage" {
+        # Another storage location, then an earlier version and back again. No file may
+        # get lost or move by itself, and backups must work in both versions.
+        $cloud = Join-Path $work "Cloud\DesktopPlus"
+        $standard = $storage
+        function Sort-With([string]$Program, [string[]]$Paths) {
+            foreach ($path in $Paths) { New-Sample $path }
+            $contents = Get-Contents @($desktop, $standard, $cloud)
+            $app = Start-App $Program
+            Send-Command $app 233
+            Wait-For { -not @($Paths | Where-Object { Test-Path -LiteralPath $_ }).Count } "sorting" 40
+            Start-Sleep -Seconds 2
+            Stop-App $app
+            $now = Get-Contents @($desktop, $standard, $cloud)
+            foreach ($hash in $contents.Keys) {
+                if (-not $now.ContainsKey($hash)) { throw "Lost: $($contents[$hash])" }
+                foreach ($path in $contents[$hash]) { if ($Paths -notcontains $path -and $now[$hash] -notcontains $path) { throw "Moved by itself: $path" } }
+            }
+            return $now
+        }
+        function Files([string]$Name) { "$Name Text.pdf", "$Name Bild.jpg" | ForEach-Object { Join-Path $desktop $_ } }
+        function Check-Place([string]$Root, [string]$Name) { (Test-Path -LiteralPath (Join-Path $Root "Documents\$Name Text.pdf")) -and @(Get-ChildItem -LiteralPath $Root -Recurse -File -Filter "$Name Bild.jpg").Count -eq 1 }
+        foreach ($release in Get-ChildItem -Directory -LiteralPath $OlderDirectory) {
+            $older = Join-Path $release.FullName "DesktopPlus.exe"
+            Write-Host "With $($release.Name):"
+            Reset-Data
+            Remove-Item -LiteralPath $cloud -Recurse -Force -ErrorAction SilentlyContinue
+            Get-ChildItem -LiteralPath $desktop -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @() }
+            [void](Sort-With $Executable (Files "Eins"))
+            Check (Check-Place $standard "Eins") "files are first sorted into the standard folder"
+            # The same setting that the button for the storage location saves.
+            $settings = Read-Settings
+            $settings | Add-Member -Force NoteProperty SortStorage @($cloud, $standard)
+            [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 16), (New-Object Text.UTF8Encoding $false))
+            [void](Sort-With $Executable (Files "Zwei"))
+            Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "new files go to the chosen folder, earlier ones stay"
+            # A film makes the earlier version add a panel of its own.
+            $film = Join-Path $desktop "Drei Film.mp4"
+            $now = Sort-With $older (@(Files "Drei") + $film)
+            Check $true "the earlier version sorts, nothing is lost or moved by itself"
+            Write-Host "  It sorts into: $(@($now.Values | ForEach-Object { $_ } | Where-Object { $_ -like '*Drei *' } | ForEach-Object { $_.Replace($work, '').Replace($env:LOCALAPPDATA, '') }) -join '; ')"
+            Check ((Read-Settings).SortStorage[0] -eq $cloud) "the earlier version keeps the chosen folder in the settings"
+            $code = Restore-Newest $older
+            Check ($code -eq 0 -and -not @(@(Files "Drei") + $film | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) "a backup of the earlier version returns its files"
+            Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "restoring there leaves the other files alone"
+            [void](Sort-With $Executable (@(Files "Vier") + @(Files "Drei") + $film))
+            Check ((Check-Place $cloud "Vier") -and (Check-Place $cloud "Drei") -and (Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "back in this version the chosen folder is used again"
+            Check (@(Get-ChildItem -LiteralPath $cloud -Recurse -File -Filter "Drei Film.mp4").Count -eq 1) "also for the panel that the earlier version added"
+            $archives = @(Get-ChildItem -LiteralPath $backups -Filter *.json)
+            $first = @($archives | Where-Object { @(([IO.File]::ReadAllText($_.FullName) | ConvertFrom-Json).references | Where-Object path -eq (Files "Eins")[0]).Count })
+            Check ($first.Count -ge 1) "the backup from before the first sort still exists"
+            $archives | Where-Object FullName -ne $first[0].FullName | Remove-Item
+            $before = Get-Contents @($desktop, $standard, $cloud)
+            $code = Restore-Newest $Executable
+            Check ($code -eq 0 -and -not @(Files "Eins" | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) "the first backup returns the first files"
+            $after = Get-Contents @($desktop, $standard, $cloud)
+            Check (-not @($before.Keys | Where-Object { -not $after.ContainsKey($_) }).Count) "all $($before.Count) files still exist"
+            Check ((Read-Settings).SortStorage -contains $cloud) "the restored settings still know the chosen folder"
+        }
     }
     "Monitors" {
         # Another resolution is another arrangement, like a notebook without its dock.

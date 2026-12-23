@@ -702,6 +702,16 @@ mod tests {
             assert!(archive.references.iter().any(|known| known.path == path));
         }
 
+        // An earlier version adds a panel for the standard folder. It follows, once.
+        let mut added = crate::model::Panel::folder(&desk.root.join("storage/Images"));
+        added.normalize();
+        desk.settings.windows.push(added);
+        let images = desk.root.join("OneDrive/DesktopPlus/Images");
+        assert!(desk.settings.continue_storage().contains(&images));
+        let tabs = desk.settings.windows[1].tabs.clone().unwrap();
+        assert_eq!(Path::new(&tabs[0].folder_path), images);
+        assert!(desk.settings.continue_storage().is_empty());
+
         // Going back swaps the two tabs instead of adding more.
         desk.settings.use_storage(&desk.root.join("storage"));
         let tabs = desk.settings.windows[0].tabs.clone().unwrap();
