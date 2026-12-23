@@ -16,7 +16,7 @@ const FONTS: &[u16] = &[68, 80, 70, 111, 110, 116, 115, 0];
 const HOVER: &[u16] = &[68, 80, 72, 111, 118, 101, 114, 0];
 const SEARCH_HOVER_BLOCKED: &[u16] = &[68, 80, 83, 101, 97, 114, 99, 104, 66, 108, 111, 99, 107, 0];
 const ROW_IMAGES: &[u16] = &[68, 80, 82, 111, 119, 115, 0];
-struct Fonts([HFONT; 7]);
+struct Fonts([HFONT; 8]);
 impl Drop for Fonts {
     fn drop(&mut self) {
         for font in self.0 {
@@ -61,6 +61,28 @@ pub(super) fn create_font(family: &str, size: f64, weight: i32, dpi: u32) -> HFO
         )
     }
 }
+/// The native list decides with this font where a name below an icon breaks into
+/// another line, which decides how much of it can be clicked. DirectWrite draws
+/// the names somewhat wider and in less space, so without the added width the
+/// native list would expect fewer lines than there are.
+fn widened(font: HFONT) -> HFONT {
+    unsafe {
+        let mut metrics = TEXTMETRICW::default();
+        let dc = GetDC(null_mut());
+        let old = SelectObject(dc, font as _);
+        GetTextMetricsW(dc, &mut metrics);
+        SelectObject(dc, old);
+        ReleaseDC(null_mut(), dc);
+        let mut description = LOGFONTW::default();
+        GetObjectW(
+            font as _,
+            std::mem::size_of::<LOGFONTW>() as i32,
+            (&mut description as *mut LOGFONTW).cast(),
+        );
+        description.lfWidth = (metrics.tmAveCharWidth * 6 + 4) / 5;
+        CreateFontIndirectW(&description)
+    }
+}
 pub(super) fn font(hwnd: HWND, kind: usize) -> HFONT {
     let mut pointer = unsafe { GetPropW(hwnd, FONTS.as_ptr()) } as *mut Fonts;
     if pointer.is_null() {
@@ -79,12 +101,14 @@ pub(super) fn font(hwnd: HWND, kind: usize) -> HFONT {
         .map(|(size, weight, face)| {
             create_font(face, size, weight, unsafe { GetDpiForWindow(hwnd) })
         });
+        let [a, b, c, d, e, names, f] = fonts;
+        let fonts = [a, b, c, d, e, names, f, widened(names)];
         pointer = Box::into_raw(Box::new(Fonts(fonts)));
         unsafe {
             SetPropW(hwnd, FONTS.as_ptr(), pointer.cast());
         }
     }
-    unsafe { (*pointer).0[kind.min(6)] }
+    unsafe { (*pointer).0[kind.min(7)] }
 }
 pub(super) fn release(hwnd: HWND) {
     let pointer = unsafe { RemovePropW(hwnd, FONTS.as_ptr()) } as *mut Fonts;
@@ -1583,14 +1607,25 @@ pub(super) fn paint_icon_list(parent: HWND, print: Option<HDC>) {
         }
     });
 }
-/// Where the name of an icon is drawn within its cell.
+/// Where the name of an icon is drawn within its cell: up to two lines.
 pub(super) fn icon_label(hwnd: HWND, cell: &RECT, width: i32) -> RECT {
     let padding = content_scale(hwnd, 5);
+    let top = cell.top + padding + images::spec(hwnd).edge + content_scale(hwnd, 6);
+    let mut metrics = TEXTMETRICW::default();
+    unsafe {
+        let dc = GetDC(hwnd);
+        let old = SelectObject(dc, font(hwnd, 5) as _);
+        GetTextMetricsW(dc, &mut metrics);
+        SelectObject(dc, old);
+        ReleaseDC(hwnd, dc);
+    }
+    let line = metrics.tmHeight + metrics.tmExternalLeading;
     RECT {
         left: cell.left + padding,
         right: cell.left + width - padding,
-        top: cell.top + padding + images::spec(hwnd).edge + content_scale(hwnd, 6),
-        bottom: cell.bottom - padding,
+        top,
+        // The native list only knows two lines. A third one could not be clicked.
+        bottom: (cell.bottom - padding).min(top + line * 5 / 2),
     }
 }
 fn draw_icon_grid(hwnd: HWND, dc: HDC) {

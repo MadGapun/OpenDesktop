@@ -62,6 +62,8 @@ impl Workspace {
                 started: Instant::now(),
                 sorting: false,
                 smoke_errors: Vec::new(),
+                settling: Default::default(),
+                displays_changing: false,
             })
         }
     }

@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
+- Choose the folder for sorted files with **Sort rules > Storage location**, for example one that OneDrive backs up. Files sorted before stay where they are and get their own tab. (#58)
+- Remember the places of the panels for each arrangement of monitors. After docking a notebook again they return to their places. (#59)
 - Add the page **Help and about**: guide, version, publisher, original project, license, changes and support. F1 opens the guide at the page that fits. The assistant has a topic for it. (#64)
 - Report a problem from the program. It opens a prepared GitHub form that contains only the program and Windows version. Nothing is sent before the person submits it. (#64)
 
@@ -15,6 +17,16 @@ All notable changes to this project will be documented in this file.
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
 - Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
+- Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
+
+### Fixed
+
+- Let Setup replace the running program, also versions up to 2.3.101, and start it again after a silent installation. Setup stopped after 30 seconds, because the program only hid itself. (#60)
+- Save the settings and end when Windows signs out or shuts down. A change from the last half second was lost. (#60)
+- Let Windows eject a drive that a panel shows. The panel shows the files again after the drive returns. (#43)
+- Read a folder again if Windows could not report every change in it. (#44)
+- Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
+- Translate the reasons in the list of backups. (#61)
 
 ## [2.3.101] - 2026-12-23
 

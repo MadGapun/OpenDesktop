@@ -41,6 +41,13 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.101 | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
 | 2.3.101 | Suche | Eine Suche mit Text bleibt offen, bis man sie schließt | Die Treffer verschwanden auf dem Weg dorthin | ja, noch ohne Zweig |
 | 2.3.101 | Bedienung | Fehlende Übersetzungen, Datum und Uhrzeit bei Backups, Layouts löschen, „Strg“ und „Umschalt“ in Tastenkürzeln | Beim Schreiben der Anleitungen gefunden | ja, noch ohne Zweig |
+| nächste | Sortieren | Automatisches Sortieren wartet, bis sich ein neues Element 30 Sekunden nicht verändert hat | Es verschwand, während man noch den Namen tippte | ja, noch ohne Zweig |
+| nächste | Beenden | Das Setup beendet ein laufendes Programm. Beim Abmelden und Herunterfahren wird vorher gespeichert | Das Setup brach ab, weil sich das Programm nur versteckte | ja, noch ohne Zweig |
+| nächste | Laufwerke | Windows darf ein Laufwerk entfernen, das ein Panel zeigt. Gehen Änderungsmeldungen verloren, wird der Ordner neu gelesen | Das offene Panel hielt das Laufwerk fest | ja, noch ohne Zweig |
+| nächste | Symbolansicht | Namen haben höchstens zwei Zeilen | Eine dritte Zeile ließ sich nicht anklicken | ja, noch ohne Zweig |
+| nächste | Sortieren | Der Speicherort für sortierte Dateien ist wählbar | Der feste Ordner wird von OneDrive nicht gesichert | ja, noch ohne Zweig |
+| nächste | Bildschirme | Panels haben für jede Monitor-Anordnung eigene Plätze | Nach dem Abdocken und Andocken lagen sie woanders | ja, noch ohne Zweig |
+| nächste | Backups | Die Gründe in der Backup-Liste sind übersetzt | Sie blieben englisch | ja, noch ohne Zweig |
 | nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
 | nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
 | nächste | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
