@@ -84,6 +84,18 @@ pub fn configure(code: &str, directory: &Path) {
                 "Das automatische Sortieren ist jetzt aus, damit die wiederhergestellten Dateien auf dem Desktop bleiben. Unter „Sortierregeln“ kannst du es wieder einschalten.",
                 "Automātiskā kārtošana tagad ir izslēgta, lai atjaunotie faili paliktu uz darbvirsmas. To var atkal ieslēgt kārtošanas kārtulās.",
             ),
+            (
+                "The settings file was damaged. The last good state was loaded instead. Newer changes may be missing. The damaged file was kept as:",
+                "Die Einstellungsdatei war beschädigt. Stattdessen wurde der letzte gute Stand geladen. Neuere Änderungen können fehlen. Die beschädigte Datei liegt noch hier:",
+                "Iestatījumu fails bija bojāts. Tā vietā ielādēts pēdējais labais stāvoklis. Var trūkt jaunāku izmaiņu. Bojātais fails saglabāts šeit:",
+            ),
+            (
+                "The settings file was damaged and no earlier state was found. The program starts with default settings. The damaged file was kept as:",
+                "Die Einstellungsdatei war beschädigt und es gibt keinen früheren Stand. Das Programm startet mit Standardeinstellungen. Die beschädigte Datei liegt noch hier:",
+                "Iestatījumu fails bija bojāts, un agrāks stāvoklis nav atrasts. Programma sākas ar noklusējuma iestatījumiem. Bojātais fails saglabāts šeit:",
+            ),
+            ("Other", "Sonstige", "Citi"),
+            ("Rule: Shortcuts", "Verknüpfungen", "Īsceļi"),
             ("Appearance", "Darstellung", "Izskats"),
             ("Design studio", "Design-Studio", "Dizaina studija"),
             (

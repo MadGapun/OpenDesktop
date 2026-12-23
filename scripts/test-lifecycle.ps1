@@ -348,7 +348,7 @@ switch ($Suite) {
             if (@($saved.Windows).Count -ne 1 -or $saved.Windows[0].PanelTitle -ne "Panel") { throw "Settings damaged in round $round" }
         }
         Check $true "15 hard terminations while saving: settings are always valid"
-        # Damaged settings must not be overwritten silently.
+        # Damaged settings are replaced by the last good ones, never silently.
         $damaged = '{"Language":"de","Windows":[{"PanelTitle":"Wich'
         [IO.File]::WriteAllText($settingsFile, $damaged)
         $process = Start-Process -FilePath $Executable -PassThru; [void]$process.Handle
@@ -357,8 +357,11 @@ switch ($Suite) {
         $box = ([DPLife]::Windows($process.Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value
         Write-Host "  Message: $([DPLife]::Texts($box).Trim() -replace '\s+', ' ')"
         [void][DPLife]::PostMessage($box, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-        [void]$process.WaitForExit(10000)
-        Check ([IO.File]::ReadAllText($settingsFile) -eq $damaged) "damaged settings: the file is left untouched for repair"
+        Wait-For { (Get-Named $process.Id "Panel") -ne [IntPtr]::Zero } "panel after damaged settings"
+        Check (@((Read-Settings).Windows).Count -eq 1) "damaged settings: the last good state is loaded"
+        $kept = @(Get-ChildItem -LiteralPath $native -Filter "settings.damaged-*.json")
+        Check ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq $damaged) "damaged settings: the damaged file is kept"
+        Stop-App $process
     }
     "Soak" {
         Reset-Data
