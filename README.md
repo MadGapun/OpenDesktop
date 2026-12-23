@@ -11,7 +11,7 @@
 ## What it does
 
 - **Folder panels** show any folder on the desktop, as a list, as icons or as photos.
-- **Pinned lists** collect files, folders and programs without moving them.
+- **Pinned lists** collect files, folders and programs without moving them. **What you drag in from the desktop disappears from the desktop** and returns when you take it out.
 - **Tabs** put several folders into one panel.
 - **Search** covers the folder and all subfolders.
 - **Collapse** a panel to its title bar, or hide all panels with `Ctrl + Alt + H`.
@@ -23,7 +23,7 @@
 | | |
 |---|---|
 | ![Overview of all panels](docs/images/en/02-overview.png) | ![Design Studio with live preview](docs/images/en/03-design.png) |
-| Everything in one place | Your colors, fonts and glass effects |
+| Everything in one place | Your colors, pictures, fonts and glass effects |
 | ![First panel in three steps](docs/images/en/06-first-panel-try.png) | ![Assistant with a choice of topics](docs/images/en/12-assistant-menu.png) |
 | Your first panel in three steps | The assistant helps with every function |
 

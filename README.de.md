@@ -11,7 +11,7 @@
 ## Was es kann
 
 - **Ordner-Panels** zeigen einen beliebigen Ordner auf dem Desktop, als Liste, als Symbole oder als Fotos.
-- **Angeheftete Listen** sammeln Dateien, Ordner und Programme, ohne sie zu verschieben.
+- **Angeheftete Listen** sammeln Dateien, Ordner und Programme, ohne sie zu verschieben. **Was du vom Desktop hineinziehst, verschwindet vom Desktop** und kehrt zurück, wenn du es herausnimmst.
 - **Tabs** bringen mehrere Ordner in einem Panel unter.
 - **Die Suche** findet auch, was in Unterordnern liegt.
 - **Einklappen** auf die Titelleiste, oder alle Panels mit `Strg + Alt + H` ausblenden.
@@ -23,7 +23,7 @@
 | | |
 |---|---|
 | ![Übersicht aller Panels](docs/images/de/02-overview.png) | ![Design-Studio mit Live-Vorschau](docs/images/de/03-design.png) |
-| Alles an einem Ort | Eigene Farben, Schriften und Glaseffekte |
+| Alles an einem Ort | Eigene Farben, Bilder, Schriften und Glaseffekte |
 | ![In drei Schritten zum ersten Panel](docs/images/de/06-first-panel-try.png) | ![Assistent mit Themenauswahl](docs/images/de/12-assistant-menu.png) |
 | In drei Schritten zum ersten Panel | Der Assistent hilft bei jeder Funktion |
 

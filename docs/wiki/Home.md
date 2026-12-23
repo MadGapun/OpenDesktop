@@ -22,6 +22,7 @@ Lieber geführt? Der **[[Assistent]]** im Programm fragt, was du möchtest, und 
 | Liste, Symbole oder Fotos sehen | [Ansicht ändern](https://github.com/MadGapun/OpenDesktop/wiki/Ansicht) |
 | mehrere Ordner in einem Panel | [Tabs](https://github.com/MadGapun/OpenDesktop/wiki/Tabs) |
 | ein Panel genau einstellen | [Panel-Einstellungen](https://github.com/MadGapun/OpenDesktop/wiki/Panel-Einstellungen) |
+| Symbole vom Desktop verschwinden lassen | [Desktop aufräumen](https://github.com/MadGapun/OpenDesktop/wiki/Desktop-aufr%C3%A4umen) |
 | den Desktop aufräumen lassen | [Sortierregeln](https://github.com/MadGapun/OpenDesktop/wiki/Sortierregeln) |
 | Farben, Schrift und Glaseffekt ändern | [Aussehen](https://github.com/MadGapun/OpenDesktop/wiki/Aussehen) |
 | zwischen Anordnungen wechseln | [Layouts](https://github.com/MadGapun/OpenDesktop/wiki/Layouts) |

@@ -12,7 +12,7 @@ Dein allererstes Panel legst du mit [[dieser Anleitung|Erste-Schritte]] an. Hier
 
 ## Eine angeheftete Liste anlegen
 
-Sie sammelt Dateien, Ordner und Programme von überall. Die Originale bleiben, wo sie sind.
+Sie sammelt Dateien, Ordner und Programme von überall. Die Originale bleiben, wo sie sind. Nur was vom Desktop kommt, [[verschwindet dort|Desktop-aufräumen]].
 
 1. Klicke in der **Übersicht** auf **Angeheftete Liste**.
 2. Gib einen Namen ein und klicke auf **Speichern**.
@@ -20,7 +20,7 @@ Sie sammelt Dateien, Ordner und Programme von überall. Die Originale bleiben, w
 
 ![Name der angehefteten Liste](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/21-pinned-name.png)
 
-Einen Eintrag nimmst du wieder heraus, indem du ihn anklickst und `Entf` drückst. Das Original bleibt erhalten.
+Einen Eintrag nimmst du wieder heraus, indem du ihn anklickst und `Entf` drückst. Das Original bleibt erhalten. Was vom Desktop kam, liegt danach wieder dort.
 
 ## Den Papierkorb als Panel anlegen
 

@@ -39,6 +39,8 @@ Das Windows-Menü kommt auch direkt, wenn du beim Rechtsklick `Umschalt` gedrüc
 
 ## Dateien ziehen
 
+Für alles, was **nicht** vom Desktop kommt, gilt:
+
 | Du ziehst | Das passiert |
 |---|---|
 | in ein Ordner-Panel | Die Datei wird **kopiert** |
@@ -50,6 +52,8 @@ Das Windows-Menü kommt auch direkt, wenn du beim Rechtsklick `Umschalt` gedrüc
 
 Halte die Tasten gedrückt, bis du die Maus losgelassen hast.
 
+Vom Desktop gezogene Symbole [[verschwinden vom Desktop|Desktop-aufräumen]], außer du hältst `Strg` gedrückt.
+
 ## Einen ganzen Ordner leeren
 
 1. Klicke mit der rechten Maustaste in das Panel und wähle ganz unten **Ordner leeren…**.
@@ -58,4 +62,4 @@ Halte die Tasten gedrückt, bis du die Maus losgelassen hast.
 
 ![Rückfrage vor dem Leeren](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/32-empty.png)
 
-Der Inhalt kommt in den Papierkorb. Bei einer angehefteten Liste heißt der Eintrag **Dateiliste leeren…** und entfernt nur die Verweise.
+Der Inhalt kommt in den Papierkorb. Bei einer angehefteten Liste heißt der Eintrag **Dateiliste leeren…** und entfernt nur die Verweise. Was vom Desktop kam, liegt danach wieder dort.
