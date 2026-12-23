@@ -7,6 +7,8 @@
 | `Strg + Alt + H` | alle Panels aus- und wieder einblenden |
 | `Strg + Alt + F` | Panels vor alle Fenster holen, solange du die Tasten hältst |
 
+Im Hauptfenster und in jedem Panel öffnet `F1` die passende Anleitung.
+
 ## Eigene Tasten festlegen
 
 1. Klicke links auf **Tastenkürzel**.

@@ -21,6 +21,7 @@
 - [[Allgemein]]
 - [[Tastenkürzel]]
 - [[Updates]]
+- [[Hilfe und Impressum|Hilfe-und-Impressum]]
 
 **Nachschlagen**
 - [[Häufige Fragen|Häufige-Fragen]]

@@ -35,3 +35,4 @@ Danach siehst du eine Liste, was er getan hat.
 | Sicherung anlegen oder laden | [Backups](https://github.com/MadGapun/OpenDesktop/wiki/Backups) |
 | Tastenkürzel wählen | [Tastenkürzel](https://github.com/MadGapun/OpenDesktop/wiki/Tastenk%C3%BCrzel) |
 | Start und Updates, Sprache wählen | [Allgemein](https://github.com/MadGapun/OpenDesktop/wiki/Allgemein) |
+| Hilfe und Fehler melden | [Hilfe und Impressum](https://github.com/MadGapun/OpenDesktop/wiki/Hilfe-und-Impressum) |

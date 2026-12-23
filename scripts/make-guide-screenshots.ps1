@@ -394,6 +394,13 @@ Try-Picture "rule test" {
     $result = Get-Dialog "Testergebnis"
     Save-Dialog "86-rule-test.png" $result
 }
+Try-Picture "storage" {
+    Send-Command $main 228
+    $button = Get-Item (Get-Item $main 1128) 410
+    Click $button
+    $menu = Get-Menu
+    Save-Picture "87-storage.png" ([Guide]::Frame($main)) @($button, [Guide]::MenuItem($menu, 2))
+}
 Send-Command $main 244
 Try-Picture "layouts" {
     Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
@@ -422,6 +429,19 @@ Try-Picture "general" {
     Save-Picture "95-general.png" ([Guide]::Frame($main))
     Send-Command $main 245
     Save-Picture "97-shortcuts.png" ([Guide]::Frame($main)) @((Get-Item (Get-Item $main 1145) 801, 1000), (Get-Item (Get-Item $main 1145) 1))
+}
+Try-Picture "version" {
+    Send-Command $main 203
+    [void][Guide]::PostMessage((Find-Child $main "Andere Version verwenden*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $dialog = Get-Dialog "Andere Version verwenden"
+    # The same title is used while the list is loading.
+    Pause-Step 6000
+    $dialog = Get-Dialog "Andere Version verwenden"
+    Save-Dialog "94-version.png" $dialog @(Get-Item $dialog 1)
+}
+Try-Picture "help" {
+    Send-Command $main 232
+    Save-Picture "98-help.png" ([Guide]::Frame($main))
 }
 Hide-Main
 Try-Picture "tray" {
