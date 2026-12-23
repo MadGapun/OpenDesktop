@@ -919,10 +919,14 @@ switch ($Suite) {
         $app = Start-App $Executable
         $main = Get-Named $app.Id "DesktopPlus"
         function Hide-Main { [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window"; [DPLife]::Move(1900, 900); Start-Sleep -Seconds 2 }
+        $foreignTitles = "System Properties", "Performance Options"
         function Save-Screen([string]$Name) {
-            # GitHub's machines sometimes open this Windows dialog on their own.
-            $foreign = [DPLife]::FindWindow("#32770", "System Properties")
-            if ($foreign -ne [IntPtr]::Zero) { [void][DPLife]::PostMessage($foreign, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Seconds 2 }
+            # Fresh runners sometimes show a message about the paging file, and closing it opens "Performance Options".
+            foreach ($i in 1..5) {
+                $foreign = @($foreignTitles | ForEach-Object { [DPLife]::FindWindow("#32770", $_) } | Where-Object { $_ -ne [IntPtr]::Zero })
+                if (-not $foreign) { break }
+                $foreign | ForEach-Object { [void][DPLife]::PostMessage($_, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }; Start-Sleep -Seconds 1
+            }
             $shot = New-Object Drawing.Bitmap 1920, 1080; $canvas = [Drawing.Graphics]::FromImage($shot); $canvas.CopyFromScreen(0, 0, 0, 0, $shot.Size); $canvas.Dispose()
             if ($LogPictures) {
                 $stream = New-Object IO.MemoryStream; $shot.Save($stream, [Drawing.Imaging.ImageFormat]::Jpeg); $text = [Convert]::ToBase64String($stream.ToArray())
@@ -935,7 +939,7 @@ switch ($Suite) {
         function Corner([string]$Title, [string]$Side) {
             $window = Get-Named $app.Id $Title; $rect = [DPLife]::Bounds([DPLife]::GetDlgItem($window, 100))
             $x = if ($Side -like "*left") { $rect.Left + 20 } else { $rect.Right - 40 }; $y = if ($Side -like "top*") { $rect.Top + 60 } else { $rect.Bottom - 30 }
-            if ([DPLife]::Describe([DPLife]::At($x, $y)) -like "*System Properties*") { Save-Screen "again" }
+            if (([DPLife]::Describe([DPLife]::At($x, $y)) -split "\|")[1] -in $foreignTitles) { Save-Screen "again" }
             if ([DPLife]::At($x, $y) -ne $window) { throw "Another window covers ${Title}: $([DPLife]::Describe([DPLife]::At($x, $y)))" }
             $script:shot.GetPixel($x, $y)
         }
