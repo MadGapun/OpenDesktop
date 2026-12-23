@@ -22,8 +22,9 @@ pub const NAVIGATION: &[(u16, &str)] = &[
     (THEMES, "Appearance"),
     (SHORTCUTS, "Keyboard shortcuts"),
     (ASSISTANT, "Assistant"),
+    (HELP, "Help and about"),
 ];
-pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS];
+pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS, HELP];
 pub fn create(hwnd: HWND) {
     titlebar::create(hwnd);
     child(hwnd, "STATIC", "Your workspace", TITLE, 0);
@@ -187,7 +188,8 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
         body - 4,
         24,
     );
-    let step = if height < 540 { 40 } else { 44 };
+    // All entries stay visible in the smallest window.
+    let step = ((height - top - 68) / NAVIGATION.len() as i32).clamp(36, 44);
     for (i, (id, _)) in NAVIGATION.iter().enumerate() {
         move_control(
             hwnd,
@@ -195,7 +197,7 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
             14,
             top + 60 + i as i32 * step,
             rail - 28,
-            40,
+            step.min(40),
         );
     }
     for command in PREFERENCES.iter().chain(&[INTRODUCTION, ASSISTANT]) {
@@ -381,7 +383,8 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
         GENERAL => "\u{e946}",
         THEMES => "\u{e790}",
         SHORTCUTS => "\u{e765}",
-        ASSISTANT => "\u{e897}",
+        ASSISTANT => "\u{e8bd}",
+        HELP => "\u{e897}",
         NEW_FOLDER => "\u{e8b7}",
         NEW_LIST => "\u{e718}",
         TOGGLE => "\u{e890}",

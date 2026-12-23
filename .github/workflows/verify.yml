@@ -45,16 +45,17 @@ jobs:
           $version = ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq desktopplus).version
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      # The program that people really update from. Raise it with each release.
-      - name: Download the previous release for the update check
+      # The programs that people really update from. Add each release.
+      - name: Download the earlier releases for the update check
         shell: pwsh
-        env:
-          PREVIOUS: "2.3.100"
         run: |
-          New-Item -ItemType Directory -Force files/older, files/candidate, files/original-230, files/original-220 | Out-Null
-          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$env:PREVIOUS/DesktopPlus-$env:PREVIOUS-win-x64-portable.zip" -OutFile previous.zip
-          Expand-Archive previous.zip previous
-          Copy-Item previous/DesktopPlus.exe files/older/
+          New-Item -ItemType Directory -Force files/candidate, files/original-230, files/original-220 | Out-Null
+          foreach ($version in "2.3.100", "2.3.101") {
+            Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/DesktopPlus-$version-win-x64-portable.zip" -OutFile earlier.zip
+            Expand-Archive earlier.zip "earlier-$version"
+            New-Item -ItemType Directory -Force "files/older/$version" | Out-Null
+            Copy-Item "earlier-$version/DesktopPlus.exe" "files/older/$version/"
+          }
 
       - name: Build a newer version for going back
         shell: pwsh
@@ -62,12 +63,8 @@ jobs:
           DESKTOPPLUS_VERSION: "2.3.9999"
         run: |
           cargo build --locked --release -p desktopplus
-          New-Item -ItemType Directory -Force files/newer, files/published | Out-Null
+          New-Item -ItemType Directory -Force files/newer | Out-Null
           Copy-Item target/release/DesktopPlus.exe files/newer/
-          # The first release of this edition stays available, see DEPLOYMENT.md.
-          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v2.3.100/DesktopPlus-2.3.100-win-x64-portable.zip" -OutFile published.zip
-          Expand-Archive published.zip published
-          Copy-Item published/DesktopPlus.exe files/published/
 
       - name: Build the candidate
         if: ${{ !inputs.published }}
@@ -117,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -140,8 +137,8 @@ jobs:
           switch ("${{ matrix.suite }}") {
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
             "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
-            "Update" { $parameters.Executable = "files/older/DesktopPlus.exe" }
-            "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/published/DesktopPlus.exe" }
+            "Update" { $parameters.OlderDirectory = "files/older" }
+            "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/older/2.3.100/DesktopPlus.exe" }
           }
           ./scripts/test-lifecycle.ps1 @parameters
 

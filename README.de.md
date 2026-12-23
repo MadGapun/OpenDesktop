@@ -48,6 +48,7 @@ DesktopPlus M arbeitet auf deinem Rechner. Kontakt zu GitHub nimmt es nur für U
 
 ## Hilfe und Mitmachen
 
+- Im Programm: **Hilfe und Impressum** im Hauptfenster, oder drücke `F1`. **Fehler melden …** öffnet ein vorbereitetes Formular. Du siehst alles, bevor du es abschickst.
 - Fehler und Ideen zu dieser Fassung: [Issues](https://github.com/MadGapun/OpenDesktop/issues)
 - Selbst bauen, Technik, Speicherorte: [docs/TECHNICAL.md](docs/TECHNICAL.md) (Englisch)
 - Alle Versionen: [CHANGELOG.md](CHANGELOG.md)

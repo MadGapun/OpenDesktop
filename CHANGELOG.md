@@ -8,10 +8,13 @@ All notable changes to this project will be documented in this file.
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
+- Add the page **Help and about**: guide, version, publisher, original project, license, changes and support. F1 opens the guide at the page that fits. The assistant has a topic for it. (#64)
+- Report a problem from the program. It opens a prepared GitHub form that contains only the program and Windows version. Nothing is sent before the person submits it. (#64)
 
 ### Changed
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
+- Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
 
 ### Fixed
 

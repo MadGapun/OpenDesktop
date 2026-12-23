@@ -418,6 +418,10 @@ function Test-Topics {
     Click-Page "Zur Übersicht"
     Check-Until { -not (Get-Page) } "The explanation ends in the overview"
 
+    [void](Invoke-Topic "Hilfe und Fehler melden")
+    Click-Page "Zur Übersicht"
+    Check-Until { -not (Get-Page) } "The help topic ends in the overview"
+
     [void](Invoke-Topic "Aussehen ändern" @{ "Welche Farben gefallen dir?" = "Tageslicht"; "Wie soll der Hintergrund aussehen?" = "Deckend (ohne Transparenz)"; "Wie groß soll die Schrift sein?" = "Groß"; "Sollen Panels runde Ecken haben?" = "Nein" })
     Check-Until { $look = (Read-Settings).Appearance; $look.GlassMode -eq "solid" -and $look.ItemFontSize -eq 18 -and -not $look.RoundedCorners } "Background, text size and corners are saved"
     Click-Navigation "Darstellung"; Start-Sleep -Milliseconds 900; Save-Picture "Darstellung danach"
