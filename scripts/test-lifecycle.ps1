@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -46,7 +46,30 @@ public static class DPLife {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SetText(IntPtr window, uint message, IntPtr w, string text);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
+    public static string Place(IntPtr window) { var area = Bounds(window); return area.Left + "," + area.Top + " " + (area.Right - area.Left) + "x" + (area.Bottom - area.Top); }
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Locate_DevNodeW(out uint node, string id, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode)] static extern uint CM_Query_And_Remove_SubTreeW(uint node, out uint veto, StringBuilder name, uint length, uint flags);
+    // What "Safely remove" asks Windows to do. Returns an empty text, or what keeps the drive in use.
+    public static string RemoveDrive(string id) {
+        uint node, veto; var name = new StringBuilder(260);
+        var error = CM_Locate_DevNodeW(out node, id, 0); if (error != 0) return "not found, error " + error;
+        error = CM_Query_And_Remove_SubTreeW(node, out veto, name, 260, 2);
+        return error == 0 ? "" : "error " + error + ", kind " + veto + ", " + name;
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint code, IntPtr input, uint inputLength, IntPtr output, uint outputLength, out uint returned, IntPtr overlapped);
+    // What Explorer does first when a stick is ejected.
+    public static bool LockVolume(string volume) {
+        using (var handle = CreateFileW(volume, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+            uint returned;
+            for (var attempt = 0; attempt < 20; attempt++) {
+                if (DeviceIoControl(handle, 0x90018, IntPtr.Zero, 0, IntPtr.Zero, 0, out returned, IntPtr.Zero)) return true;
+                System.Threading.Thread.Sleep(250);
+            }
+            return false;
+        }
+    }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
@@ -246,7 +269,8 @@ switch ($Suite) {
             Start-Sleep -Seconds 2
             $path = Join-Path $desktop "Neu $number.txt"
             New-Sample $path
-            Wait-For { -not (Test-Path -LiteralPath $path) } "automatic sorting of new file $number" 30
+            if ($number -eq 1) { Start-Sleep -Seconds 15; Check (Test-Path -LiteralPath $path) "automatic sorting leaves a new file alone at first" }
+            Wait-For { -not (Test-Path -LiteralPath $path) } "automatic sorting of new file $number" 60
         }
         Check $true "automatic sorting: seven new files were sorted one after another"
         Stop-App $app
@@ -257,6 +281,83 @@ switch ($Suite) {
         Check (Test-Path -LiteralPath (Join-Path $storage "Documents\Erste Datei.pdf")) "the first file still exists in the storage folder"
         Check ($covering.Count -ge 1) "the state before the first sort can still be restored"
     }
+    "Eject" {
+        # A virtual disk stands in for a USB drive.
+        $letter = "V"
+        $image = Join-Path $work "drive.vhdx"
+        $script = Join-Path $work "disk.txt"
+        Set-Content -LiteralPath $script -Encoding ASCII -Value @("create vdisk file=`"$image`" maximum=100 type=expandable", "attach vdisk", "create partition primary", "format fs=ntfs quick label=Stick", "assign letter=$letter")
+        $output = diskpart /s $script
+        if (-not (Test-Path "${letter}:\")) { throw "No virtual drive: $output" }
+        $folder = "${letter}:\Fotos"
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        foreach ($number in 1..3) { New-Sample (Join-Path $folder "Bild $number.txt") }
+        # Windows does not take back a virtual disk that was removed like this. Copies
+        # of the same drive stand in for connecting it again.
+        function Use-Disk([string]$Path, [string]$Command) {
+            Set-Content -LiteralPath $script -Encoding ASCII -Value @("select vdisk file=`"$Path`"", "$Command vdisk")
+            $output = diskpart /s $script
+            if ($LASTEXITCODE) { Write-Host "  $Command failed: $output" }
+        }
+        function Get-Device { (Get-PnpDevice -Class DiskDrive -PresentOnly | Where-Object InstanceId -like "*VIRTUAL_DISK*" | Select-Object -Last 1).InstanceId }
+        Use-Disk $image "detach"
+        foreach ($number in 1..4) { Copy-Item -LiteralPath $image -Destination (Join-Path $work "drive$number.vhdx") }
+        $script:copy = 0
+        function Connect-Drive {
+            $script:copy++
+            Use-Disk (Join-Path $work "drive$($script:copy).vhdx") "attach"
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while (-not (Test-Path $folder)) {
+                if ($timer.Elapsed.TotalSeconds -gt 30) {
+                    Get-Disk | Format-Table Number, FriendlyName, OperationalStatus, IsOffline | Out-String | Write-Host
+                    Get-Volume | Format-Table DriveLetter, FileSystemLabel, Size | Out-String | Write-Host
+                    throw "TIMEOUT: drive connected"
+                }
+                Start-Sleep -Seconds 2
+                Get-Partition -ErrorAction SilentlyContinue | Where-Object { $_.Size -lt 100MB -and $_.Size -gt 50MB -and -not $_.DriveLetter } | Set-Partition -NewDriveLetter $letter -ErrorAction SilentlyContinue
+            }
+        }
+        Connect-Drive
+        Check ([bool](Get-Device)) "a virtual drive is connected"
+        function Count-Rows($App) {
+            $panel = Get-Named $App.Id "Stick"
+            if ($panel -eq [IntPtr]::Zero) { return -1 }
+            return [int][DPLife]::Send([DPLife]::GetDlgItem($panel, 100), 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)
+        }
+        function Start-WithPanel([string]$Path) {
+            Reset-Data
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @(@{ PanelTitle = "Stick"; FolderPath = $folder; DefaultFolderPath = $folder; Left = 50; Top = 60; Width = 400; Height = 300 }) }
+            $started = Start-App $Path
+            Wait-For { (Count-Rows $started) -ge 3 } "files of the drive"
+            # The first scan for the search has started and finished by then.
+            Start-Sleep -Seconds 10
+            return $started
+        }
+        $app = Start-WithPanel (Join-Path $OriginalDirectory "DesktopPlus.exe")
+        Write-Host "  Original while its panel shows the drive: $([DPLife]::RemoveDrive((Get-Device)))"
+        Stop-App $app
+        if (-not (Test-Path $folder)) { Connect-Drive }
+
+        $app = Start-WithPanel $Executable
+        $rows = Count-Rows $app
+        foreach ($round in 1..3) {
+            $veto = [DPLife]::RemoveDrive((Get-Device))
+            Check ($veto -eq "") "round ${round}: Windows may remove the drive while a panel shows it $veto"
+            Check (-not (Test-Path $folder)) "round ${round}: the drive is gone"
+            Check ([DPLife]::Responds((Get-Named $app.Id "Stick"))) "round ${round}: the panel still responds"
+            Connect-Drive
+            Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: files after connecting the drive again" 60
+            New-Sample (Join-Path $folder "Neu $round.txt")
+            Wait-For { (Count-Rows $app) -eq $rows + 1 } "round ${round}: a new file appears by itself" 60
+            Check $true "round ${round}: the panel shows and watches the drive again"
+        }
+        Check ([DPLife]::LockVolume("\\.\${letter}:")) "Windows can lock the volume, as Explorer does before ejecting"
+        New-Sample (Join-Path $folder "Nach der Sperre.txt")
+        Wait-For { (Count-Rows $app) -eq $rows + 2 } "a new file after the lock" 60
+        Check $true "the panel watches the drive again if it stays"
+        Stop-App $app
+        Use-Disk (Join-Path $work "drive$($script:copy).vhdx") "detach"
+    }
     "Install" {
         Reset-Data
         $originalSetup = (Get-ChildItem -LiteralPath $OriginalDirectory -Filter "DesktopPlus-Setup-*.exe" | Select-Object -First 1).FullName
@@ -264,7 +365,8 @@ switch ($Suite) {
         $exe = Join-Path $target "DesktopPlus.exe"
         $silent = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
         $folder = Join-Path $work "Panel"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
-        function Install([string]$Path) { $p = Start-Process -FilePath $Path -ArgumentList $silent -PassThru -Wait; if ($p.ExitCode -ne 0) { throw "Installer returned $($p.ExitCode)" } }
+        # "-Wait" would also wait for the program that setup starts.
+        function Install([string]$Path) { $p = Start-Process -FilePath $Path -ArgumentList $silent -PassThru; [void]$p.Handle; if (-not $p.WaitForExit(180000)) { throw "Installer does not end" }; if ($p.ExitCode -ne 0) { throw "Installer returned $($p.ExitCode)" } }
         function Entries { @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -like "DesktopPlus*") }
         Install $originalSetup
         Check (Test-Path -LiteralPath $exe) "original 2.3.0 installs"
@@ -276,6 +378,44 @@ switch ($Suite) {
         Install $Installer
         Check ((Get-FileHash -LiteralPath $exe).Hash -ne $originalHash) "our setup replaces the original program"
         if ($ExpectedExecutable) { Check ((Get-FileHash -LiteralPath $exe).Hash -eq (Get-FileHash -LiteralPath $ExpectedExecutable).Hash) "setup and portable ZIP contain the same program" }
+        # Setup over a running program: first the original, then this version, which hides when it is closed.
+        Install $originalSetup
+        $hidden = Read-Settings; $hidden.CloseBehavior = "Minimize"
+        [IO.File]::WriteAllText($settingsFile, ($hidden | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding $false))
+        function Find-Running { Get-Process -Name DesktopPlus -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1 }
+        foreach ($name in "the running original", "the running program") {
+            $app = Find-Running
+            if (-not $app) { $app = Start-App $exe }
+            Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel before setup over $name"
+            Install $Installer
+            Check $app.HasExited "setup closes $name"
+            Wait-For { Find-Running } "start after setup over $name"
+            Check ((Find-Running).Id -ne $app.Id) "$name was replaced and started again"
+        }
+        $app = Find-Running; [void]$app.Handle
+        Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel of the restarted program"
+        $main = Get-Named $app.Id "DesktopPlus"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        Check (-not $app.HasExited) "closing the window still only hides the program"
+        # Windows asks every window before the end of a session and then announces it.
+        # The panel moves right before, so the new place has not been saved yet.
+        $panel = Get-Named $app.Id "Mein Panel $ae"
+        [void][DPLife]::SetWindowPos($panel, [IntPtr]::Zero, 345, 234, 0, 0, 0x15)
+        [void][DPLife]::Send($panel, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Milliseconds 200
+        foreach ($window in $main, $panel) { Check ([DPLife]::Send($window, 0x11, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]::Zero) "the program agrees to the end of the session" }
+        [void][DPLife]::Send($main, 0x16, [IntPtr]1, [IntPtr]::Zero)
+        $left = (Read-Settings).Windows[0].Left
+        Check ($left -eq 345) "the new place is saved before Windows goes on ($left)"
+        Check ($app.WaitForExit(15000)) "the program ends with the session"
+        # The same with an open dialog.
+        $app = Start-App $exe
+        Wait-For { (Get-Named $app.Id "Mein Panel $ae") -ne [IntPtr]::Zero } "panel before the dialog"
+        [void][DPLife]::PostMessage((Get-Named $app.Id "Mein Panel $ae"), 0x111, [IntPtr]218, [IntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        [void][DPLife]::Send((Get-Named $app.Id "DesktopPlus"), 0x16, [IntPtr]1, [IntPtr]1)
+        Check ($app.WaitForExit(15000)) "the program ends although a dialog is open"
         $entries = Entries
         Check ($entries.Count -eq 1 -and $entries[0].DisplayVersion -eq $ExpectedVersion) "exactly one entry under Apps, version $ExpectedVersion"
         $app = Start-App $exe
@@ -731,6 +871,115 @@ switch ($Suite) {
         $kept = @(Get-ChildItem -LiteralPath $native -Filter "settings.damaged-*.json")
         Check ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq $damaged) "damaged settings: the damaged file is kept"
         Stop-App $process
+    }
+    "Storage" {
+        # Another storage location, then an earlier version and back again. No file may
+        # get lost or move by itself, and backups must work in both versions.
+        $cloud = Join-Path $work "Cloud\DesktopPlus"
+        $standard = $storage
+        function Sort-With([string]$Program, [string[]]$Paths) {
+            foreach ($path in $Paths) { New-Sample $path }
+            $contents = Get-Contents @($desktop, $standard, $cloud)
+            $app = Start-App $Program
+            Send-Command $app 233
+            Wait-For { -not @($Paths | Where-Object { Test-Path -LiteralPath $_ }).Count } "sorting" 40
+            Start-Sleep -Seconds 2
+            Stop-App $app
+            $now = Get-Contents @($desktop, $standard, $cloud)
+            foreach ($hash in $contents.Keys) {
+                if (-not $now.ContainsKey($hash)) { throw "Lost: $($contents[$hash])" }
+                foreach ($path in $contents[$hash]) { if ($Paths -notcontains $path -and $now[$hash] -notcontains $path) { throw "Moved by itself: $path" } }
+            }
+            return $now
+        }
+        function Files([string]$Name) { "$Name Text.pdf", "$Name Bild.jpg" | ForEach-Object { Join-Path $desktop $_ } }
+        function Check-Place([string]$Root, [string]$Name) { (Test-Path -LiteralPath (Join-Path $Root "Documents\$Name Text.pdf")) -and @(Get-ChildItem -LiteralPath $Root -Recurse -File -Filter "$Name Bild.jpg").Count -eq 1 }
+        foreach ($release in Get-ChildItem -Directory -LiteralPath $OlderDirectory) {
+            $older = Join-Path $release.FullName "DesktopPlus.exe"
+            Write-Host "With $($release.Name):"
+            Reset-Data
+            Remove-Item -LiteralPath $cloud -Recurse -Force -ErrorAction SilentlyContinue
+            Get-ChildItem -LiteralPath $desktop -Force | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @() }
+            [void](Sort-With $Executable (Files "Eins"))
+            Check (Check-Place $standard "Eins") "files are first sorted into the standard folder"
+            # The same setting that the button for the storage location saves.
+            $settings = Read-Settings
+            $settings | Add-Member -Force NoteProperty SortStorage @($cloud, $standard)
+            [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 16), (New-Object Text.UTF8Encoding $false))
+            [void](Sort-With $Executable (Files "Zwei"))
+            Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "new files go to the chosen folder, earlier ones stay"
+            # A film makes the earlier version add a panel of its own.
+            $film = Join-Path $desktop "Drei Film.mp4"
+            $now = Sort-With $older (@(Files "Drei") + $film)
+            Check $true "the earlier version sorts, nothing is lost or moved by itself"
+            Write-Host "  It sorts into: $(@($now.Values | ForEach-Object { $_ } | Where-Object { $_ -like '*Drei *' } | ForEach-Object { $_.Replace($work, '').Replace($env:LOCALAPPDATA, '') }) -join '; ')"
+            Check ((Read-Settings).SortStorage[0] -eq $cloud) "the earlier version keeps the chosen folder in the settings"
+            $code = Restore-Newest $older
+            Check ($code -eq 0 -and -not @(@(Files "Drei") + $film | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) "a backup of the earlier version returns its files"
+            Check ((Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "restoring there leaves the other files alone"
+            [void](Sort-With $Executable (@(Files "Vier") + @(Files "Drei") + $film))
+            Check ((Check-Place $cloud "Vier") -and (Check-Place $cloud "Drei") -and (Check-Place $cloud "Zwei") -and (Check-Place $standard "Eins")) "back in this version the chosen folder is used again"
+            Check (@(Get-ChildItem -LiteralPath $cloud -Recurse -File -Filter "Drei Film.mp4").Count -eq 1) "also for the panel that the earlier version added"
+            $archives = @(Get-ChildItem -LiteralPath $backups -Filter *.json)
+            $first = @($archives | Where-Object { @(([IO.File]::ReadAllText($_.FullName) | ConvertFrom-Json).references | Where-Object path -eq (Files "Eins")[0]).Count })
+            Check ($first.Count -ge 1) "the backup from before the first sort still exists"
+            $archives | Where-Object FullName -ne $first[0].FullName | Remove-Item
+            $before = Get-Contents @($desktop, $standard, $cloud)
+            $code = Restore-Newest $Executable
+            Check ($code -eq 0 -and -not @(Files "Eins" | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) "the first backup returns the first files"
+            $after = Get-Contents @($desktop, $standard, $cloud)
+            Check (-not @($before.Keys | Where-Object { -not $after.ContainsKey($_) }).Count) "all $($before.Count) files still exist"
+            Check ((Read-Settings).SortStorage -contains $cloud) "the restored settings still know the chosen folder"
+        }
+    }
+    "Monitors" {
+        # Another resolution is another arrangement, like a notebook without its dock.
+        function Set-Screen([int]$Width, [int]$Height) { powershell -NoProfile -Command "Set-DisplayResolution -Width $Width -Height $Height -Force" | Out-Null; Start-Sleep -Seconds 5 }
+        $folder = Join-Path $work "Panel"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
+        $far = "1450,650 400x300"
+        function Start-Far([string]$Path) {
+            Reset-Data
+            Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @(@{ PanelTitle = "Fern"; FolderPath = $folder; DefaultFolderPath = $folder; Left = 1450; Top = 650; Width = 400; Height = 300; ExpandedHeight = 300 }) }
+            $started = Start-App $Path
+            Wait-For { (Get-Named $started.Id "Fern") -ne [IntPtr]::Zero } "panel"
+            Start-Sleep -Seconds 2
+            return $started
+        }
+        function Place($App) { [DPLife]::Place((Get-Named $App.Id "Fern")) }
+        Set-Screen 1920 1080
+        $app = Start-Far (Join-Path $OriginalDirectory "DesktopPlus.exe")
+        Write-Host "  Original: $(Place $app)"; Set-Screen 1280 720; Write-Host "  Original, small screen: $(Place $app)"
+        Stop-App $app
+        $app = Start-App (Join-Path $OriginalDirectory "DesktopPlus.exe"); Start-Sleep -Seconds 2
+        Set-Screen 1920 1080; Write-Host "  Original, restarted on the small screen, then back: $(Place $app)"
+        Stop-App $app
+
+        $app = Start-Far $Executable
+        Check ((Place $app) -eq $far) "the panel is at the far corner"
+        Set-Screen 1280 720
+        $small = Place $app
+        $left, $top = ($small -split " ")[0] -split "," | ForEach-Object { [int]$_ }
+        Check ($left -ge 0 -and $left + 400 -le 1280 -and $top -ge 0 -and $top + 300 -le 720) "on a smaller screen the panel stays visible: $small"
+        [void][DPLife]::SetWindowPos((Get-Named $app.Id "Fern"), [IntPtr]::Zero, 100, 120, 0, 0, 0x15)
+        # The program notes the end of a move.
+        [void][DPLife]::PostMessage((Get-Named $app.Id "Fern"), 0x232, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Seconds 2
+        Set-Screen 1920 1080
+        Check ((Place $app) -eq $far) "back on the large screen it returns: $(Place $app)"
+        Set-Screen 1280 720
+        Check ((Place $app) -eq "100,120 400x300") "the small screen has its own place: $(Place $app)"
+        Stop-App $app
+        Set-Screen 1920 1080
+        $app = Start-App $Executable; Start-Sleep -Seconds 2
+        Check ((Place $app) -eq $far) "a start on the large screen uses its place: $(Place $app)"
+        Stop-App $app
+        $saved = Read-Settings
+        Check ($saved.Windows[0].Left -eq 1450 -and @($saved.PanelPlaces).Count -eq 2) "both places are saved"
+        # An earlier version ignores the additional places and keeps them.
+        $app = Start-App (Join-Path $OriginalDirectory "DesktopPlus.exe"); Start-Sleep -Seconds 2
+        Check ((Place $app) -eq $far) "the original still starts with these settings"
+        Stop-App $app
+        Check (@((Read-Settings).PanelPlaces).Count -eq 2) "the original keeps the additional places"
     }
     "Soak" {
         Reset-Data

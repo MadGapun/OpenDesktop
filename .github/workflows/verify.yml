@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -136,8 +136,11 @@ jobs:
           $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
           switch ("${{ matrix.suite }}") {
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
+            "Eject" { $parameters.OriginalDirectory = "files/original-230" }
+            "Monitors" { $parameters.OriginalDirectory = "files/original-230" }
             "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
             "Update" { $parameters.OlderDirectory = "files/older" }
+            "Storage" { $parameters.OlderDirectory = "files/older" }
             "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/older/2.3.100/DesktopPlus.exe" }
           }
           ./scripts/test-lifecycle.ps1 @parameters

@@ -77,14 +77,13 @@ pub fn create(
     moves: Vec<Move>,
     protect: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let managed = crate::config::local_data().join("AutoSortStorage");
     create_with_references(
         directory,
         settings,
         reason,
         moves,
         protect,
-        capture(&[crate::shell::desktop()], &managed),
+        capture(&[crate::shell::desktop()], &settings.storages()),
     )
 }
 
@@ -328,7 +327,7 @@ fn read_legacy(path: &Path) -> Result<Backup, String> {
     })
 }
 
-pub fn capture(roots: &[PathBuf], storage: &Path) -> Vec<Reference> {
+pub fn capture(roots: &[PathBuf], storages: &[PathBuf]) -> Vec<Reference> {
     use std::os::windows::fs::MetadataExt;
     let mut paths = std::collections::HashSet::new();
     let entries = |folder: &Path| {
@@ -344,7 +343,7 @@ pub fn capture(roots: &[PathBuf], storage: &Path) -> Vec<Reference> {
     for root in roots {
         paths.extend(entries(root));
     }
-    for category in entries(storage) {
+    for category in storages.iter().flat_map(|storage| entries(storage)) {
         if let Ok(meta) = category.symlink_metadata() {
             if meta.file_attributes() & 0x400 != 0 {
                 continue;
@@ -378,17 +377,24 @@ pub fn capture(roots: &[PathBuf], storage: &Path) -> Vec<Reference> {
 
 /// Prepare the settings of a restore point for use. Automatic sorting would move
 /// the files that have just been returned to the desktop away again.
-pub fn restored_settings(mut settings: Settings) -> Settings {
+pub fn restored_settings(mut settings: Settings, current: Option<&Settings>) -> Settings {
     settings.normalize();
+    if let Some(current) = current {
+        // Files sorted since then are still found.
+        settings.remember_storages(current);
+    }
     settings.desktop_auto_sort.auto_sort_enabled = false;
     settings
 }
-pub fn restore(backup: &Backup, directory: &Path) -> Result<Vec<String>, String> {
+pub fn restore(
+    backup: &Backup,
+    current: &Settings,
+    directory: &Path,
+) -> Result<Vec<String>, String> {
+    let mut storages = current.clone();
+    storages.remember_storages(&backup.settings);
     let (mut skipped, restored) = restore_recorded_moves(&backup.moves);
-    let current = capture(
-        &[crate::shell::desktop()],
-        &crate::config::local_data().join("AutoSortStorage"),
-    );
+    let current = capture(&[crate::shell::desktop()], &storages.storages());
     let mut candidates: std::collections::HashMap<Identity, Vec<PathBuf>> =
         std::collections::HashMap::new();
     for reference in current {
@@ -670,9 +676,19 @@ mod tests {
         let mut settings = Settings::default();
         settings.desktop_auto_sort.auto_sort_enabled = true;
         settings.language = "de".into();
-        let restored = restored_settings(settings);
+        let restored = restored_settings(settings, None);
         assert!(!restored.desktop_auto_sort.auto_sort_enabled);
         assert_eq!(restored.desktop_auto_sort.rules.len(), 10);
         assert_eq!(restored.language, "de");
+    }
+    #[test]
+    fn restoring_remembers_where_files_were_sorted_since_then() {
+        let old = Settings::default();
+        let mut current = Settings::default();
+        current.use_storage(Path::new("D:\\Cloud\\DesktopPlus"));
+        let restored = restored_settings(old, Some(&current));
+        // The earlier location is in use again, the newer one stays known.
+        assert_eq!(restored.storages()[0], config::sort_storage());
+        assert_eq!(restored.storages().len(), 2);
     }
 }

@@ -12,6 +12,7 @@ const TEST: u16 = 406;
 const GUIDE_TEXT: i32 = 407;
 const DETAIL: i32 = 408;
 const EMPTY: i32 = 409;
+const STORAGE: u16 = 410;
 
 pub enum Action {
     Add,
@@ -21,6 +22,7 @@ pub enum Action {
     Automatic(bool),
     Sort,
     Test,
+    Storage,
 }
 
 #[derive(Default)]
@@ -42,6 +44,7 @@ const CAPTIONS: &[(u16, &str)] = &[
     (REMOVE, "Delete rule"),
     (GUIDE, "How it works"),
     (TEST, "Test a filename…"),
+    (STORAGE, "Storage location…"),
     (SORT_NOW, "Sort desktop now"),
     (AUTOMATIC, "Automatically sort"),
 ];
@@ -70,6 +73,10 @@ const GUIDE_SECTIONS: &[(&str, &str)] = &[
     (
         "What happens to my files?",
         "Sorting moves files; it does not just display them in a panel. A backup is created before moves; use Backups to restore. Editing, disabling or deleting a rule does not move previously sorted files back. Items without a matching rule stay on the desktop.",
+    ),
+    (
+        "Where are the files stored?",
+        "Sorted files are stored in a folder on this computer. OneDrive does not back it up, even if it backs up your desktop. Choose another folder with Storage location, for example in OneDrive. Files sorted before stay where they are.",
     ),
 ];
 
@@ -448,18 +455,22 @@ fn layout(hwnd: HWND) {
     move_control(hwnd, LIST, 24, 198, body, height - 356);
     move_control(hwnd, EMPTY, 36, 242, body - 24, 28);
     move_control(hwnd, DETAIL, 28, height - 146, body - 8, 58);
+    let foot = ((body - 16) / 3).min(190);
     move_control(
         hwnd,
         GUIDE as i32,
         24,
         if guide { 102 } else { height - 76 },
-        180,
+        foot,
         36,
     );
-    move_control(hwnd, TEST as i32, 214, height - 76, 190, 36);
+    move_control(hwnd, TEST as i32, 32 + foot, height - 76, foot, 36);
+    move_control(hwnd, STORAGE as i32, 40 + foot * 2, height - 76, foot, 36);
     move_control(hwnd, STATUS, 26, height - 33, body - 2, 24);
     move_control(hwnd, GUIDE_TEXT, 26, 158, body - 2, height - 190);
-    for id in [AUTOMATIC, SORT_NOW, ADD, EDIT, ENABLE, REMOVE, TEST] {
+    for id in [
+        AUTOMATIC, SORT_NOW, ADD, EDIT, ENABLE, REMOVE, TEST, STORAGE,
+    ] {
         show_control(hwnd, id as i32, !guide);
     }
     for id in [LIST, DETAIL, STATUS] {
@@ -543,6 +554,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
                 })),
                 SORT_NOW => Some(Action::Sort),
                 TEST => Some(Action::Test),
+                STORAGE => Some(Action::Storage),
                 GUIDE => {
                     unsafe {
                         (*pointer).guide = !(*pointer).guide;

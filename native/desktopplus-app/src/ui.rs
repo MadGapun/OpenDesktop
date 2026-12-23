@@ -53,6 +53,7 @@ use windows_sys::Win32::{
 pub(crate) const CLASS: &str = "DesktopPlus.Rust.Window";
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const SAVE_TIMER: usize = 1;
+const DISPLAY_TIMER: usize = 17;
 const FOREGROUND_TIMER: usize = 2;
 const SMOKE_TIMER: usize = 3;
 const SORT_TIMER: usize = 4;
@@ -123,6 +124,9 @@ const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
 const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
+static END_ACCEPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Start of GUID_IO_VOLUME_LOCK, which no other event shares.
+const VOLUME_LOCK: u32 = 0x5070_8874;
 
 enum Event {
     Assistant(assistant::Action),
@@ -137,6 +141,7 @@ enum Event {
     Geometry(usize),
     Search(usize),
     SearchVisibility(usize, bool),
+    EndSession,
     Tab(usize, usize),
     Activate(usize, usize),
     Column(usize, usize),
@@ -151,6 +156,7 @@ enum Event {
     Columns(usize),
     TaskbarCreated,
     DrivesChanged,
+    DisplaysChanged,
 
     Hover(usize),
     Zoom(usize, i32),
@@ -180,6 +186,10 @@ struct ViewData {
 }
 thread_local! {
     static TASKBAR_CREATED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static WATCHER: RefCell<Option<crate::watcher::Watcher>> = const { RefCell::new(None) };
+    /// Changes that are not saved yet. Windows can end the program at once.
+    static UNSAVED: RefCell<Option<(crate::config::Store, crate::model::Settings)>> =
+        const { RefCell::new(None) };
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static VIEWS: RefCell<HashMap<usize, ViewData>> = RefCell::new(HashMap::new());
     static PALETTE: RefCell<Palette> = RefCell::new(Palette::new(&Theme::default()));
@@ -200,6 +210,29 @@ fn with_palette<T>(hwnd: HWND, apply: impl FnOnce(&Palette) -> T) -> T {
         }
         PALETTE.with(|palette| apply(&palette.borrow()))
     })
+}
+fn save_unsaved() {
+    if let Some((store, settings)) = UNSAVED.with(|unsaved| unsaved.borrow_mut().take()) {
+        let _ = store.save(&settings);
+    }
+}
+/// Every window of the program gets the message, so this runs several times.
+fn end_session() {
+    use std::sync::atomic::Ordering;
+    static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    // Windows does not wait any longer once the message has been answered.
+    save_unsaved();
+    if ENDING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    emit(Event::EndSession);
+    // An open dialog keeps the event waiting. Nobody will answer it any more.
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        if !END_ACCEPTED.load(Ordering::Relaxed) {
+            std::process::exit(0);
+        }
+    });
 }
 fn emit(event: Event) {
     let wake = EVENTS.with(|events| {
@@ -1430,14 +1463,45 @@ unsafe extern "system" fn window_proc(
             }
             return 0;
         }
+        // Windows removes a drive only if its folders are closed before the answer.
+        // Explorer locks the volume first and announces that separately.
+        WM_DEVICECHANGE
+            if matches!(wparam as u32, DBT_DEVICEQUERYREMOVE | DBT_CUSTOMEVENT) && lparam != 0 =>
+        {
+            let device = lparam as *const DEV_BROADCAST_HDR;
+            if unsafe { (*device).dbch_devicetype } == DBT_DEVTYP_HANDLE {
+                let device = unsafe { &*device.cast::<DEV_BROADCAST_HANDLE>() };
+                if wparam as u32 == DBT_DEVICEQUERYREMOVE
+                    || device.dbch_eventguid.data1 == VOLUME_LOCK
+                {
+                    WATCHER.with(|watcher| {
+                        if let Some(watcher) = watcher.borrow().as_ref() {
+                            watcher.release(device.dbch_handle as usize);
+                        }
+                    });
+                }
+            }
+            return 1;
+        }
         WM_DEVICECHANGE
             if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1
                 && matches!(wparam as u32, DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) =>
         {
             emit(Event::DrivesChanged);
         }
+        WM_DISPLAYCHANGE if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1 => {
+            emit(Event::DisplaysChanged);
+        }
         WM_CLOSE => {
             emit(Event::Close(hwnd as usize));
+            return 0;
+        }
+        WM_QUERYENDSESSION => return 1,
+        // Setup asks for the end like this, and so does Windows when signing out.
+        WM_ENDSESSION => {
+            if wparam != 0 {
+                end_session();
+            }
             return 0;
         }
         WM_DESTROY => {

@@ -41,6 +41,18 @@ fn parse_rule(original: &SortRule, values: &[String]) -> Result<SortRule, String
     Ok(rule)
 }
 
+/// Uses a folder of its own within the chosen one. Restore points list every
+/// file in it, which should not include files that have never been sorted.
+fn storage_in(chosen: &Path, desktop: &Path, known: &[PathBuf]) -> Result<PathBuf, String> {
+    if known.iter().any(|storage| storage == chosen) {
+        return Ok(chosen.to_owned());
+    }
+    if chosen.starts_with(desktop) {
+        return Err("Choose a folder outside the desktop.".into());
+    }
+    Ok(chosen.join("DesktopPlus"))
+}
+
 impl App {
     pub(super) fn sort_rule_action(&mut self, action: Action) -> Result<(), String> {
         let page = control(self.main, dashboard::form_id(AUTO_SORT));
@@ -111,6 +123,7 @@ impl App {
                 );
             }
             Action::Sort => self.sort_desktop()?,
+            Action::Storage => self.choose_storage()?,
             Action::Test => {
                 if let Some(answer) = form::show(
                     self.main,
@@ -152,6 +165,50 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    fn choose_storage(&mut self) -> Result<(), String> {
+        let current = self.settings.storages().remove(0);
+        let standard = crate::config::sort_storage();
+        let mut items = vec![
+            (
+                1,
+                crate::locale::text("Open {folder}")
+                    .replace("{folder}", &current.to_string_lossy()),
+            ),
+            (2, "Choose another folder…".into()),
+        ];
+        if current != standard {
+            items.push((3, "Use the standard folder".into()));
+        }
+        let folder = match popup(self.main, None, &items) {
+            Some(1) => {
+                std::fs::create_dir_all(&current).map_err(|error| error.to_string())?;
+                return shell::open(self.main, &current);
+            }
+            Some(2) => match shell::choose_folder(self.main)? {
+                Some(chosen) => storage_in(&chosen, &shell::desktop(), &self.settings.storages())?,
+                None => return Ok(()),
+            },
+            Some(3) => standard,
+            _ => return Ok(()),
+        };
+        if folder == current {
+            return Ok(());
+        }
+        let question = crate::locale::text(
+            "New files will be sorted into this folder:\n{folder}\n\nNothing is moved. Files sorted before stay where they are, and their panels get another tab for them. Continue?",
+        )
+        .replace("{folder}", &folder.to_string_lossy());
+        if !confirm(self.main, &question) {
+            return Ok(());
+        }
+        std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        self.backup("Before changing the storage location")?;
+        for shown in self.settings.use_storage(&folder) {
+            std::fs::create_dir_all(shown).map_err(|error| error.to_string())?;
+        }
+        self.reopen()
     }
 
     fn edit_sort_rule(&mut self, id: Option<&str>) -> Result<(), String> {

@@ -39,12 +39,13 @@ An existing settings file is optional. `--settings` also isolates the native cac
 - Display-paced expand/collapse animations with precise per-monitor frame timing, finite 300 ms panel transitions and 220 ms control transitions. Centered tab groups stay on the panel center; the complete antialiased active-tab shape and accent slide together. Subpixel switches, button presses and soft color transitions share the same clock. Motion preserves its speed when interrupted or reversed and finishes at an exact endpoint. Panels reveal a stable content layout; row and scrollbar fades repaint only the affected areas, using reusable drawing buffers. Hover panels start closing on the first leave check. Windows' animation preference is respected, and the shared animation clock sleeps when transitions finish.
 - Details, icon and photo views, including asynchronous Windows thumbnails and original shortcut icons requested at the current display resolution.
 - Ctrl+mouse wheel zoom from 70 to 200% per panel. Text uses DirectWrite; fonts, icons, spacing and columns scale with zoom and monitor DPI. Dark scrollbars support dragging and page scrolling.
+- Every arrangement of monitors (position, size and scaling) keeps its own panel places. The last eight arrangements are remembered.
 - A bottom-right grip resizes the panel. Double-click fits its width to the current columns; double-click again fits its height to the contents, within the monitor work area.
 - Configurable metadata columns, header sorting, resizing and drag reordering. Image dimensions, authors, categories, tags and titles load on demand.
 - Recursive ranked search, reusable disk caches and filesystem change notifications.
 - Windows open/reveal/properties/context menus, clipboard copy/cut/paste, rename, folder creation and Recycle Bin operations.
 - File drag out to Explorer; incoming file drops copy by default, Shift moves, Ctrl+Shift creates shortcuts. Pinned-list drops add references.
-- Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
+- Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. Automatic sorting waits until a new item has not changed for 30 seconds. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
 - Saved layouts, appearance colors and font, tray controls, configurable global shortcuts and startup registration.
 - English, German and Latvian resources, plus custom language JSON import.
 - Restore points and import of legacy ZIP backups, including recovery before uninstall.
@@ -77,7 +78,7 @@ On first normal launch, the application imports `%APPDATA%\DesktopPlus_Settings.
 | --- | --- |
 | Native settings | `%APPDATA%\DesktopPlus\Native\settings.json` |
 | Caches, languages and restore points | `%LOCALAPPDATA%\DesktopPlus\Native\` |
-| Sorted desktop files | `%LOCALAPPDATA%\DesktopPlus\AutoSortStorage\` |
+| Sorted desktop files | `%LOCALAPPDATA%\DesktopPlus\AutoSortStorage\`, or the folder chosen under **Sort rules > Storage location** |
 
 After every successful start a copy of the settings is kept as `last-good-settings.json` in the `Native` data folder. It replaces a settings file that can no longer be read, otherwise the newest restore point does. The damaged file stays beside it as `settings.damaged-<time>.json`. Without any settings the program starts in the display language of Windows if it is included.
 
