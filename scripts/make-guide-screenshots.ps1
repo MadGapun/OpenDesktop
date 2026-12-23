@@ -266,7 +266,7 @@ Click (Get-Item $dialog 1)
 $panel = (Wait-For { Find-Window "Dokumente" "DesktopPlus.Rust.Window" } "first panel").Handle
 
 # 4. Put it where it belongs.
-Click (Find-Child $main "*nimieren*") -ErrorAction SilentlyContinue
+Click (Get-Item $main 280)
 Pause-Step 1200
 function Get-Header { $r = [Guide]::Bounds($panel); New-Rect ($r.Left + 60) ($r.Top + 4) ($r.Right - 80) ($r.Top + 46) }
 function Get-Grip { [Guide]::Bounds((Get-Item $panel 242)) }
