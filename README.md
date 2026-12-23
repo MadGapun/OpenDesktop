@@ -21,7 +21,7 @@
 - **Collapse** a panel to its title bar, or hide all panels with `Ctrl + Alt + H`.
 - **Sort rules** tidy up the desktop, if you want them to.
 - **A short introduction** leads you to your first panel when you start the program for the first time.
-- **The assistant** sets things up for you. It explains, asks a few questions and changes nothing before you confirm. No AI, no internet.
+- **The assistant** sets things up for you. It explains, asks a few questions and changes nothing before you confirm. It also groups your desktop icons into panels. No AI, no internet.
 - **Go back** to an earlier version if you do not like a new one.
 
 | | |

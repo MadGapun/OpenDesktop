@@ -331,6 +331,26 @@ try {
         foreach ($i in 0..($count - 1)) { [void][DesktopPlusDemo]::Send($icons, 0x100F, [IntPtr]$i, [IntPtr]($places[$i][0] + 65536 * $places[$i][1])) }
         Wait-Pumping 2500
         Save-Area "15-desktop-before.png" 0 0 1600 820
+
+        # The assistant offers these icons. Nothing is moved, because the summary is never confirmed.
+        $found = Start-Demo "icons" @(,@{ PanelTitle = $text.Downloads; FolderPath = $downloads; DefaultFolderPath = $downloads; Left = 1200; Top = 40; Width = 380; Height = 300 })
+        [void][DesktopPlusDemo]::ShowWindow($found[$text.Downloads], 0)
+        $main = $found["DesktopPlus M"]
+        [void][DesktopPlusDemo]::SetWindowPos($main, $topmost, 60, 50, 1020, 720, 0x50)
+        Wait-Pumping 800
+        [void][DesktopPlusDemo]::PostMessage($main, 0x111, [IntPtr]253, [IntPtr]::Zero)
+        Wait-Pumping 1200
+        $page = [DesktopPlusDemo]::GetDlgItem($main, 1153)
+        # The second topic, then several panels, their names and the icons for the first one.
+        [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]601, [IntPtr]::Zero)
+        Wait-Pumping 700
+        foreach ($step in 1..3) {
+            [void][DesktopPlusDemo]::PostMessage($page, 0x111, [IntPtr]641, [IntPtr]::Zero)
+            Wait-Pumping 1500
+            if ($step -eq 2) { Save-Area "17-assistant-groups.png" 60 50 1020 720 }
+            if ($step -eq 3) { Save-Area "18-assistant-icons.png" 60 50 1020 720 }
+        }
+        Stop-Process -Id $process.Id -Force; $process.WaitForExit()
         foreach ($name in @($links) + $papers + $pictures + $text.ProjectFolders) { Move-Item -LiteralPath (Join-Path $desktop $name) -Destination $kept }
         [void](Start-Demo "tidy" @(
             @{ PanelTitle = $text.Programs; PanelType = "List"; PinnedItems = @($links | ForEach-Object { Join-Path $kept $_ }); ViewMode = "icons"; Left = 40; Top = 40; Width = 760; Height = 330 },

@@ -30,7 +30,8 @@ Danach siehst du eine Liste, was er getan hat.
 | Ordner als Tab hinzufügen | [Tabs](https://github.com/MadGapun/OpenDesktop/wiki/Tabs) |
 | Mit Dateien im Panel arbeiten, nur erklärt | [Mit Dateien arbeiten](https://github.com/MadGapun/OpenDesktop/wiki/Dateien) |
 | Aussehen ändern | [Aussehen](https://github.com/MadGapun/OpenDesktop/wiki/Aussehen) |
-| Desktop aufräumen, Sortierregel anlegen | [Sortierregeln](https://github.com/MadGapun/OpenDesktop/wiki/Sortierregeln) |
+| Desktop-Symbole aufräumen: Verknüpfungen in Panels gruppieren | [Desktop aufräumen](https://github.com/MadGapun/OpenDesktop/wiki/Desktop-aufr%C3%A4umen) |
+| Dateien vom Desktop sortieren, Sortierregel anlegen | [Sortierregeln](https://github.com/MadGapun/OpenDesktop/wiki/Sortierregeln) |
 | Layout speichern oder laden | [Layouts](https://github.com/MadGapun/OpenDesktop/wiki/Layouts) |
 | Sicherung anlegen oder laden | [Backups](https://github.com/MadGapun/OpenDesktop/wiki/Backups) |
 | Tastenkürzel wählen | [Tastenkürzel](https://github.com/MadGapun/OpenDesktop/wiki/Tastenk%C3%BCrzel) |
