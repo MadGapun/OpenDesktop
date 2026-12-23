@@ -8,6 +8,10 @@
 
 [Deutsche Fassung](README.de.md) · [Download](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Guide (German)](https://github.com/MadGapun/OpenDesktop/wiki) · [Original project](https://github.com/Koala280/OpenDesktop)
 
+| Before | After |
+|---|---|
+| ![A desktop full of icons](docs/images/en/15-desktop-before.png) | ![The same icons in two panels, one of them collapsed](docs/images/en/16-desktop-after.png) |
+
 ## What it does
 
 - **Folder panels** show any folder on the desktop, as a list, as icons or as photos.
@@ -26,6 +30,8 @@
 | Everything in one place | Your colors, pictures, fonts and glass effects |
 | ![First panel in three steps](docs/images/en/06-first-panel-try.png) | ![Assistant with a choice of topics](docs/images/en/12-assistant-menu.png) |
 | Your first panel in three steps | The assistant helps with every function |
+| ![Four panels, each with its own background picture](docs/images/en/13-pictures.png) | ![Sort rules](docs/images/en/04-sort-rules.png) |
+| A background picture for each panel | Sort rules tidy up, if you want them to |
 
 ## Install
 

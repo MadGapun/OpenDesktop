@@ -2,6 +2,10 @@
 
 Zieh ein Symbol vom Desktop in ein Panel, und es verschwindet vom Desktop. Klappst du das Panel ein, bleibt nur seine Kopfzeile zu sehen.
 
+| Vorher | Nachher |
+|---|---|
+| ![Ein Desktop voller Symbole](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in zwei Panels, eins davon eingeklappt](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/16-desktop-after.png) |
+
 ## So geht es
 
 1. Klicke in der **Übersicht** auf **Angeheftete Liste**.
@@ -14,6 +18,8 @@ Soll es sich von selbst öffnen, sobald die Maus darüber steht, schalte in den 
 ## Zurück auf den Desktop
 
 Klicke mit der rechten Maustaste auf das Symbol und wähle **Auf den Desktop zurücklegen**. Oder ziehe es einfach wieder auf den Desktop.
+
+![Das Menü mit „Auf den Desktop zurücklegen“](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/25-put-back.png)
 
 Es geht nichts verloren: Entfernst du einen Eintrag, einen Tab oder das ganze Panel, liegen die Symbole danach wieder auf dem Desktop. Auch beim Deinstallieren kommen sie zurück.
 

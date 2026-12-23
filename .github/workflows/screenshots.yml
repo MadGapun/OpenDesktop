@@ -18,6 +18,11 @@ on:
         required: false
         default: 45
         type: number
+      unreleased:
+        description: "Try the guides with the program of this branch, before it is published"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ "madgapun" ]
     paths:
@@ -111,9 +116,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download --repo ${{ github.repository }} --pattern "DesktopPlus-Setup-*.exe" --dir artifacts/release
 
+      - name: Build the program of this branch
+        if: ${{ inputs.unreleased }}
+        shell: pwsh
+        run: cargo build --locked --release -p desktopplus
+
       - name: Click through the program
         shell: pwsh
-        run: ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide
+        run: |
+          $more = @{}
+          if ("${{ inputs.unreleased }}" -eq "true") { $more.Unreleased = (Resolve-Path target/release/DesktopPlus.exe).Path }
+          ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide @more
 
       - name: Picture of the download page
         if: ${{ !cancelled() }}

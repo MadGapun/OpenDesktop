@@ -41,6 +41,10 @@ Wähle oben statt des globalen Designs ein Panel aus. Was du dort einstellst, gi
 5. Schiebe **Bild abdunkeln** nach rechts, bis die Namen gut lesbar sind. Bei hellen Farben wird das Bild dabei heller.
 6. Klicke auf **Design speichern**.
 
+![Ein Panel mit Hintergrundbild im Design-Studio](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/14-design-picture.png)
+
+![Vier Panels mit eigenen Bildern](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/13-pictures.png)
+
 Mit **Nur Farbe** verschwindet das Bild wieder. Das Programm bewahrt eine Kopie auf, deshalb darfst du die Bilddatei danach verschieben oder löschen. Ein Panel mit Bild ist nicht durchsichtig.
 
 Um alles rückgängig zu machen, schalte unter **Layout** den Eintrag **Dieses Panel auf das Theme zurücksetzen** ein und speichere.

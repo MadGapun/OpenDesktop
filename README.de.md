@@ -8,6 +8,10 @@
 
 [English version](README.md) · [Herunterladen](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Anleitung im Wiki](https://github.com/MadGapun/OpenDesktop/wiki) · [Originalprojekt](https://github.com/Koala280/OpenDesktop)
 
+| Vorher | Nachher |
+|---|---|
+| ![Ein Desktop voller Symbole](docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in zwei Panels, eins davon eingeklappt](docs/images/de/16-desktop-after.png) |
+
 ## Was es kann
 
 - **Ordner-Panels** zeigen einen beliebigen Ordner auf dem Desktop, als Liste, als Symbole oder als Fotos.
@@ -26,6 +30,8 @@
 | Alles an einem Ort | Eigene Farben, Bilder, Schriften und Glaseffekte |
 | ![In drei Schritten zum ersten Panel](docs/images/de/06-first-panel-try.png) | ![Assistent mit Themenauswahl](docs/images/de/12-assistant-menu.png) |
 | In drei Schritten zum ersten Panel | Der Assistent hilft bei jeder Funktion |
+| ![Vier Panels, jedes mit eigenem Hintergrundbild](docs/images/de/13-pictures.png) | ![Sortierregeln](docs/images/de/04-sort-rules.png) |
+| Ein eigenes Hintergrundbild für jedes Panel | Sortierregeln räumen auf, wenn du es möchtest |
 
 ## Installieren
 
