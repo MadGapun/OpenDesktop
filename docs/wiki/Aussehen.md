@@ -2,7 +2,7 @@
 
 Unter **Darstellung** findest du das Design-Studio. Rechts siehst du sofort, wie es aussehen wird.
 
-![Das Design-Studio](https://raw.githubusercontent.com/MadGapun/OpenDesktop/v2.3.100/docs/images/de/03-design.png)
+![Das Design-Studio](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/03-design.png)
 
 ## So geht's
 

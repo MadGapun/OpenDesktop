@@ -20,4 +20,7 @@ Gibt es den Namen schon, wird das alte Layout ersetzt.
 
 Panels, die nicht im Layout sind, verschwinden dabei. Deine Dateien bleiben unberührt. Möchtest du den jetzigen Zustand behalten, speichere ihn vorher als eigenes Layout. Zusätzlich legt das Programm vor jedem Laden ein [[Backup|Backups]] an.
 
-Ein gespeichertes Layout lässt sich im Programm nicht löschen.
+## Löschen
+
+1. Klicke links auf **Layouts** und dann auf **Layout löschen …**.
+2. Wähle das Layout und bestätige die Frage mit **Ja**. Deine Panels und Dateien bleiben, wie sie sind.

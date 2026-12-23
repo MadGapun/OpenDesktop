@@ -1,8 +1,8 @@
 # Suchen
 
-Die Suche findet Dateien und Ordner im Panel, auch in allen Unterordnern. Schalte dafür zuerst das Suchfeld ein, dann bleiben die Treffer stehen.
+Die Suche findet Dateien und Ordner im Panel, auch in allen Unterordnern. Am schnellsten geht es mit `Strg + F`.
 
-## Das Suchfeld einschalten
+## Das Suchfeld immer anzeigen
 
 1. Klicke mit der rechten Maustaste in das Panel und wähle **Panel-Einstellungen**.
 2. Klicke auf **Kopfzeile**.
@@ -25,4 +25,4 @@ Zum Beenden löschst du den Text im Suchfeld. Beim ersten Mal kann es einen Mome
 
 ## Schnell nachsehen
 
-`Strg + F` öffnet die Suche auch ohne diese Einstellung. Sie schließt sich aber wieder, sobald die Maus das Feld verlässt oder du woanders hinklickst, und die Treffer verschwinden.
+`Strg + F` öffnet die Suche auch ohne diese Einstellung. Sie bleibt offen, solange Text im Feld steht. `Esc` schließt sie.

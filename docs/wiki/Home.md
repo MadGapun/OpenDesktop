@@ -10,6 +10,8 @@
 
 **[[Zu deinem ersten Panel|Erste-Schritte]]**: vom Herunterladen bis zum fertigen Panel, mit einem Bild zu jedem Schritt.
 
+Lieber geführt? Der **[[Assistent]]** im Programm fragt, was du möchtest, und richtet es für dich ein.
+
 ## Ich möchte …
 
 | | |
