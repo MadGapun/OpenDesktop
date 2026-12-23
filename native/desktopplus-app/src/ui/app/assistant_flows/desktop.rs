@@ -343,6 +343,8 @@ impl App {
             };
             done.push(if items.is_empty() {
                 tr("New panel: {name}").replace("{name}", &target.title)
+            } else if items.len() == 1 {
+                tr("{name}: 1 icon").replace("{name}", &target.title)
             } else {
                 tr("{name}: {count} icons")
                     .replace("{count}", &items.len().to_string())

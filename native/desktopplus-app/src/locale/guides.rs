@@ -1607,4 +1607,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Per Rechtsklick im Panel legst du ein Symbol zurück.",
         "Ar labo klikšķi panelī atliec ikonu atpakaļ.",
     ),
+    (
+        "{name}: 1 icon",
+        "{name}: 1 Symbol",
+        "{name}: 1 ikona",
+    ),
 ];
