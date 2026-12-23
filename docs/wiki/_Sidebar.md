@@ -1,12 +1,28 @@
 **[[DesktopPlus M|Home]]**
 
-1. [[Installation]]
-2. [[Erste Schritte|Erste-Schritte]]
-3. [[Sortierregeln]]
-4. [[Aussehen]]
-5. [[Updates]]
+**Anfangen**
+- [[Dein erstes Panel|Erste-Schritte]]
+- [[Installation]]
 
-[[Unterschiede zum Original|Unterschiede-zum-Original]]
-[[Häufige Fragen|Häufige-Fragen]]
+**Panels**
+- [[Anlegen und anordnen|Panels]]
+- [[Mit Dateien arbeiten|Dateien]]
+- [[Suchen]]
+- [[Ansicht ändern|Ansicht]]
+- [[Tabs]]
+- [[Panel-Einstellungen]]
+
+**Programm**
+- [[Sortierregeln]]
+- [[Aussehen]]
+- [[Layouts]]
+- [[Backups]]
+- [[Allgemein]]
+- [[Tastenkürzel]]
+- [[Updates]]
+
+**Nachschlagen**
+- [[Häufige Fragen|Häufige-Fragen]]
+- [[Unterschiede zum Original|Unterschiede-zum-Original]]
 
 [Herunterladen](https://github.com/MadGapun/OpenDesktop/releases/latest)

@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
 - Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
+- Explain every function step by step in the German wiki. New users are led to their first panel. The pictures are created on GitHub from the published version. (#36)
 
 ### Changed
 

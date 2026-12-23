@@ -19,8 +19,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Sponsoring | Sponsor-Knopf und Kaffee-Link für DesktopPlus M | Freiwillige Unterstützung, geht nicht an den Urheber des Originals | nein, nur hier |
 | 2.3.100 | Veröffentlichung | Versionen entstehen als Entwurf, freigegeben wird von Hand | Erst ansehen, dann veröffentlichen | nein, nur hier |
 | 2.3.100 | Startseite und Doku | Startseite für Laien (EN, DE) mit Bildern, Technik in `docs/TECHNICAL.md` | Zuerst sehen, was das Programm tut | noch offen |
-| 2.3.100 | Wiki | Anleitung für Laien, die Seiten liegen in `docs/wiki` und werden mit `wiki.yml` veröffentlicht | Schritt für Schritt auf Deutsch | noch offen |
-| 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1` und `scripts/make-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
+| 2.3.100 | Wiki | Anleitung für Laien, die Seiten liegen in `docs/wiki` und werden mit `wiki.yml` veröffentlicht. Jede Funktion hat eine Anleitung mit Bildern aus `docs/images/guide` | Schritt für Schritt auf Deutsch | noch offen |
+| 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1`, `scripts/make-screenshots.ps1` und `scripts/make-guide-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
 | 2.3.100 | Hilfe | „Hilfe“ öffnet die Seite dieser Fassung, im deutschen Infobereich steht „DesktopPlus M öffnen“ | Fragen zu dieser Fassung sollen nicht beim Original landen | nein, nur hier |
 | nächste | Sortieren | Ordner, die ein Panel anzeigt, werden nicht verschoben | Danach zeigte das Panel ins Leere | ja, noch ohne Zweig |
 | nächste | Sortieren | Unfertige Downloads sowie versteckte Dateien und Systemdateien bleiben auf dem Desktop | Laufende Downloads wurden mitten im Laden verschoben | ja, noch ohne Zweig |
