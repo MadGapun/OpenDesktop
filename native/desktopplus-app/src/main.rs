@@ -111,7 +111,24 @@ fn start() -> Result<(), String> {
     }
     let import = path.is_none();
     let store = config::Store::new(path);
-    let mut settings = store.load(import)?;
+    let (mut settings, recovery) = store.open(import)?;
+    if let Some(recovery) = recovery {
+        locale::configure(&settings.language, &store.data.join("Languages"));
+        let text = locale::text(if recovery.found {
+            "The settings file was damaged. The last good state was loaded instead. Newer changes may be missing. The damaged file was kept as:"
+        } else {
+            "The settings file was damaged and no earlier state was found. The program starts with default settings. The damaged file was kept as:"
+        });
+        unsafe {
+            windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
+                std::ptr::null_mut(),
+                shell::wide(format!("{text}\n{}", recovery.damaged.display())).as_ptr(),
+                shell::wide(APP_NAME).as_ptr(),
+                windows_sys::Win32::UI::WindowsAndMessaging::MB_OK
+                    | windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONWARNING,
+            );
+        }
+    }
     if uninstall {
         std::process::exit(ui::restore_before_uninstall(
             &store,

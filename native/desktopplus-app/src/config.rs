@@ -1,12 +1,14 @@
-use crate::model::Settings;
+use crate::{backup, model::Settings};
 use serde_json::Value;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
 };
+use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Storage::FileSystem::{
     MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
@@ -27,6 +29,13 @@ pub struct Store {
     pub path: PathBuf,
     pub data: PathBuf,
 }
+/// Settings that replaced a damaged file.
+pub struct Recovery {
+    /// The damaged file, kept for later inspection.
+    pub damaged: PathBuf,
+    /// False if no earlier state existed and the program starts empty.
+    pub found: bool,
+}
 impl Store {
     pub fn new(path: Option<PathBuf>) -> Self {
         match path {
@@ -43,6 +52,55 @@ impl Store {
             },
         }
     }
+    /// Loads the settings and keeps a copy of them. Damaged settings are replaced
+    /// by that copy, or else by the newest readable restore point.
+    pub fn open(&self, import: bool) -> Result<(Settings, Option<Recovery>), String> {
+        let good = self.data.join("last-good-settings.json");
+        let error = match self.load(import) {
+            Ok(settings) => {
+                // Only a precaution, so a failure must not prevent the start.
+                if let Ok(bytes) = fs::read(&self.path) {
+                    if fs::read(&good).ok().as_ref() != Some(&bytes) {
+                        let _ = atomic_write(&good, &bytes);
+                    }
+                }
+                return Ok((settings, None));
+            }
+            Err(error) => error,
+        };
+        if !self.damaged() {
+            return Err(error);
+        }
+        let damaged = self.path.with_extension(format!(
+            "damaged-{}.json",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+        ));
+        fs::copy(&self.path, &damaged).map_err(|_| error)?;
+        let earlier = fs::read_to_string(&good)
+            .ok()
+            .and_then(|text| parse(&text).ok())
+            .or_else(|| {
+                backup::list(&self.data.join("Backups"))
+                    .unwrap_or_default()
+                    .iter()
+                    .find_map(|path| backup::read(path).ok())
+                    .map(|backup| backup::restored_settings(backup.settings))
+            });
+        let found = earlier.is_some();
+        let mut settings = earlier.unwrap_or_else(first_start);
+        settings.normalize();
+        self.save(&settings)?;
+        Ok((settings, Some(Recovery { damaged, found })))
+    }
+    /// True only if the file can be read but holds no settings.
+    fn damaged(&self) -> bool {
+        fs::read(&self.path).is_ok_and(|bytes| {
+            std::str::from_utf8(&bytes).map_or(true, |text| parse(text).is_err())
+        })
+    }
     pub fn load(&self, import: bool) -> Result<Settings, String> {
         let legacy = app_data().join("DesktopPlus_Settings.json");
         let source = if self.path.exists() {
@@ -50,9 +108,7 @@ impl Store {
         } else if import && legacy.exists() {
             &legacy
         } else {
-            let mut settings = Settings::default();
-            settings.normalize();
-            return Ok(settings);
+            return Ok(first_start());
         };
         let metadata = fs::metadata(source).map_err(|error| error.to_string())?;
         if metadata.len() > 32 * 1024 * 1024 {
@@ -72,6 +128,24 @@ impl Store {
         let bytes = serde_json::to_vec_pretty(settings).map_err(|error| error.to_string())?;
         atomic_write(&self.path, &bytes)
             .map_err(|error| format!("Cannot save {}: {error}", self.path.display()))
+    }
+}
+
+fn first_start() -> Settings {
+    let mut settings = Settings {
+        language: windows_language(unsafe { GetUserDefaultUILanguage() }).into(),
+        ..Settings::default()
+    };
+    settings.normalize();
+    settings
+}
+/// The included language that matches the display language of Windows.
+fn windows_language(id: u16) -> &'static str {
+    // The lower ten bits name the language, the others the region.
+    match id & 0x3ff {
+        0x07 => "de",
+        0x26 => "lv",
+        _ => "en",
     }
 }
 
@@ -421,6 +495,81 @@ mod tests {
         let settings = parse(&input).unwrap();
         assert_eq!(Path::new(&settings.windows[0].folder_path), broken);
         assert_eq!(Path::new(&settings.windows[0].pinned_items[0]), broken);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn the_first_start_uses_the_display_language_of_windows() {
+        for (id, language) in [
+            (0x0407, "de"),
+            (0x0807, "de"),
+            (0x0c07, "de"),
+            (0x0426, "lv"),
+            (0x0409, "en"),
+            (0x040c, "en"),
+        ] {
+            assert_eq!(windows_language(id), language, "{id:#06x}");
+        }
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        let store = Store::new(Some(directory.join("settings.json")));
+        let expected = windows_language(unsafe { GetUserDefaultUILanguage() });
+        assert_eq!(store.load(false).unwrap().language, expected);
+        // A saved language always wins.
+        atomic_write(&store.path, br#"{"Language":"lv"}"#).unwrap();
+        assert_eq!(store.load(false).unwrap().language, "lv");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn damaged_settings_are_replaced_by_the_last_good_ones() {
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        let store = Store::new(Some(directory.join("settings.json")));
+        let mut settings = Settings {
+            language: "lv".into(),
+            ..Settings::default()
+        };
+        settings
+            .windows
+            .push(crate::model::Panel::folder(&directory));
+        store.save(&settings).unwrap();
+        assert!(store.open(false).unwrap().1.is_none());
+
+        // Cut off, emptied and filled with zeros, as after a power failure.
+        for bytes in [&br#"{"Language":"lv","Windows":[{"Pan"#[..], b"", &[0; 512]] {
+            fs::write(&store.path, bytes).unwrap();
+            let (settings, recovery) = store.open(false).unwrap();
+            let recovery = recovery.unwrap();
+            assert!(recovery.found);
+            assert_eq!(settings.language, "lv");
+            assert_eq!(settings.windows.len(), 1);
+            assert_eq!(fs::read(&recovery.damaged).unwrap(), bytes);
+            assert!(store.open(false).unwrap().1.is_none());
+            fs::remove_file(recovery.damaged).unwrap();
+        }
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn damaged_settings_fall_back_to_a_restore_point_and_then_to_an_empty_start() {
+        let directory = std::env::temp_dir().join(crate::model::new_id());
+        let store = Store::new(Some(directory.join("settings.json")));
+        atomic_write(&store.path, b"{").unwrap();
+        let (settings, recovery) = store.open(false).unwrap();
+        assert!(!recovery.unwrap().found);
+        assert!(settings.windows.is_empty());
+
+        let mut settings = Settings::default();
+        settings
+            .windows
+            .push(crate::model::Panel::folder(&directory));
+        let backups = store.data.join("Backups");
+        backup::create_with_references(&backups, &settings, "Test", Vec::new(), None, Vec::new())
+            .unwrap();
+        fs::remove_file(store.data.join("last-good-settings.json")).unwrap_or_default();
+        fs::write(&store.path, "{").unwrap();
+        let (settings, recovery) = store.open(false).unwrap();
+        assert!(recovery.unwrap().found);
+        assert_eq!(settings.windows.len(), 1);
         fs::remove_dir_all(directory).unwrap();
     }
 
