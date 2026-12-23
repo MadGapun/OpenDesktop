@@ -3,6 +3,7 @@
 mod http;
 #[cfg(test)]
 mod tests;
+pub mod versions;
 
 use crate::{
     config::{self, Store},
@@ -16,19 +17,25 @@ use std::{
     io::{Cursor, Read},
     os::windows::{ffi::OsStrExt, process::CommandExt},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Child, Command},
     sync::mpsc::{self, Receiver},
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 use windows_sys::Win32::{
-    Foundation::*, Storage::FileSystem::ReplaceFileW, System::Threading::*,
-    UI::WindowsAndMessaging::PostMessageW,
+    Foundation::*,
+    Storage::FileSystem::ReplaceFileW,
+    System::Threading::*,
+    UI::WindowsAndMessaging::{
+        EnumWindows, GetClassNameW, GetWindowThreadProcessId, PostMessageW, SMTO_ABORTIFHUNG,
+        SendMessageTimeoutW, WM_NULL,
+    },
 };
 
 const API: &str = "https://api.github.com/repos/MadGapun/OpenDesktop/releases/latest";
 // This edition only updates from its own releases, see FORK.md.
 const ASSET_ROOTS: [&str; 1] = ["https://github.com/MadGapun/OpenDesktop/releases/download/"];
 const METADATA_LIMIT: usize = 2 * 1024 * 1024;
+const SETTINGS_COPY: &str = "settings-before-update.json";
 const PACKAGE_LIMIT: usize = 128 * 1024 * 1024;
 pub const INTERVAL_MS: u32 = 6 * 60 * 60 * 1000;
 pub const RETRY_MS: u32 = 15 * 60 * 1000;
@@ -60,6 +67,15 @@ pub struct Pending {
     directory: String,
     sha256: String,
     target: PathBuf,
+    /// Picked by hand in the version list, so it may be older.
+    #[serde(default)]
+    chosen: bool,
+}
+/// A version that ended with an error right after its installation.
+#[derive(Serialize, Deserialize)]
+struct Failure {
+    version: String,
+    reported: bool,
 }
 #[derive(Serialize, Deserialize)]
 struct Job {
@@ -88,8 +104,13 @@ impl Updater {
         std::thread::Builder::new()
             .name("desktopplus-updates".into())
             .spawn(move || {
-                let result =
-                    check_and_stage(&root, &target, env!("DESKTOPPLUS_VERSION"), &http::get);
+                let result = check_and_stage(
+                    &root,
+                    &target,
+                    env!("DESKTOPPLUS_VERSION"),
+                    manual,
+                    &http::get,
+                );
                 let _ = sender.send(ResultMessage { manual, result });
                 unsafe {
                     PostMessageW(hwnd as _, crate::worker::WAKE, 0, 0);
@@ -185,6 +206,7 @@ fn check_and_stage(
     root: &Path,
     target: &Path,
     current: &str,
+    manual: bool,
     get: &impl Fn(&str, usize) -> Result<Vec<u8>, String>,
 ) -> Result<Option<Pending>, String> {
     let release: Release = json(&get(API, METADATA_LIMIT)?)?;
@@ -192,6 +214,10 @@ fn check_and_stage(
         return Ok(None);
     }
     let release_version = version(&release.tag_name)?.to_string();
+    // Only a manual check may try a version again that did not start.
+    if !manual && failure(root).is_some_and(|failure| failure.version == release_version) {
+        return Ok(None);
+    }
     if let Ok(cached) = read_limited(&root.join("pending.json"), METADATA_LIMIT)
         .and_then(|bytes| json::<Pending>(&bytes))
     {
@@ -202,8 +228,17 @@ fn check_and_stage(
             return Ok(Some(cached));
         }
     }
+    let executable = download(&release, get)?;
+    stage(root, target, release_version, &executable).map(Some)
+}
+/// Returns the program of a release after checking its manifest and checksum.
+fn download(
+    release: &Release,
+    get: &impl Fn(&str, usize) -> Result<Vec<u8>, String>,
+) -> Result<Vec<u8>, String> {
+    let release_version = version(&release.tag_name)?.to_string();
     let manifest: Manifest = json(&get(
-        asset(&release, "release-manifest.json")?,
+        asset(release, "release-manifest.json")?,
         METADATA_LIMIT,
     )?)?;
     if manifest.version != release_version
@@ -214,28 +249,36 @@ fn check_and_stage(
         return Err("No compatible native release is available for this build.".into());
     }
     let name = format!("DesktopPlus-{release_version}-{}-portable.zip", runtime());
-    let sums = get(asset(&release, "SHA256SUMS.txt")?, METADATA_LIMIT)?;
+    let sums = get(asset(release, "SHA256SUMS.txt")?, METADATA_LIMIT)?;
     let expected = checksum(
         std::str::from_utf8(&sums).map_err(|e| e.to_string())?,
         &name,
     )?;
-    let package = get(asset(&release, &name)?, PACKAGE_LIMIT)?;
+    let package = get(asset(release, &name)?, PACKAGE_LIMIT)?;
     if hash(&package) != expected {
         return Err("Update checksum verification failed.".into());
     }
-    let executable = extract_executable(package)?;
+    extract_executable(package)
+}
+fn stage(
+    root: &Path,
+    target: &Path,
+    version: String,
+    executable: &[u8],
+) -> Result<Pending, String> {
     let pending = Pending {
-        version: release_version,
+        version,
         directory: crate::model::new_id(),
-        sha256: hash(&executable),
+        sha256: hash(executable),
         target: target.to_owned(),
+        chosen: false,
     };
     config::atomic_write(
         &root.join(&pending.directory).join("DesktopPlus.exe"),
-        &executable,
+        executable,
     )
     .map_err(|e| e.to_string())?;
-    Ok(Some(pending))
+    Ok(pending)
 }
 
 fn extract_executable(package: Vec<u8>) -> Result<Vec<u8>, String> {
@@ -400,6 +443,22 @@ pub fn pending(root: &Path) -> Result<Option<Pending>, String> {
     Ok(Some(pending))
 }
 
+fn failure(root: &Path) -> Option<Failure> {
+    json(&read_limited(&root.join("failed.json"), METADATA_LIMIT).ok()?).ok()
+}
+fn write_failure(root: &Path, failure: &Failure) {
+    if let Ok(bytes) = serde_json::to_vec(failure) {
+        let _ = config::atomic_write(&root.join("failed.json"), &bytes);
+    }
+}
+/// The version that was replaced again because it did not start. Reported once.
+pub fn unreported_failure(root: &Path) -> Option<String> {
+    let mut failure = failure(root).filter(|failure| !failure.reported)?;
+    failure.reported = true;
+    write_failure(root, &failure);
+    Some(failure.version)
+}
+
 pub fn launch(
     store: &Store,
     settings: &Settings,
@@ -409,23 +468,30 @@ pub fn launch(
     let root = store.data.join("Updates");
     pending.verify(&root)?;
     let current = std::env::current_exe().map_err(|e| e.to_string())?;
-    if pending.target != current || !newer(env!("DESKTOPPLUS_VERSION"), &pending.version)? {
+    if pending.target != current
+        || (!pending.chosen && !newer(env!("DESKTOPPLUS_VERSION"), &pending.version)?)
+    {
         return Err("The prepared update does not match this application.".into());
     }
     store.save(settings)?;
     let directory = root.join(&pending.directory);
     // Preserve configuration and the exact previous binary before replacing anything.
-    config::atomic_write(
-        &directory.join("settings-before-update.json"),
-        &fs::read(&store.path).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    let saved_settings = fs::read(&store.path).map_err(|e| e.to_string())?;
+    config::atomic_write(&directory.join(SETTINGS_COPY), &saved_settings)
+        .map_err(|e| e.to_string())?;
+    let executable = read_limited(&current, PACKAGE_LIMIT)?;
+    versions::keep(
+        &root,
+        env!("DESKTOPPLUS_VERSION"),
+        &executable,
+        &saved_settings,
+    )?;
     let helper = directory.join("update-helper.exe");
     fs::copy(&current, &helper).map_err(|e| e.to_string())?;
     let job = Job {
         pending: pending.clone(),
         parent: std::process::id(),
-        original_sha256: hash(&read_limited(&current, PACKAGE_LIMIT)?),
+        original_sha256: hash(&executable),
         settings: restart_settings(store)?,
         startup,
     };
@@ -462,7 +528,7 @@ fn restart_settings(store: &Store) -> Result<Option<PathBuf>, String> {
             .map_err(|e| e.to_string())
     }
 }
-fn restart(job: &Job) -> Result<(), String> {
+fn restart(job: &Job) -> Result<Child, String> {
     let mut command = Command::new(&job.pending.target);
     if let Some(settings) = &job.settings {
         command.arg("--settings").arg(settings);
@@ -472,8 +538,64 @@ fn restart(job: &Job) -> Result<(), String> {
     }
     command
         .spawn()
-        .map(|_| ())
         .map_err(|e| format!("Cannot restart DesktopPlus: {e}"))
+}
+/// True once the process has a program window that answers.
+fn ready(process: u32) -> bool {
+    unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> i32 {
+        let search = unsafe { &mut *(data as *mut (u32, bool)) };
+        let mut owner = 0;
+        let mut class = [0u16; 64];
+        let length = unsafe {
+            GetWindowThreadProcessId(hwnd, &mut owner);
+            GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32)
+        };
+        if owner == search.0
+            && String::from_utf16_lossy(&class[..length.max(0) as usize]) == crate::ui::CLASS
+        {
+            let mut result = 0;
+            search.1 = unsafe {
+                SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000, &mut result)
+            } != 0;
+            return 0;
+        }
+        1
+    }
+    let mut search = (process, false);
+    unsafe {
+        EnumWindows(Some(visit), &mut search as *mut _ as LPARAM);
+    }
+    search.1
+}
+/// Waits until the started program has worked for `settle`. Only a program that
+/// ends with an error counts as failed. One that shows an error message is given
+/// `limit` until the person closes it, and is never ended from here.
+fn watch(
+    child: &mut Child,
+    ready: impl Fn(u32) -> bool,
+    settle: Duration,
+    limit: Duration,
+) -> Result<(), String> {
+    let begin = Instant::now();
+    let mut since = None;
+    while begin.elapsed() < limit {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            return if status.success() {
+                Ok(())
+            } else {
+                Err(format!(
+                    "The installed version ended with an error ({status})."
+                ))
+            };
+        }
+        if !ready(child.id()) {
+            since = None;
+        } else if since.get_or_insert_with(Instant::now).elapsed() >= settle {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
 }
 struct AppLock(HANDLE);
 impl AppLock {
@@ -545,8 +667,15 @@ fn install(
         return Err(error);
     }
     if let Err(error) = start() {
-        replace(target, &backup, None)
-            .map_err(|restore| format!("{error}; rollback failed: {restore}"))?;
+        // Windows or a virus scanner may hold the ended program for a moment.
+        let mut attempts = 20;
+        while let Err(restore) = replace(target, &backup, None) {
+            attempts -= 1;
+            if attempts == 0 || !backup.exists() {
+                return Err(format!("{error}; rollback failed: {restore}"));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
         return Err(error);
     }
     Ok(())
@@ -580,8 +709,33 @@ pub fn apply_job(path: &Path) -> Result<(), String> {
         install(&job.pending.target, &staged, &job.pending.directory, || {
             drop(lock);
             restart(&job)
+                .and_then(|mut child| {
+                    watch(
+                        &mut child,
+                        ready,
+                        Duration::from_secs(5),
+                        Duration::from_secs(600),
+                    )
+                })
+                .inspect_err(|_| {
+                    // The failed version may have changed them.
+                    if let Ok(settings) = fs::read(directory.join(SETTINGS_COPY)) {
+                        let store = Store::new(job.settings.clone());
+                        let _ = config::atomic_write(&store.path, &settings);
+                    }
+                    write_failure(
+                        root,
+                        &Failure {
+                            version: job.pending.version.clone(),
+                            reported: false,
+                        },
+                    );
+                })
         })
     })();
+    if result.is_ok() && failure(root).is_some_and(|failed| failed.version == job.pending.version) {
+        let _ = fs::remove_file(root.join("failed.json"));
+    }
     let report = match &result {
         Ok(()) => format!("Installed {}", job.pending.version),
         Err(error) => format!("Update failed: {error}"),
@@ -589,7 +743,13 @@ pub fn apply_job(path: &Path) -> Result<(), String> {
     let _ = config::atomic_write(&root.join("last-result.txt"), report.as_bytes());
     if result.is_err() && job.pending.target.exists() {
         // The original program remains usable after a failed replace/relaunch.
-        let _ = restart(&job);
+        let restarted = restart(&job).is_ok();
+        let restored = read_limited(&job.pending.target, PACKAGE_LIMIT)
+            .is_ok_and(|bytes| hash(&bytes) == job.original_sha256);
+        if restarted && restored && failure(root).is_some_and(|failure| !failure.reported) {
+            // The restored program tells the person, so the helper stays silent.
+            return Ok(());
+        }
     }
     result
 }

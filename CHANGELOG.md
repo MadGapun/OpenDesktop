@@ -4,9 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
+- Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
+
 ### Changed
 
-- Check file commands, tabs, saved layouts and updates from every earlier release before publishing. (#62)
+- Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
+- Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
 
 ## [2.3.101] - 2026-12-23
 
