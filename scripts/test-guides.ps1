@@ -451,8 +451,9 @@ function Test-Topics {
     Save-Picture "Desktop danach" -Screen
     [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Immer automatisch" })
     Check-Until { (Read-Settings).DesktopAutoSort.AutoSortEnabled } "Automatic sorting is on"
+    # The program waits until a new file has not changed for 30 seconds.
     New-Samples $desktop "Strand.jpg"
-    Check-Until { Test-Path (Join-Path $projects "Strand.jpg") } "A new file is sorted by itself" 30
+    Check-Until { Test-Path (Join-Path $projects "Strand.jpg") } "A new file is sorted by itself" 90
     [void](Invoke-Topic "Desktop aufräumen" @{ "Soll der Desktop aufgeräumt werden?" = "Nein, alles so lassen" })
     Check-Until { -not (Read-Settings).DesktopAutoSort.AutoSortEnabled } "Automatic sorting is off again"
 
