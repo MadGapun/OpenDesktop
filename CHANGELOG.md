@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - Lead new users to their first panel in three steps: choose a folder, try the panel out, done. It appears only while there are no panels and no saved layouts, can be skipped, and is available again under General. It never moves files. (#41)
 - Add an optional assistant for 15 topics, from the first setup to panels, tabs, look, sort rules, layouts, backups and shortcuts. It explains, asks fixed questions and shows a summary. Nothing changes before that is confirmed. It uses no AI and no internet. (#42)
 - Explain every function step by step in the German wiki. New users are led to their first panel. The pictures are created on GitHub from the published version. (#36)
+- Delete saved layouts, from the Layouts menu. (#49)
 
 ### Changed
 
@@ -36,6 +37,10 @@ All notable changes to this project will be documented in this file.
 - Remove files left behind by earlier updates. The previous program and the newest update files stay. (#37)
 - Ask Windows to warn before it deletes for good where no Recycle Bin exists. (#38)
 - Never use folder names reserved by Windows, such as COM2, as a sort target. (#40)
+- Show the view menu, small dialogs, backup questions and backup reasons in the selected language. (#46)
+- Show date and time in the Backups menu instead of a number. (#47)
+- Keep the search opened with Ctrl+F or by pointing at its button open while it contains text. The results disappeared before they could be clicked. Escape, Ctrl+F or a click on the title bar closes it. (#48)
+- Accept the German key names Strg and Umschalt in shortcuts. (#50)
 
 ## [2.3.100] - 2026-12-22
 

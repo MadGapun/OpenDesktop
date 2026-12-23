@@ -4,7 +4,7 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 
 > **Wichtig:** Dabei werden Dateien **wirklich verschoben**. Solange du nichts einschaltest und nicht auf **Jetzt sortieren** klickst, passiert nichts.
 
-![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/04-sort-rules.png)
+![Die Sortierregeln](https://raw.githubusercontent.com/MadGapun/OpenDesktop/v2.3.100/docs/images/de/04-sort-rules.png)
 
 > **Zeigt ein Panel einen Ordner, der auf dem Desktop liegt?** In Version 2.3.100 schalte dann vorher die Regeln **Folders** und **Other** aus. Sonst wird auch dieser Ordner verschoben, und das Panel findet ihn nicht mehr.
 

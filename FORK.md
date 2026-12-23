@@ -39,6 +39,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | nächste | Große Ordner | Angaben zu Dateien werden zusammen mit dem Ordner gelesen | Das Original öffnet jede Datei noch einmal | ja, noch ohne Zweig |
 | nächste | Updates | Reste alter Updates werden entfernt, das vorige Programm bleibt | Sie sammelten sich an | ja, noch ohne Zweig |
 | nächste | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
+| nächste | Suche | Eine Suche mit Text bleibt offen, bis man sie schließt | Die Treffer verschwanden auf dem Weg dorthin | ja, noch ohne Zweig |
+| nächste | Bedienung | Fehlende Übersetzungen, Datum und Uhrzeit bei Backups, Layouts löschen, „Strg“ und „Umschalt“ in Tastenkürzeln | Beim Schreiben der Anleitungen gefunden | ja, noch ohne Zweig |
 
 „nächste“ meint die Version nach 2.3.100.
 
