@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Soak", "Robust")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -635,6 +635,53 @@ switch ($Suite) {
         Check $true "the tray menu hides and shows the panels"
         Pick-Tray 0.83
         Check ($app.WaitForExit(15000) -and $app.ExitCode -eq 0) "the tray menu ends the program"
+    }
+    "Help" {
+        # F1 and the problem report open the real browser. Nothing is sent to GitHub.
+        Reset-Data
+        $project = "https://github.com/MadGapun/OpenDesktop"
+        Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; Windows = @() }
+        $app = Start-App $Executable
+        $main = Get-Named $app.Id "DesktopPlus"
+        # The command line of a browser shows the address that it was asked to open.
+        function Get-Opened([string]$Address) { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='firefox.exe'" | Where-Object { "$($_.CommandLine)".Contains($Address) }).Count -gt 0 }
+        function Close-Browser { Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+        function Press-F1 {
+            $rect = [DPLife]::Bounds($main)
+            [DPLife]::Move(($rect.Left + 200), ($rect.Top + 12)); Start-Sleep -Milliseconds 100
+            [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false); Start-Sleep -Milliseconds 400
+            [DPLife]::Key(0x70, $true); Start-Sleep -Milliseconds 60; [DPLife]::Key(0x70, $false)
+        }
+        foreach ($entry in @(203, "Allgemein"), @(229, "Aussehen")) {
+            Send-Command $app $entry[0]; Start-Sleep -Milliseconds 700
+            Press-F1
+            $address = "$project/wiki/$($entry[1])"
+            Wait-For { Get-Opened $address } "browser with $address" 30
+            Check ((Invoke-WebRequest $address).StatusCode -eq 200) "F1 opens the guide page $($entry[1]) in the browser, and the page exists"
+            Close-Browser
+        }
+        Send-Command $app 232
+        $caption = "Fehler melden $([char]0x2026)"
+        Wait-For { [DPLife]::Child($main, $caption) -ne [IntPtr]::Zero } "button for reports"
+        function Get-Box { ([DPLife]::Windows($app.Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value }
+        function Open-Report([int]$Answer) {
+            [void][DPLife]::PostMessage([DPLife]::Child($main, $caption), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+            Wait-For { Get-Box } "question before the report"
+            [void][DPLife]::PostMessage((Get-Box), 0x111, [IntPtr]$Answer, [IntPtr]::Zero)
+            Wait-For { -not (Get-Box) } "closed question"
+        }
+        Open-Report 7; Start-Sleep -Seconds 3
+        Check (-not (Get-Opened "/issues/new")) "answering no opens nothing"
+        Open-Report 6
+        $form = "$project/issues/new?template=bug_report.yml&app_version=DesktopPlus%20M%20$ExpectedVersion&windows_version=Windows%20"
+        Wait-For { Get-Opened $form } "browser with the report form" 30
+        Check $true "the report form opens with the versions of the program and of Windows"
+        # GitHub shows the form only after signing in and must keep the values until then.
+        $target = [Uri]::UnescapeDataString((Invoke-WebRequest $form).BaseResponse.RequestMessage.RequestUri.AbsoluteUri)
+        Write-Host "  GitHub leads to: $target"
+        Check ($target -like "*login?return_to=*template=bug_report.yml*app_version=DesktopPlus*$ExpectedVersion*windows_version=*") "GitHub asks to sign in and keeps the values"
+        Close-Browser
+        Stop-App $app
     }
     "Robust" {
         Reset-Data

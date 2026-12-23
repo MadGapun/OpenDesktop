@@ -108,7 +108,7 @@ The optional `scripts/test-native-ui.ps1` suite creates isolated fixture folders
 
 The optional `scripts/test-native-display.ps1` suite checks DirectWrite, original multi-resolution shortcut icons, zoom limits and persistence, text selection, scrollbar dragging and grip resizing/auto-fit. It writes screenshots and a report under `artifacts/display-tests/`.
 
-The **Verify** workflow runs `scripts/test-lifecycle.ps1` with the real program, files and installer on disposable GitHub machines before each release. Not covered there: several monitors or mixed scaling, network drives and OneDrive, regular Windows 10 and 11 (the machines run Windows Server), and operating the program in English or Latvian (only the texts are checked). The tray menu is opened by the message the taskbar would send, not by a click on the icon.
+The **Verify** workflow runs `scripts/test-lifecycle.ps1` with the real program, files and installer on disposable GitHub machines before each release. Not covered there: several monitors or mixed scaling, network drives and OneDrive, regular Windows 10 and 11 (the machines run Windows Server), and operating the program in English or Latvian (only the texts are checked). The report form is checked up to the sign-in at GitHub. The tray menu is opened by the message the taskbar would send, not by a click on the icon.
 
 See [DEPLOYMENT.md](../DEPLOYMENT.md) for installer and signing options, [CONTRIBUTING.md](../CONTRIBUTING.md) for development, and [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md) for signing policy. Local builds are unsigned unless signing is explicitly configured.
 
