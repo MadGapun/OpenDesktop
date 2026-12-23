@@ -1,6 +1,7 @@
 use super::*;
 mod assistant_flows;
 mod behavior;
+mod displays;
 mod files;
 mod first_panel;
 mod help;
@@ -65,6 +66,8 @@ struct App {
     started: Instant,
     sorting: bool,
     smoke_errors: Vec<String>,
+    settling: crate::settle::Settling,
+    displays_changing: bool,
 }
 
 fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
@@ -83,6 +86,42 @@ fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
     bounds.right = bounds.left + width;
     bounds.bottom = bounds.top + height;
     bounds
+}
+
+/// The first size of the main window, for the scaling of its monitor and never
+/// larger than the room beside the taskbar.
+fn opening_bounds(bounds: RECT, dpi: u32, work: RECT) -> RECT {
+    let scale = |value: i32| value * dpi.max(96) as i32 / 96;
+    fit_panel_bounds(
+        RECT {
+            right: bounds.left + scale(1020),
+            bottom: bounds.top + scale(720),
+            ..bounds
+        },
+        work,
+    )
+}
+fn fit_main_window(main: HWND) {
+    unsafe {
+        let mut bounds = RECT::default();
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of_val(&info) as u32;
+        if GetWindowRect(main, &mut bounds) == 0
+            || GetMonitorInfoW(MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST), &mut info) == 0
+        {
+            return;
+        }
+        let bounds = opening_bounds(bounds, GetDpiForWindow(main), info.rcWork);
+        SetWindowPos(
+            main,
+            null_mut(),
+            bounds.left,
+            bounds.top,
+            bounds.right - bounds.left,
+            bounds.bottom - bounds.top,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
 }
 
 fn resized_panel_bounds(mut bounds: RECT, height: i32, work: RECT) -> RECT {
@@ -129,7 +168,7 @@ pub fn restore_before_uninstall(
             .iter()
             .map(|path| {
                 backup::read(path)
-                    .map(|backup| backup_label(&backup))
+                    .map(|backup| backup_label(backup.created, &backup.reason))
                     .unwrap_or_else(|_| {
                         path.file_name()
                             .unwrap_or_default()
@@ -154,8 +193,8 @@ pub fn restore_before_uninstall(
             Vec::new(),
             Some(path),
         )?;
-        let skipped = backup::restore(&restore, &store.data)?;
-        store.save(&backup::restored_settings(restore.settings))?;
+        let skipped = backup::restore(&restore, settings, &store.data)?;
+        store.save(&backup::restored_settings(restore.settings, Some(settings)))?;
         if !skipped.is_empty() {
             let report = directory.join("last-restore.txt");
             crate::config::atomic_write(&report, skipped.join("\r\n").as_bytes())
@@ -287,7 +326,9 @@ pub fn run(
             .with(|message| message.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr())));
         theme_frame(main);
         dashboard::create(main);
+        fit_main_window(main);
         let worker = Worker::start(main as usize, store.data.join("SearchIndex"));
+        WATCHER.with(|watcher| *watcher.borrow_mut() = Some(worker.watcher.clone()));
         let mut tray: NOTIFYICONDATAW = std::mem::zeroed();
         tray.cbSize = std::mem::size_of_val(&tray) as u32;
         tray.hWnd = main;
@@ -326,7 +367,14 @@ pub fn run(
             started: Instant::now(),
             sorting: false,
             smoke_errors: Vec::new(),
+            settling: Default::default(),
+            displays_changing: false,
         };
+        app.use_displays();
+        for folder in app.settings.continue_storage() {
+            // An unreachable drive must not prevent the start.
+            let _ = std::fs::create_dir_all(folder);
+        }
         for panel in app.settings.windows.clone() {
             app.open_panel(&panel)?;
         }
@@ -385,6 +433,7 @@ pub fn run(
         app.capture_geometry();
         if app.smoke.is_none() {
             let _ = app.store.save(&app.settings);
+            UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
             Shell_NotifyIconW(NIM_DELETE, &app.tray);
         }
         UnregisterHotKey(main, 1);
@@ -426,17 +475,7 @@ impl App {
                     panel.height as i32
                 },
         };
-        let mut monitor: MONITORINFO = unsafe { std::mem::zeroed() };
-        monitor.cbSize = std::mem::size_of_val(&monitor) as u32;
-        unsafe {
-            if GetMonitorInfoW(
-                MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST),
-                &mut monitor,
-            ) != 0
-            {
-                bounds = fit_panel_bounds(bounds, monitor.rcWork);
-            }
-        }
+        bounds = displays::fit_to_monitor(bounds);
         let hwnd = unsafe {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_ACCEPTFILES,
@@ -956,8 +995,14 @@ impl App {
         unsafe {
             SetTimer(self.main, SAVE_TIMER, 500, None);
         }
+        UNSAVED.with(|unsaved| {
+            *unsaved.borrow_mut() = Some((self.store.clone(), self.settings.clone()));
+        });
     }
     fn capture_geometry(&mut self) {
+        if !self.displays_settled() {
+            return;
+        }
         for (hwnd, window) in &self.windows {
             if window.hover_restore.is_some() {
                 continue;
@@ -983,6 +1028,7 @@ impl App {
                 panel.expanded_height = panel.height;
             }
         }
+        self.settings.remember_places();
     }
     fn backup(&mut self, reason: &str) -> Result<(), String> {
         self.capture_geometry();
@@ -1279,15 +1325,18 @@ impl App {
                     }
                 }
                 Output::Changed(paths) => {
-                    if self.settings.desktop_auto_sort.auto_sort_enabled
-                        && !self.sorting
-                        && self.smoke.is_none()
-                        && paths
-                            .iter()
-                            .any(|(path, _)| path.parent() == Some(shell::desktop().as_path()))
-                    {
-                        unsafe {
-                            SetTimer(self.main, SORT_TIMER, 2000, None);
+                    if self.settings.desktop_auto_sort.auto_sort_enabled && self.smoke.is_none() {
+                        let desktop = shell::desktop();
+                        let now = Instant::now();
+                        let mut found = false;
+                        for (path, _) in &paths {
+                            // Removed items include those that sorting has just moved.
+                            found |= path.starts_with(&desktop)
+                                && path.symlink_metadata().is_ok()
+                                && self.settling.note(&desktop, path, now);
+                        }
+                        if found {
+                            self.wait_for_settling();
                         }
                     }
                     let refresh: Vec<_> = self
@@ -1336,6 +1385,17 @@ impl App {
                     }
                 }
                 Output::Available(root) => {
+                    if self.settings.desktop_auto_sort.auto_sort_enabled
+                        && self.smoke.is_none()
+                        && root == shell::desktop()
+                    {
+                        // Any of the items can be new.
+                        let now = Instant::now();
+                        for entry in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+                            self.settling.note(&root, &entry.path(), now);
+                        }
+                        self.wait_for_settling();
+                    }
                     let refresh: Vec<_> = self
                         .windows
                         .keys()
@@ -1343,7 +1403,13 @@ impl App {
                         .filter(|hwnd| {
                             self.panel_index(*hwnd).is_some_and(|index| {
                                 let tab = self.settings.windows[index].active();
-                                !tab.pinned() && Path::new(&tab.folder_path) == root
+                                if tab.pinned() {
+                                    tab.pinned_items
+                                        .iter()
+                                        .any(|item| Path::new(item).starts_with(&root))
+                                } else {
+                                    Path::new(&tab.folder_path) == root
+                                }
                             })
                         })
                         .collect();
@@ -1604,6 +1670,8 @@ impl App {
             Event::DisplayScale(hwnd) => {
                 self.apply_columns(hwnd);
             }
+            Event::DisplaysChanged => self.displays_changing(),
+            Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
             Event::DrivesChanged => {
                 let _ = self.worker.sender.send(Job::CheckFolders);
             }
@@ -1696,6 +1764,10 @@ impl App {
                 }
             }
             Event::SearchVisibility(hwnd, open) => self.set_search_open(hwnd, open),
+            Event::EndSession => {
+                END_ACCEPTED.store(true, Ordering::Relaxed);
+                self.exiting = true;
+            }
             Event::Tab(hwnd, tab) => {
                 // Tab selection preserves the panel's temporary hover expansion.
                 if let Some(index) = self.panel_index(hwnd) {
@@ -1761,6 +1833,7 @@ impl App {
                 }
                 self.capture_geometry();
                 self.store.save(&self.settings)?;
+                UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
             }
             Event::Timer(FOREGROUND_TIMER) => {
                 if !hotkey_held(&self.settings.global_shortcuts.foreground_panels_hotkey) {
@@ -1785,7 +1858,15 @@ impl App {
                     KillTimer(self.main, SORT_TIMER);
                 }
                 if self.settings.desktop_auto_sort.auto_sort_enabled {
-                    self.sort_desktop()?;
+                    if self.sorting {
+                        unsafe {
+                            SetTimer(self.main, SORT_TIMER, 2000, None);
+                        }
+                    } else {
+                        let waiting = self.settling.waiting(Instant::now());
+                        self.wait_for_settling();
+                        self.sort_except(waiting)?;
+                    }
                 }
             }
             Event::Timer(UPDATE_TIMER) => {
@@ -2809,6 +2890,7 @@ impl App {
             }
         }
         self.settings.normalize();
+        self.use_displays();
         // Layouts and restores replace the settings underlying the cached forms.
         let page = dashboard::active(self.main);
         for command in dashboard::PREFERENCES {
@@ -2835,21 +2917,18 @@ impl App {
         let directory = self.store.data.join("Backups");
         let history_directory = directory.clone();
         let history = dialog::work(self.main, "Loading backups", move || {
-            let mut history = Vec::new();
-            for path in backup::list(&history_directory)?.into_iter().take(1000) {
-                let label = backup::read(&path)
-                    .map(|backup| backup_label(&backup))
-                    .unwrap_or_else(|_| "Unreadable backup".into());
-                history.push((path, label));
-            }
-            Ok(history)
+            backup_history(&history_directory)
         })?;
         let mut items = vec![
             (1, "Create backup".into()),
             (2, "Open backup folder".into()),
         ];
-        for (i, (_, label)) in history.iter().enumerate() {
-            items.push((1000 + i as u16, label.clone()));
+        for (i, (_, point)) in history.iter().enumerate() {
+            let label = match point {
+                Some((created, reason)) => backup_label(*created, reason),
+                None => "Unreadable backup".into(),
+            };
+            items.push((1000 + i as u16, label));
         }
         match popup(self.main, None, &items) {
             Some(1) => {
@@ -2890,12 +2969,13 @@ impl App {
                                         Vec::new(),
                                         Some(&path),
                                     )?;
-                                    let skipped = backup::restore(&restore, &data)?;
+                                    let skipped = backup::restore(&restore, &settings, &data)?;
                                     Ok((restore, skipped))
                                 })?;
                             let sorting = self.settings.desktop_auto_sort.auto_sort_enabled
                                 || restore.settings.desktop_auto_sort.auto_sort_enabled;
-                            self.settings = backup::restored_settings(restore.settings);
+                            self.settings =
+                                backup::restored_settings(restore.settings, Some(&self.settings));
                             self.reopen()?;
                             if !skipped.is_empty() {
                                 let report = self.store.data.join("Backups/last-restore.txt");
@@ -2936,7 +3016,19 @@ impl App {
         }
         Ok(())
     }
+    fn wait_for_settling(&self) {
+        if let Some(wait) = self.settling.next(Instant::now()) {
+            unsafe {
+                // Items often appear in groups, which are then sorted together.
+                SetTimer(self.main, SORT_TIMER, wait.as_millis() as u32 + 2000, None);
+            }
+        }
+    }
     fn sort_desktop(&mut self) -> Result<(), String> {
+        self.sort_except(HashSet::new())
+    }
+    /// Leaves the items named in `waiting` on the desktop for now.
+    fn sort_except(&mut self, waiting: HashSet<std::ffi::OsString>) -> Result<(), String> {
         if self.sorting {
             return Ok(());
         }
@@ -2950,8 +3042,8 @@ impl App {
             .send(Job::Sort {
                 settings: Box::new(self.settings.clone()),
                 roots: vec![shell::desktop()],
-                storage: crate::config::local_data().join("AutoSortStorage"),
                 backups: self.store.data.join("Backups"),
+                waiting,
             })
             .map_err(|e| e.to_string());
         if result.is_err() {
@@ -2976,12 +3068,20 @@ fn fs_rename(from: &Path, to: &Path) -> Result<(), String> {
         Ok(())
     }
 }
-fn backup_label(backup: &backup::Backup) -> String {
-    format!(
-        "{} — {}",
-        time_text(backup.created),
-        crate::locale::text(&backup.reason)
-    )
+type BackupPoint = (PathBuf, Option<(u64, String)>);
+/// Time and reason of every backup, not translated: only the thread of the
+/// interface knows the selected language.
+fn backup_history(directory: &Path) -> Result<Vec<BackupPoint>, String> {
+    let paths = backup::list(directory)?.into_iter().take(1000);
+    Ok(paths
+        .map(|path| {
+            let point = backup::read(&path).ok();
+            (path, point.map(|backup| (backup.created, backup.reason)))
+        })
+        .collect())
+}
+fn backup_label(created: u64, reason: &str) -> String {
+    format!("{} — {}", time_text(created), crate::locale::text(reason))
 }
 fn hotkey(value: &str) -> Option<(u32, u32)> {
     let mut modifiers = 0;
@@ -3025,4 +3125,43 @@ fn hotkey_held_with(value: &str, pressed: impl Fn(u32) -> bool) -> bool {
     .iter()
     .all(|(modifier, key)| modifiers & modifier == 0 || pressed(*key as u32))
         && (modifiers & MOD_WIN == 0 || pressed(VK_LWIN as u32) || pressed(VK_RWIN as u32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reasons_of_backups_read_in_the_background_are_translated() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        for reason in [
+            backup::BEFORE_SORT,
+            backup::MANUAL,
+            "Before removing panel",
+            "Before changing tabs",
+            "Before applying layout",
+            "Before restore",
+            "Before uninstall restore",
+            "Before changing the storage location",
+        ] {
+            let directory = root.join(crate::model::new_id());
+            backup::create_with_references(
+                &directory,
+                &Settings::default(),
+                reason,
+                Vec::new(),
+                None,
+                Vec::new(),
+            )
+            .unwrap();
+            crate::locale::configure("de", &root);
+            let history = std::thread::spawn(move || backup_history(&directory).unwrap())
+                .join()
+                .unwrap();
+            let (created, found) = history[0].1.as_ref().unwrap();
+            assert_eq!(found, reason);
+            assert!(!backup_label(*created, found).contains(reason));
+        }
+        crate::locale::configure("en", &root);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

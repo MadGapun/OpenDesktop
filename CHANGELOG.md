@@ -4,10 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.102] - 2026-12-23
+
+You can go back to an earlier version, choose where sorted files are stored, and open help or report a problem from the program. Setup, drives and small screens cause less trouble.
+
 ### Added
 
 - **Use another version…** under General installs another release of this edition, or one saved on this computer. Going back switches automatic updates off so that the older version stays. (#27)
 - Save the installed version with its settings before every update. The last three can be used again without internet. (#27)
+- Choose the folder for sorted files with **Sort rules > Storage location**, for example one that OneDrive backs up. Files sorted before stay where they are and get their own tab. (#58)
+- Remember the places of the panels for each arrangement of monitors. After docking a notebook again they return to their places. (#59)
 - Add the page **Help and about**: guide, version, publisher, original project, license, changes and support. F1 opens the guide at the page that fits. The assistant has a topic for it. (#64)
 - Report a problem from the program. It opens a prepared GitHub form that contains only the program and Windows version. Nothing is sent before the person submits it. (#64)
 
@@ -15,6 +21,26 @@ All notable changes to this project will be documented in this file.
 
 - Return to the previous version and its settings if a new version ends with an error during its first start, and say so. That version is not installed automatically again. (#27)
 - Check file commands, dragging, shortcuts, tabs, saved layouts and updates from every earlier release before publishing. (#62)
+- Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
+
+### Fixed
+
+- Let Setup replace the running program, also versions up to 2.3.101, and start it again after a silent installation. Setup stopped after 30 seconds, because the program only hid itself. (#60)
+- Save the settings and end when Windows signs out or shuts down. A change from the last half second was lost. (#60)
+- Let Windows eject a drive that a panel shows. The panel shows the files again after the drive returns. (#43)
+- Read a folder again if Windows could not report every change in it. (#44)
+- Show at most two lines of a name below an icon, as Windows does. A third line could not be clicked. It appeared with small fonts and fonts with little line spacing. (#45)
+- Translate the reasons in the list of backups. (#61)
+- Open the main window in the size that fits the scaling of the screen, and never larger than the room beside the taskbar. On small screens "Next" lay below it. (#66)
+- Go on with every click on "Next" in the assistant, however quickly it follows. A double click never confirms the summary. (#67)
+- Show the texts of the assistant and the names in the navigation completely in narrow windows. (#68)
+- Keep the text of panels readable after switching from glass to a solid background. With light colors it disappeared. (#75)
+- Give another panel created in the introduction a free place. It covered the first one. (#76)
+- Match the scroll bars of the settings pages to light colors. (#77)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
 
 ## [2.3.101] - 2026-12-23
 

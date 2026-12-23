@@ -18,6 +18,7 @@
 - **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
 - **Eine kurze Einführung** bringt dich beim ersten Start zu deinem ersten Panel.
 - **Der Assistent** richtet alles für dich ein. Er erklärt, stellt ein paar Fragen und ändert nichts, bevor du zustimmst. Ohne KI, ohne Internet.
+- **Zurück** zu einer früheren Version, falls dir eine neue nicht gefällt.
 
 | | |
 |---|---|
@@ -36,7 +37,7 @@ Für Windows 10 und 11 mit 64 Bit.
 
 ## Vor dem Sortieren wichtig
 
-**Sortierregeln verschieben Dateien wirklich.** Sie sind anfangs ausgeschaltet. Vor jedem Durchgang sichert das Programm, wo die Dateien lagen, zurück geht es unter **Backups**. **Dateinamen testen** zeigt das Ziel, ohne etwas zu verschieben.
+**Sortierregeln verschieben Dateien wirklich.** Sie sind anfangs ausgeschaltet. Vor jedem Durchgang sichert das Programm, wo die Dateien lagen, zurück geht es unter **Backups**. **Dateinamen testen** zeigt das Ziel, ohne etwas zu verschieben. Unter **Speicherort** legst du den Ordner für sortierte Dateien fest. Den Standardordner sichert OneDrive nicht mit.
 
 ## Entfernen
 

@@ -107,20 +107,19 @@ pub fn apply(hwnd: HWND, theme: &Theme) {
         );
         WINDOWS.with(|windows| {
             let mut windows = windows.borrow_mut();
-            if enabled {
+            // Windows keeps blending by alpha after glass was switched off. GDI
+            // leaves alpha at zero, which made dark text on light panels vanish.
+            let alpha = if enabled {
+                ((theme.glass_opacity.clamp(10, 100) as u32 * 255 + 50) / 100) as u8
+            } else {
+                255
+            };
+            {
                 let backgrounds =
                     with_palette(hwnd, |p| [p.background, p.surface, p.hover, p.selected]).map(
                         |color| ((color & 255) << 16) | (color & 0xff00) | ((color >> 16) & 255),
                     );
-                windows.insert(
-                    hwnd as usize,
-                    Paint {
-                        alpha: ((theme.glass_opacity.clamp(10, 100) as u32 * 255 + 50) / 100) as u8,
-                        backgrounds,
-                    },
-                );
-            } else {
-                windows.remove(&(hwnd as usize));
+                windows.insert(hwnd as usize, Paint { alpha, backgrounds });
             }
         });
         RedrawWindow(
@@ -190,5 +189,37 @@ mod tests {
             .pixel(0x101820),
             0xff101820
         );
+    }
+    #[test]
+    fn panels_without_glass_stay_opaque() {
+        unsafe {
+            let hwnd = CreateWindowExW(
+                0,
+                wide("STATIC").as_ptr(),
+                null(),
+                WS_POPUP,
+                0,
+                0,
+                20,
+                20,
+                null_mut(),
+                null_mut(),
+                GetModuleHandleW(null()),
+                null(),
+            );
+            for glass_mode in [GlassMode::Clear, GlassMode::Solid] {
+                apply(
+                    hwnd,
+                    &Theme {
+                        glass_mode,
+                        ..Theme::default()
+                    },
+                );
+            }
+            let paint = for_window(hwnd).expect("pixels need an alpha value");
+            assert_eq!(paint.pixel(0x182237), 0xff182237);
+            release(hwnd);
+            DestroyWindow(hwnd);
+        }
     }
 }

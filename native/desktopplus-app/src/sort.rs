@@ -5,6 +5,7 @@ use crate::{
 };
 use std::{
     collections::{HashMap, HashSet},
+    ffi::OsString,
     fs,
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
@@ -26,9 +27,11 @@ struct Planned {
 pub fn run(
     settings: &Settings,
     roots: &[PathBuf],
-    storage: &Path,
     backups: &Path,
+    waiting: &HashSet<OsString>,
 ) -> Result<Report, String> {
+    let storages = settings.storages();
+    let storage = &storages[0];
     let mut report = Report {
         moved: 0,
         duplicates: 0,
@@ -49,9 +52,17 @@ pub fn run(
                 destinations.insert(tab.tab_name.to_lowercase(), PathBuf::from(&tab.folder_path));
             }
         }
+        // A tab named like the panel is meant even if another one is open.
+        let named = panel
+            .tabs
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .any(|tab| !tab.pinned() && tab.tab_name.eq_ignore_ascii_case(&panel.panel_title));
         if let Some(tab) = panel
             .tabs
             .as_ref()
+            .filter(|_| !named)
             .and_then(|tabs| tabs.get(panel.active_tab_index))
         {
             if !tab.pinned() && !tab.folder_path.is_empty() {
@@ -71,6 +82,7 @@ pub fn run(
         .flat_map(|tab| [&tab.folder_path, &tab.default_folder_path])
         .filter(|path| !path.is_empty())
         .map(PathBuf::from)
+        .chain(storages.iter().cloned())
         .collect();
     let mut plan = Vec::new();
     let mut reserved = HashSet::new();
@@ -143,6 +155,9 @@ pub fn run(
         for entry in entries {
             let path = entry.path();
             let name = entry.file_name();
+            if waiting.contains(&name) {
+                continue;
+            }
             if matches!(
                 name.to_string_lossy().to_ascii_lowercase().as_str(),
                 "desktop.ini" | "thumbs.db" | "desktopplus organized"
@@ -224,7 +239,7 @@ pub fn run(
         backup::BEFORE_SORT,
         plan.iter().map(|item| item.movement.clone()).collect(),
         None,
-        backup::capture(roots, storage),
+        backup::capture(roots, &storages),
     )?;
     let mut archive = backup::read(&archive_path)?;
     for (number, item) in plan.into_iter().enumerate() {
@@ -496,14 +511,15 @@ mod tests {
         }
         let mut settings = Settings::default();
         settings.normalize();
+        settings.use_storage(&storage);
         settings
             .windows
             .push(crate::model::Panel::folder(&desktop.join("Images")));
         let report = run(
             &settings,
             std::slice::from_ref(&desktop),
-            &storage,
             &backups,
+            &HashSet::new(),
         )
         .unwrap();
         assert_eq!(report.moved, 1);
@@ -595,11 +611,12 @@ mod tests {
         fs::write(storage.join("Documents/report.pdf"), "existing").unwrap();
         let mut settings = Settings::default();
         settings.normalize();
+        settings.use_storage(&storage);
         let report = run(
             &settings,
             std::slice::from_ref(&desktop),
-            &storage,
             &backups,
+            &HashSet::new(),
         )
         .unwrap();
         assert_eq!(report.moved, 1);
@@ -627,6 +644,7 @@ mod tests {
             fs::create_dir_all(&desktop).unwrap();
             let mut settings = Settings::default();
             settings.normalize();
+            settings.use_storage(&root.join("storage"));
             Self {
                 root,
                 desktop,
@@ -634,11 +652,14 @@ mod tests {
             }
         }
         fn sort(&self) -> Report {
+            self.sort_except(&[])
+        }
+        fn sort_except(&self, waiting: &[&str]) -> Report {
             run(
                 &self.settings,
                 std::slice::from_ref(&self.desktop),
-                &self.root.join("storage"),
                 &self.root.join("backups"),
+                &waiting.iter().map(OsString::from).collect(),
             )
             .unwrap()
         }
@@ -647,6 +668,77 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
         }
+    }
+    #[test]
+    fn another_storage_location_moves_nothing_and_keeps_everything_restorable() {
+        let mut desk = Desk::new();
+        let first = desk.root.join("storage/Documents");
+        let second = desk.root.join("OneDrive/DesktopPlus/Documents");
+        fs::write(desk.desktop.join("a.pdf"), "a").unwrap();
+        desk.sort();
+        let mut panel = crate::model::Panel::folder(&first);
+        panel.normalize();
+        desk.settings.windows.push(panel);
+
+        let shown = desk
+            .settings
+            .use_storage(&desk.root.join("OneDrive/DesktopPlus"));
+        assert_eq!(shown, std::slice::from_ref(&second));
+        assert_eq!(fs::read_to_string(first.join("a.pdf")).unwrap(), "a");
+        let tabs = desk.settings.windows[0].tabs.clone().unwrap();
+        assert_eq!(tabs.len(), 2);
+        assert_eq!(Path::new(&tabs[0].folder_path), second);
+        assert_eq!(Path::new(&tabs[1].folder_path), first);
+        assert_eq!(desk.settings.windows[0].panel_title, "Documents");
+
+        // New files go to the new place even while the old tab is open.
+        desk.settings.windows[0].active_tab_index = 1;
+        fs::write(desk.desktop.join("b.pdf"), "b").unwrap();
+        assert_eq!(desk.sort().moved, 1);
+        assert_eq!(fs::read_to_string(second.join("b.pdf")).unwrap(), "b");
+        // Files of both places are known to the restore point.
+        let archive = backup::read(&backup::list(&desk.root.join("backups")).unwrap()[0]).unwrap();
+        for path in [first.join("a.pdf"), desk.desktop.join("b.pdf")] {
+            assert!(archive.references.iter().any(|known| known.path == path));
+        }
+
+        // An earlier version adds a panel for the standard folder. It follows, once.
+        let mut added = crate::model::Panel::folder(&desk.root.join("storage/Images"));
+        added.normalize();
+        desk.settings.windows.push(added);
+        let images = desk.root.join("OneDrive/DesktopPlus/Images");
+        assert!(desk.settings.continue_storage().contains(&images));
+        let tabs = desk.settings.windows[1].tabs.clone().unwrap();
+        assert_eq!(Path::new(&tabs[0].folder_path), images);
+        assert!(desk.settings.continue_storage().is_empty());
+
+        // Going back swaps the two tabs instead of adding more.
+        desk.settings.use_storage(&desk.root.join("storage"));
+        let tabs = desk.settings.windows[0].tabs.clone().unwrap();
+        assert_eq!(tabs.len(), 2);
+        assert_eq!(Path::new(&tabs[0].folder_path), first);
+        assert_eq!(Path::new(&tabs[1].folder_path), second);
+        assert_eq!(desk.settings.windows[0].active_tab_index, 0);
+    }
+    #[test]
+    fn a_storage_folder_is_never_sorted_itself() {
+        let mut desk = Desk::new();
+        let nested = desk.desktop.join("Sorted/Documents");
+        fs::create_dir_all(&nested).unwrap();
+        desk.settings.use_storage(&desk.desktop.join("Sorted"));
+        assert_eq!(desk.sort().moved, 0);
+        assert!(nested.exists());
+    }
+    #[test]
+    fn items_in_use_wait_for_a_later_sort() {
+        let desk = Desk::new();
+        for name in ["old.pdf", "new.pdf"] {
+            fs::write(desk.desktop.join(name), name).unwrap();
+        }
+        assert_eq!(desk.sort_except(&["new.pdf"]).moved, 1);
+        assert!(desk.desktop.join("new.pdf").exists());
+        assert!(!desk.desktop.join("old.pdf").exists());
+        assert_eq!(desk.sort().moved, 1);
     }
     #[test]
     fn folders_shown_in_a_panel_stay_where_the_panel_expects_them() {

@@ -76,3 +76,33 @@ fn preserves_narrow_panels_and_collapsed_panels_at_the_bottom_edge() {
         (2120, 992, 2560, 1392)
     );
 }
+
+#[test]
+fn the_main_window_opens_inside_the_work_area() {
+    // Width, height without the taskbar, and scaling of the monitor.
+    for (width, height, dpi) in [
+        (1366, 720, 96),
+        (1366, 708, 120),
+        (1024, 720, 96),
+        (1920, 1008, 144),
+        (1280, 728, 144),
+    ] {
+        let work = RECT {
+            left: 0,
+            top: 0,
+            right: width,
+            bottom: height,
+        };
+        let opened = RECT {
+            left: 32,
+            top: 48,
+            right: 1052,
+            bottom: 768,
+        };
+        let bounds = opening_bounds(opened, dpi, work);
+        assert!(bounds.left >= 0 && bounds.top >= 0);
+        assert!(bounds.right <= width && bounds.bottom <= height);
+        let wanted = 1020 * dpi as i32 / 96;
+        assert_eq!(bounds.right - bounds.left, wanted.min(width));
+    }
+}

@@ -19,6 +19,11 @@ on:
         required: false
         default: ""
         type: string
+      log_pictures:
+        description: "Write the pictures of the suite Guides into the log"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -109,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Soak", "Interface", "Interface-Original", "Display", "Display-Original"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -124,15 +129,18 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Real use
-        if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') }}
+        if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') && matrix.suite != 'Guides' }}
         shell: pwsh
         run: |
           $version = "${{ needs.build.outputs.version }}"
           $parameters = @{ Suite = "${{ matrix.suite }}"; Executable = "files/candidate/DesktopPlus.exe"; ExpectedVersion = $version; ExpectedExecutable = "files/candidate/DesktopPlus.exe"; Minutes = [int]"${{ inputs.soak_minutes }}" }
           switch ("${{ matrix.suite }}") {
             "Install" { $parameters.Installer = "files/candidate/DesktopPlus-Setup-$version.exe"; $parameters.OriginalDirectory = "files/original-230" }
+            "Eject" { $parameters.OriginalDirectory = "files/original-230" }
+            "Monitors" { $parameters.OriginalDirectory = "files/original-230" }
             "UpdateOriginal" { $parameters.Executable = "files/original-220/DesktopPlus.exe" }
             "Update" { $parameters.OlderDirectory = "files/older" }
+            "Storage" { $parameters.OlderDirectory = "files/older" }
             "Versions" { $parameters.Executable = "files/newer/DesktopPlus.exe"; $parameters.ExpectedVersion = "2.3.100"; $parameters.ExpectedExecutable = "files/older/2.3.100/DesktopPlus.exe" }
           }
           ./scripts/test-lifecycle.ps1 @parameters
@@ -150,6 +158,11 @@ jobs:
         run: |
           $file = if ("${{ matrix.suite }}" -like "*Original") { "files/original-230/DesktopPlus.exe" } else { "files/candidate/DesktopPlus.exe" }
           ./scripts/test-native-display.ps1 -Executable $file -Original:("${{ matrix.suite }}" -like "*Original")
+
+      - name: Introduction and assistant
+        if: ${{ matrix.suite == 'Guides' }}
+        shell: pwsh
+        run: ./scripts/test-guides.ps1 -Executable files/candidate/DesktopPlus.exe -LogPictures:("${{ inputs.log_pictures }}" -eq "true")
 
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}

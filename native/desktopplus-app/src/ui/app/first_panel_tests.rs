@@ -332,3 +332,26 @@ fn preview_introduction() {
     }
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn another_panel_does_not_cover_the_first() {
+    let work = rect(0, 0, 1920, 1032);
+    let window = rect(100, 100, 1120, 820);
+    let first = rect(1132, 148, 1572, 548);
+    assert_eq!(
+        rect_of(clear_place(first, window, work, 12, &[])),
+        rect_of(first)
+    );
+    let second = clear_place(first, window, work, 12, &[first]);
+    assert!(!overlap(second, first) && !overlap(second, window));
+    // No room is left: the titles stay in reach.
+    let work = rect(0, 0, 1024, 720);
+    let first = rect(660, 48, 1012, 448);
+    let taken = [first, rect(12, 12, 640, 708)];
+    let second = clear_place(first, taken[1], work, 12, &taken);
+    assert!(second.left < first.left && second.top > first.top);
+    assert!(second.left >= 0 && second.bottom <= 720);
+}
+fn rect_of(area: RECT) -> [i32; 4] {
+    [area.left, area.top, area.right, area.bottom]
+}

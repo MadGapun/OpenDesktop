@@ -99,7 +99,7 @@ pub fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, card: &Card) {
         let left = area.left + s(68);
         let right = area.right - s(12);
         // Center the title together with its one or two lines of explanation.
-        let wrap = area.bottom - area.top > s(76) && right - left > s(400);
+        let wrap = area.bottom - area.top >= s(68) && body.contains(' ');
         let line = s(24);
         let mut needed = RECT {
             right: right - left,
@@ -123,7 +123,7 @@ pub fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, card: &Card) {
         } else {
             line + needed.bottom.max(line)
         };
-        let top = (middle - height / 2).max(area.top + s(4));
+        let top = (middle - height / 2).max(area.top + s(1));
         chrome::label(
             dc,
             title,
@@ -142,14 +142,14 @@ pub fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, card: &Card) {
             body,
             RECT {
                 left,
-                top: top + line + s(1),
+                top: top + line,
                 right,
-                bottom: area.bottom - s(2),
+                bottom: area.bottom,
             },
             chrome::font(page, 0),
             p.muted,
             if wrap {
-                DT_WORDBREAK
+                DT_WORDBREAK | DT_END_ELLIPSIS
             } else {
                 DT_SINGLELINE | DT_END_ELLIPSIS
             },

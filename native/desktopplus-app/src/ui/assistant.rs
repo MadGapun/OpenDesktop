@@ -205,20 +205,30 @@ fn places(hwnd: HWND, page: &Page, first: usize) -> Places {
     } else if compact {
         58
     } else {
-        72
+        // Two lines of explanation, also with a larger font.
+        76
     };
     let gap = if compact { 7 } else { 12 };
     let content = if compact { 104 } else { 142 };
     // Without an explanation the cards may use its room.
     let why = height
-        - match (page.why.is_empty(), compact) {
-            (true, _) => 64,
-            (_, true) => 106,
+        - match page.why.is_empty() {
+            true => 64,
             _ => 124,
         };
-    let rows = ((why - content + gap) / (card + gap)).max(1);
-    let capacity = ((rows * columns) as usize).min(MAXIMUM);
     let total = page.choices.len() + usize::from(page.browse);
+    let capacity = |card: i32| {
+        let rows = ((why - content + gap) / (card + gap)).max(1);
+        ((rows * columns) as usize).min(MAXIMUM)
+    };
+    // A few cards may be higher, so that every explanation has two lines.
+    let explained = page.choices.iter().any(|choice| !choice.hint.is_empty());
+    let card = if !page.plain && explained && total <= capacity(82) {
+        82
+    } else {
+        card
+    };
+    let capacity = capacity(card);
     let more = total > capacity;
     let shown = if more { capacity - 1 } else { capacity }.min(total - first.min(total));
     Places {
@@ -255,8 +265,15 @@ fn arrange(hwnd: HWND) {
     let body = (place.width - 48).max(1);
     let title = if compact { 20 } else { 52 };
     move_control(hwnd, TITLE, 24, title, body, 40);
-    move_control(hwnd, SUBTITLE, 25, title + 40, body - 1, 42);
-    move_control(hwnd, WHY, 42, place.why + 8, body - 30, 44);
+    move_control(
+        hwnd,
+        SUBTITLE,
+        25,
+        title + 40,
+        body - 1,
+        if compact { 42 } else { 50 },
+    );
+    move_control(hwnd, WHY, 42, place.why + 8, body - 30, 62);
     set_text(control(hwnd, TITLE), &page.title);
     set_text(control(hwnd, SUBTITLE), &page.hint);
     set_text(control(hwnd, WHY), &page.why);
@@ -527,6 +544,15 @@ fn draw_row(draw: &DRAWITEMSTRUCT, hwnd: HWND, hot: bool) {
     });
 }
 
+/// Windows reports a quick second click on the same spot as a double click.
+/// "Next" stays at its place, so going on quickly must not lose every second
+/// click. Answers are not taken back by it, and a summary is never confirmed.
+pub(super) fn counts_as_click(hwnd: HWND, id: u16, code: u32) -> bool {
+    code == BN_CLICKED
+        || code == BN_DOUBLECLICKED
+            && (matches!(id, BACK | MORE)
+                || id == NEXT && unsafe { &*state(hwnd) }.page.rows.is_empty())
+}
 fn action(hwnd: HWND, id: u16) -> Option<Action> {
     let state = unsafe { &*state(hwnd) };
     match id {
@@ -587,7 +613,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
             );
             return 0;
         }
-        WM_COMMAND if (w >> 16) as u32 == BN_CLICKED => {
+        WM_COMMAND if counts_as_click(hwnd, w as u16, (w >> 16) as u32) => {
             let mut id = w as u16;
             if id == IDOK as u16 {
                 match guide::focused_button(hwnd) {

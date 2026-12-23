@@ -100,7 +100,12 @@ pub fn configure(hwnd: HWND) {
     });
     unsafe {
         let control = control(hwnd, LIST);
-        SendMessageW(control, WM_SETFONT, chrome::font(hwnd, 5) as usize, 1);
+        SendMessageW(
+            control,
+            WM_SETFONT,
+            chrome::font(hwnd, if wanted.height == wanted.edge { 7 } else { 5 }) as usize,
+            1,
+        );
         SendMessageW(control, LVM_SETIMAGELIST, LVSIL_SMALL as usize, list);
         SendMessageW(control, LVM_SETIMAGELIST, LVSIL_NORMAL as usize, layout);
         InvalidateRect(control, null(), 1);

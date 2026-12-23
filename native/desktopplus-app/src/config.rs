@@ -25,6 +25,12 @@ pub fn local_data() -> PathBuf {
         .join("DesktopPlus")
 }
 
+/// Where sorted files are stored unless another folder has been chosen.
+pub fn sort_storage() -> PathBuf {
+    local_data().join("AutoSortStorage")
+}
+
+#[derive(Clone)]
 pub struct Store {
     pub path: PathBuf,
     pub data: PathBuf,
@@ -87,7 +93,7 @@ impl Store {
                     .unwrap_or_default()
                     .iter()
                     .find_map(|path| backup::read(path).ok())
-                    .map(|backup| backup::restored_settings(backup.settings))
+                    .map(|backup| backup::restored_settings(backup.settings, None))
             });
         let found = earlier.is_some();
         let mut settings = earlier.unwrap_or_else(first_start);

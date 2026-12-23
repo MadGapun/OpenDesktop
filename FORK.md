@@ -41,12 +41,19 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.101 | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
 | 2.3.101 | Suche | Eine Suche mit Text bleibt offen, bis man sie schließt | Die Treffer verschwanden auf dem Weg dorthin | ja, noch ohne Zweig |
 | 2.3.101 | Bedienung | Fehlende Übersetzungen, Datum und Uhrzeit bei Backups, Layouts löschen, „Strg“ und „Umschalt“ in Tastenkürzeln | Beim Schreiben der Anleitungen gefunden | ja, noch ohne Zweig |
-| nächste | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
-| nächste | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
-| nächste | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
-| nächste | Fehler melden | Öffnet ein vorbereitetes Formular bei GitHub, nur mit Programm- und Windows-Version. Meldungen gehen an diese Fassung | Es gab keinen Weg aus dem Programm heraus | nur zum Teil, Links gehören zu dieser Fassung |
-
-„nächste“ meint die Version nach 2.3.101.
+| 2.3.102 | Sortieren | Automatisches Sortieren wartet, bis sich ein neues Element 30 Sekunden nicht verändert hat | Es verschwand, während man noch den Namen tippte | ja, noch ohne Zweig |
+| 2.3.102 | Beenden | Das Setup beendet ein laufendes Programm. Beim Abmelden und Herunterfahren wird vorher gespeichert | Das Setup brach ab, weil sich das Programm nur versteckte | ja, noch ohne Zweig |
+| 2.3.102 | Laufwerke | Windows darf ein Laufwerk entfernen, das ein Panel zeigt. Gehen Änderungsmeldungen verloren, wird der Ordner neu gelesen | Das offene Panel hielt das Laufwerk fest | ja, noch ohne Zweig |
+| 2.3.102 | Symbolansicht | Namen haben höchstens zwei Zeilen | Eine dritte Zeile ließ sich nicht anklicken | ja, noch ohne Zweig |
+| 2.3.102 | Sortieren | Der Speicherort für sortierte Dateien ist wählbar | Der feste Ordner wird von OneDrive nicht gesichert | ja, noch ohne Zweig |
+| 2.3.102 | Bildschirme | Panels haben für jede Monitor-Anordnung eigene Plätze | Nach dem Abdocken und Andocken lagen sie woanders | ja, noch ohne Zweig |
+| 2.3.102 | Backups | Die Gründe in der Backup-Liste sind übersetzt | Sie blieben englisch | ja, noch ohne Zweig |
+| 2.3.102 | Updates | Unter „Allgemein“ lässt sich eine andere veröffentlichte oder gesicherte Version installieren. Vor jedem Wechsel wird die laufende gesichert, die letzten drei bleiben | Zurück ging es nur von Hand | ja, noch ohne Zweig |
+| 2.3.102 | Updates | Endet eine neue Version beim ersten Start mit einem Fehler, kommen die vorige und ihre Einstellungen zurück | Das Original bemerkt nur, wenn sich die Datei gar nicht starten lässt | ja, noch ohne Zweig |
+| 2.3.102 | Bedienung | Das Hauptfenster öffnet passend zur Skalierung und nie größer als der freie Bildschirm | Auf kleinen Bildschirmen lag der untere Rand unter der Taskleiste | ja, noch ohne Zweig |
+| 2.3.102 | Darstellung | Texte bleiben lesbar, wenn man von Glas auf deckend wechselt, und Bildlaufleisten passen zu hellen Farben | Auf hellen Panels verschwanden die Dateinamen | ja, noch ohne Zweig |
+| 2.3.102 | Hilfe und Impressum | Eigene Seite mit Anleitung (auch mit F1), Version, Herausgeber, Original, Lizenz und Unterstützung | Es stand nirgends im Programm, von wem es ist | nur zum Teil, Links und Namen gehören zu dieser Fassung |
+| 2.3.102 | Fehler melden | Öffnet ein vorbereitetes Formular bei GitHub, nur mit Programm- und Windows-Version. Meldungen gehen an diese Fassung | Es gab keinen Weg aus dem Programm heraus | nur zum Teil, Links gehören zu dieser Fassung |
 
 Alles andere wird bedient wie im Original.
 
@@ -71,4 +78,4 @@ Alles andere wird bedient wie im Original.
 
 ---
 
-**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. Since 2.3.101 it leads new users to their first panel, offers an optional assistant, sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. Everything else works as before. Both editions share the same settings.
+**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. Since 2.3.101 it leads new users to their first panel, offers an optional assistant, sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. Since 2.3.102 it can go back to an earlier version, stores sorted files where you choose, keeps panel positions for each monitor setup, and has a help page with problem reports. Everything else works as before. Both editions share the same settings.
