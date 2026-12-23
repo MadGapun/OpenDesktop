@@ -1,6 +1,8 @@
 use serde_json::Value;
 use std::{cell::RefCell, collections::HashMap, path::Path, sync::OnceLock};
 
+mod guides;
+
 fn bundled() -> &'static Value {
     static BUNDLED: OnceLock<Value> = OnceLock::new();
     BUNDLED.get_or_init(|| {
@@ -921,10 +923,13 @@ pub fn configure(code: &str, directory: &Path) {
             ("Go to overview", "Zur Übersicht", "Uz pārskatu"),
             ("Show introduction", "Einführung anzeigen", "Rādīt ievadu"),
             ("Ctrl", "Strg", "Ctrl"),
-        ] {
+        ]
+        .iter()
+        .chain(guides::TEXTS)
+        {
             phrases.insert(
-                source.into(),
-                if code == "de" { german } else { latvian }.into(),
+                (*source).into(),
+                (*if code == "de" { german } else { latvian }).into(),
             );
         }
     }
@@ -949,6 +954,14 @@ fn use_edition_name(phrases: &mut HashMap<String, String>) {
             *target = target.replace("DesktopPlus", crate::APP_NAME);
         }
     }
+}
+/// Whether the selected language has its own text for an English source.
+#[cfg(test)]
+pub fn known(source: &str) -> bool {
+    CURRENT.with(|current| {
+        let current = current.borrow();
+        current.contains_key(source) || !current.contains_key("What can I help you with?")
+    })
 }
 pub fn text(source: &str) -> String {
     let (label, shortcut) = source

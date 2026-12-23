@@ -50,13 +50,13 @@ impl App {
             && self.settings.layouts.is_empty()
             && self.settings.extra.get(FINISHED) != Some(&serde_json::Value::Bool(true))
     }
-    fn introduction_finished(&mut self) {
+    pub(super) fn introduction_finished(&mut self) {
         self.settings
             .extra
             .insert(FINISHED.into(), serde_json::Value::Bool(true));
     }
     pub(super) fn open_introduction(&mut self) -> Result<(), String> {
-        self.leave_introduction();
+        self.leave_guides();
         introduction::embed(
             self.main,
             introduction::places(),
@@ -66,8 +66,13 @@ impl App {
         dashboard::select(self.main, INTRODUCTION);
         Ok(())
     }
+    /// The introduction and the assistant end when another page opens.
+    pub(super) fn leave_guides(&mut self) {
+        self.leave_introduction();
+        self.leave_assistant();
+    }
     /// Removes the page and puts the tried panel back on the desktop level.
-    pub(super) fn leave_introduction(&mut self) {
+    fn leave_introduction(&mut self) {
         let page = introduction::page(self.main);
         if page.is_null() {
             return;
@@ -146,6 +151,7 @@ impl App {
                 self.open_introduction()?;
                 introduction::focus(introduction::page(self.main));
             }
+            Action::Assistant => self.open_assistant(Some(assistant_flows::Flow::Setup))?,
             Action::Startup(enabled) => {
                 if let Err(error) = shell::startup(enabled) {
                     introduction::set_startup(page, !enabled);

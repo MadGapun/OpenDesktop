@@ -95,7 +95,7 @@ impl Draft {
     }
 }
 
-pub(super) const PALETTES: &[(&str, [&str; 5])] = &[
+pub(in crate::ui) const PALETTES: &[(&str, [&str; 5])] = &[
     (
         "Midnight",
         ["#11151F", "#1B2231", "#EFF2FA", "#9CA9BD", "#A5B4FC"],

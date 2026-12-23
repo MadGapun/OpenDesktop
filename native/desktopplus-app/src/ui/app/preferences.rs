@@ -41,7 +41,7 @@ impl App {
         }
         Ok(())
     }
-    fn save_design(&mut self, draft: Settings) {
+    pub(super) fn save_design(&mut self, draft: Settings) {
         self.settings.appearance = draft.appearance;
         for panel in &mut self.settings.windows {
             if let Some(updated) = draft.windows.iter().find(|p| p.panel_id == panel.panel_id) {
@@ -59,7 +59,7 @@ impl App {
     }
 
     pub(super) fn open_preference(&mut self, command: u16) -> Result<(), String> {
-        self.leave_introduction();
+        self.leave_guides();
         if command == AUTO_SORT {
             let page = control(self.main, dashboard::form_id(AUTO_SORT));
             if page.is_null() {
@@ -119,6 +119,7 @@ impl App {
                             Input::Action("Import language JSON…".into(), IMPORT_LANGUAGE),
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
                             Input::Action("Show introduction".into(), INTRODUCTION),
+                            Input::Action("Open assistant".into(), ASSISTANT),
                             Input::Action("Project / help".into(), HELP),
                             Input::Action("Exit DesktopPlus".into(), EXIT),
                         ],

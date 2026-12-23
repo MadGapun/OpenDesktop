@@ -21,6 +21,7 @@ pub const NAVIGATION: &[(u16, &str)] = &[
     (GENERAL, "General"),
     (THEMES, "Appearance"),
     (SHORTCUTS, "Keyboard shortcuts"),
+    (ASSISTANT, "Assistant"),
 ];
 pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS];
 pub fn create(hwnd: HWND) {
@@ -143,7 +144,7 @@ pub fn select(hwnd: HWND, command: u16) {
             );
         }
     }
-    for page in PREFERENCES.iter().chain(&[INTRODUCTION]) {
+    for page in PREFERENCES.iter().chain(&[INTRODUCTION, ASSISTANT]) {
         unsafe {
             ShowWindow(
                 control(hwnd, form_id(*page)),
@@ -197,7 +198,7 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
             40,
         );
     }
-    for command in PREFERENCES.iter().chain(&[INTRODUCTION]) {
+    for command in PREFERENCES.iter().chain(&[INTRODUCTION, ASSISTANT]) {
         move_control(
             hwnd,
             form_id(*command),
@@ -380,6 +381,7 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
         GENERAL => "\u{e946}",
         THEMES => "\u{e790}",
         SHORTCUTS => "\u{e765}",
+        ASSISTANT => "\u{e897}",
         NEW_FOLDER => "\u{e8b7}",
         NEW_LIST => "\u{e718}",
         TOGGLE => "\u{e890}",

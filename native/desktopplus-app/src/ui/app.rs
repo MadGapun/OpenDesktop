@@ -1,4 +1,5 @@
 use super::*;
+mod assistant_flows;
 mod behavior;
 mod files;
 mod first_panel;
@@ -1473,6 +1474,7 @@ impl App {
     }
     fn event(&mut self, event: Event) -> Result<(), String> {
         match event {
+            Event::Assistant(action) => self.assistant_action(action)?,
             Event::Introduction(action) => self.introduction_action(action)?,
             Event::SortRules(action) => self.sort_rule_action(action)?,
             Event::PreferenceSaved(command, answer) => self.save_preference(command, answer)?,
@@ -2090,9 +2092,10 @@ impl App {
                 }
             }
             OVERVIEW => {
-                self.leave_introduction();
+                self.leave_guides();
                 dashboard::select(self.main, OVERVIEW);
             }
+            ASSISTANT => self.open_assistant(None)?,
             INTRODUCTION => {
                 self.open_introduction()?;
                 introduction::focus(introduction::page(self.main));
@@ -2604,6 +2607,7 @@ impl App {
             }
         }
         introduction::refresh(introduction::page(self.main));
+        self.refresh_assistant();
         for hwnd in self.windows.keys() {
             for (id, caption) in [
                 (UP, "Parent folder"),
@@ -2685,6 +2689,7 @@ impl App {
             }
         }
         introduction::restyle(introduction::page(self.main));
+        assistant::restyle(assistant::page(self.main));
         for hwnd in self.windows.keys() {
             if let Some(index) = self.panel_index(*hwnd) {
                 VIEWS.with(|views| {
@@ -2716,35 +2721,41 @@ impl App {
                     "Save layout",
                     vec![Field::Text("Layout name".into(), "My layout".into())],
                 ) {
-                    self.capture_geometry();
-                    let layout = Layout {
-                        name: values[0].clone(),
-                        panels: self.settings.windows.clone(),
-                        appearance: self.settings.appearance.clone(),
-                        ..Layout::default()
-                    };
-                    if let Some(existing) = self
-                        .settings
-                        .layouts
-                        .iter_mut()
-                        .find(|layout| layout.name.eq_ignore_ascii_case(&values[0]))
-                    {
-                        *existing = layout;
-                    } else {
-                        self.settings.layouts.push(layout);
-                    }
-                    self.changed();
+                    self.save_layout(values[0].clone());
                 }
             } else if let Some(layout) =
                 self.settings.layouts.get((choice - 1000) as usize).cloned()
             {
-                self.backup("Before applying layout")?;
-                self.settings.windows = layout.panels;
-                self.settings.appearance = layout.appearance;
-                self.reopen()?;
+                self.apply_layout(layout)?;
             }
         }
         Ok(())
+    }
+    fn save_layout(&mut self, name: String) {
+        self.capture_geometry();
+        let layout = Layout {
+            name,
+            panels: self.settings.windows.clone(),
+            appearance: self.settings.appearance.clone(),
+            ..Layout::default()
+        };
+        if let Some(existing) = self
+            .settings
+            .layouts
+            .iter_mut()
+            .find(|existing| existing.name.eq_ignore_ascii_case(&layout.name))
+        {
+            *existing = layout;
+        } else {
+            self.settings.layouts.push(layout);
+        }
+        self.changed();
+    }
+    fn apply_layout(&mut self, layout: Layout) -> Result<(), String> {
+        self.backup("Before applying layout")?;
+        self.settings.windows = layout.panels;
+        self.settings.appearance = layout.appearance;
+        self.reopen()
     }
     fn reopen(&mut self) -> Result<(), String> {
         for (hwnd, window) in self.windows.drain() {
@@ -2764,9 +2775,9 @@ impl App {
         self.apply_theme();
         self.relabel();
         if page == INTRODUCTION {
-            self.leave_introduction();
+            self.leave_guides();
             dashboard::select(self.main, OVERVIEW);
-        } else if page != OVERVIEW {
+        } else if !matches!(page, OVERVIEW | ASSISTANT) {
             self.open_preference(page)?;
         }
         for panel in self.settings.windows.clone() {

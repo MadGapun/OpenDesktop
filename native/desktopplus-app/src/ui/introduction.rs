@@ -7,6 +7,7 @@ const NEXT: u16 = 502;
 const ANOTHER: u16 = 503;
 const FINISH: u16 = 504;
 const STARTUP: u16 = 505;
+const ASSISTANT_SETUP: u16 = 506;
 const PLACES: u16 = 510;
 const NOTE: i32 = 520;
 const FIRST_ROW: i32 = 521;
@@ -44,6 +45,7 @@ pub const TEXTS: &[&str] = &[
     STARTUP_LABEL,
     STARTUP_HINT,
     "Skip",
+    SETUP,
     "Choose another folder",
     "Next",
     "Add another panel",
@@ -67,6 +69,7 @@ const REAL: &str = "It is the real folder";
 const REAL_HINT: &str = "Double-click opens a file. If you delete a file here, it is also gone from the folder and lies in the Recycle Bin.";
 const FIND: &str = "Finding everything again";
 const FIND_HINT: &str = "Hold {shortcut} to bring your panels in front of other windows. The program itself is next to the clock.";
+const SETUP: &str = "Set up with the assistant";
 const STARTUP_LABEL: &str = "Start with Windows";
 const STARTUP_HINT: &str = "Your panels are then there right after you switch on.";
 
@@ -86,6 +89,7 @@ pub enum Action {
     Another,
     Finish,
     Startup(bool),
+    Assistant,
 }
 pub struct Place {
     pub caption: &'static str,
@@ -210,7 +214,7 @@ pub fn embed(
             button(hwnd, "", id);
         }
         styled::check(hwnd, STARTUP_LABEL, STARTUP as i32, startup);
-        for id in [SKIP, BACK, ANOTHER, NEXT, FINISH] {
+        for id in [SKIP, BACK, ANOTHER, ASSISTANT_SETUP, NEXT, FINISH] {
             button(hwnd, "", id);
         }
         refresh(hwnd);
@@ -336,6 +340,7 @@ pub fn refresh(hwnd: HWND) {
         let name = state.trial.as_ref().map_or("", |trial| trial.name.as_str());
         let mut texts: Vec<(i32, String)> = vec![
             (SKIP as i32, tr("Skip")),
+            (ASSISTANT_SETUP as i32, tr(SETUP)),
             (BACK as i32, tr("Choose another folder")),
             (NEXT as i32, tr("Next")),
             (ANOTHER as i32, tr("Add another panel")),
@@ -390,6 +395,7 @@ pub fn refresh(hwnd: HWND) {
         (NOTE, step != Step::Try),
         (STARTUP as i32, step == Step::Done),
         (SKIP as i32, step == Step::Choose),
+        (ASSISTANT_SETUP as i32, step == Step::Choose),
         (BACK as i32, step == Step::Try),
         (NEXT as i32, step == Step::Try),
         (ANOTHER as i32, step == Step::Done),
@@ -458,6 +464,15 @@ fn layout(hwnd: HWND) {
     for id in [SKIP, BACK, ANOTHER] {
         move_control(hwnd, id as i32, 24, footer, 230, 38);
     }
+    let wide = 250.min(body - 240);
+    move_control(
+        hwnd,
+        ASSISTANT_SETUP as i32,
+        width - 24 - wide,
+        footer,
+        wide,
+        38,
+    );
     for id in [NEXT, FINISH] {
         move_control(hwnd, id as i32, width - 204, footer, 180, 38);
     }
@@ -500,111 +515,6 @@ fn paint_steps(hwnd: HWND, dc: HDC, bounds: RECT) {
     });
 }
 
-/// A title with an explanation beside an icon. Buttons and plain rows share it.
-fn paint_card(hwnd: HWND, dc: HDC, bounds: RECT, icon: &str, state: (bool, bool, bool)) {
-    let (hot, pressed, filled) = state;
-    let page = unsafe { GetParent(hwnd) };
-    let caption = text(hwnd);
-    let (title, body) = caption.split_once('\n').unwrap_or((&caption, ""));
-    let s = |value| chrome::scale(page, value);
-    with_palette(page, |p| {
-        chrome::fill(dc, &bounds, p.background);
-        let mut area = bounds;
-        unsafe {
-            InflateRect(&mut area, -1, -1);
-        }
-        let surface = if pressed {
-            p.selected
-        } else if hot {
-            p.hover
-        } else {
-            p.surface
-        };
-        chrome::rounded(
-            dc,
-            &area,
-            s(16),
-            surface,
-            if hot || chrome::keyboard_focus(hwnd) {
-                p.accent
-            } else {
-                p.border
-            },
-        );
-        let middle = (area.top + area.bottom) / 2;
-        let badge = RECT {
-            left: area.left + s(14),
-            top: middle - s(20),
-            right: area.left + s(54),
-            bottom: middle + s(20),
-        };
-        let fill = if filled { p.accent } else { p.selected };
-        chrome::rounded(dc, &badge, s(12), fill, fill);
-        chrome::label(
-            dc,
-            icon,
-            badge,
-            chrome::font(page, 3),
-            if filled { p.background } else { p.accent },
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-        );
-        let left = area.left + s(68);
-        let right = area.right - s(12);
-        // Center the title together with its one or two lines of explanation.
-        let wrap = area.bottom - area.top > s(76) && right - left > s(400);
-        let line = s(24);
-        let mut needed = RECT {
-            right: right - left,
-            ..RECT::default()
-        };
-        if wrap {
-            unsafe {
-                let old = SelectObject(dc, chrome::font(page, 0));
-                DrawTextW(
-                    dc,
-                    wide(body).as_ptr(),
-                    -1,
-                    &mut needed,
-                    DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX,
-                );
-                SelectObject(dc, old);
-            }
-        }
-        let height = line + needed.bottom.max(line);
-        let top = (middle - height / 2).max(area.top + s(4));
-        chrome::label(
-            dc,
-            title,
-            RECT {
-                left,
-                top,
-                right,
-                bottom: top + line,
-            },
-            chrome::font(page, 1),
-            p.text,
-            DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-        chrome::label(
-            dc,
-            body,
-            RECT {
-                left,
-                top: top + line + s(1),
-                right,
-                bottom: area.bottom - s(2),
-            },
-            chrome::font(page, 0),
-            p.muted,
-            if wrap {
-                DT_WORDBREAK
-            } else {
-                DT_SINGLELINE | DT_END_ELLIPSIS
-            },
-        );
-    });
-}
-
 unsafe extern "system" fn text_proc(
     hwnd: HWND,
     message: u32,
@@ -624,17 +534,7 @@ unsafe extern "system" fn text_proc(
         (message == WM_PRINTCLIENT).then_some(w as HDC),
         |dc, bounds| {
             if matches!(id, SUBTITLE | NOTE) || pointer.is_null() {
-                with_palette(page, |p| {
-                    chrome::fill(dc, &bounds, p.background);
-                    chrome::label(
-                        dc,
-                        &text(hwnd),
-                        bounds,
-                        chrome::font(page, 0),
-                        p.muted,
-                        DT_WORDBREAK,
-                    );
-                });
+                guide::paint_text(hwnd, dc, bounds);
                 return;
             }
             let state = unsafe { &*pointer };
@@ -651,7 +551,16 @@ unsafe extern "system" fn text_proc(
                 (_, true) => "\u{e8b7}",
                 (_, false) => "\u{e721}",
             };
-            paint_card(hwnd, dc, bounds, icon, (false, false, done));
+            guide::paint_card(
+                hwnd,
+                dc,
+                bounds,
+                &guide::Card {
+                    icon,
+                    done,
+                    ..guide::Card::default()
+                },
+            );
         },
     );
     0
@@ -660,58 +569,24 @@ unsafe extern "system" fn text_proc(
 fn draw_button(draw: &DRAWITEMSTRUCT) {
     let hwnd = unsafe { GetParent(draw.hwndItem) };
     let id = draw.CtlID as u16;
-    let hot = chrome::is_hot(draw.hwndItem);
-    let pressed = draw.itemState & ODS_SELECTED != 0;
     if id >= PLACES {
         let icon = unsafe { &(*state(hwnd)).places }
             .get((id - PLACES) as usize)
             .map_or("\u{e838}", |place| place.icon);
-        paint_card(
+        guide::paint_card(
             draw.hwndItem,
             draw.hDC,
             draw.rcItem,
-            icon,
-            (hot, pressed, false),
+            &guide::Card {
+                icon,
+                hot: chrome::is_hot(draw.hwndItem),
+                pressed: draw.itemState & ODS_SELECTED != 0,
+                ..guide::Card::default()
+            },
         );
         return;
     }
-    let primary = matches!(id, NEXT | FINISH);
-    with_palette(hwnd, |p| {
-        chrome::fill(draw.hDC, &draw.rcItem, p.background);
-        let mut area = draw.rcItem;
-        unsafe {
-            InflateRect(&mut area, -1, -1);
-        }
-        let background = match (primary, pressed, hot) {
-            (true, true, _) => blend(p.accent, p.background, 30),
-            (true, _, true) => blend(p.accent, p.text, 15),
-            (true, ..) => p.accent,
-            (_, true, _) => p.selected,
-            (_, _, true) => p.hover,
-            _ => p.surface,
-        };
-        chrome::rounded(
-            draw.hDC,
-            &area,
-            chrome::scale(hwnd, 12),
-            background,
-            if chrome::keyboard_focus(draw.hwndItem) {
-                p.text
-            } else if primary {
-                background
-            } else {
-                p.border
-            },
-        );
-        chrome::label(
-            draw.hDC,
-            &text(draw.hwndItem),
-            area,
-            chrome::font(hwnd, usize::from(primary)),
-            if primary { p.background } else { p.text },
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-    });
+    guide::footer_button(draw, matches!(id, NEXT | FINISH));
 }
 
 fn action(hwnd: HWND, id: u16) -> Option<Action> {
@@ -721,6 +596,7 @@ fn action(hwnd: HWND, id: u16) -> Option<Action> {
         NEXT => Action::Next,
         ANOTHER => Action::Another,
         FINISH => Action::Finish,
+        ASSISTANT_SETUP => Action::Assistant,
         STARTUP => Action::Startup(unsafe {
             SendMessageW(control(hwnd, STARTUP as i32), BM_GETCHECK, 0, 0) != 0
         }),
@@ -769,14 +645,9 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
         WM_COMMAND if (w >> 16) as u32 == BN_CLICKED => {
             let mut id = w as u16;
             if id == IDOK as u16 {
-                // Enter activates the focused control.
-                let focused = unsafe { GetFocus() };
-                if unsafe { IsChild(hwnd, focused) } == 0 {
-                    return 0;
-                }
-                id = unsafe { GetDlgCtrlID(focused) } as u16;
-                if id == STARTUP {
-                    return 0;
+                match guide::focused_button(hwnd) {
+                    Some(focused) if focused != STARTUP => id = focused,
+                    _ => return 0,
                 }
             }
             if let Some(action) = action(hwnd, id) {

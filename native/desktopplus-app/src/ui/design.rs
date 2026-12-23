@@ -9,6 +9,7 @@ mod preview;
 #[cfg(test)]
 mod tests;
 use draft::Draft;
+pub(super) use draft::PALETTES;
 
 const PROPERTY: &[u16] = &[68, 80, 68, 101, 115, 105, 103, 110, 0];
 const BODY: i32 = 801;
