@@ -6,6 +6,7 @@ mod index;
 mod locale;
 mod metadata;
 mod model;
+mod settle;
 mod shell;
 mod sort;
 mod startup;

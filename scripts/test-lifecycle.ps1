@@ -217,7 +217,8 @@ switch ($Suite) {
             Start-Sleep -Seconds 2
             $path = Join-Path $desktop "Neu $number.txt"
             New-Sample $path
-            Wait-For { -not (Test-Path -LiteralPath $path) } "automatic sorting of new file $number" 30
+            if ($number -eq 1) { Start-Sleep -Seconds 15; Check (Test-Path -LiteralPath $path) "automatic sorting leaves a new file alone at first" }
+            Wait-For { -not (Test-Path -LiteralPath $path) } "automatic sorting of new file $number" 60
         }
         Check $true "automatic sorting: seven new files were sorted one after another"
         Stop-App $app

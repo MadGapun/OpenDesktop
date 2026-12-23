@@ -62,6 +62,7 @@ struct App {
     started: Instant,
     sorting: bool,
     smoke_errors: Vec<String>,
+    settling: crate::settle::Settling,
 }
 
 fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
@@ -323,6 +324,7 @@ pub fn run(
             started: Instant::now(),
             sorting: false,
             smoke_errors: Vec::new(),
+            settling: Default::default(),
         };
         for panel in app.settings.windows.clone() {
             app.open_panel(&panel)?;
@@ -1271,15 +1273,18 @@ impl App {
                     }
                 }
                 Output::Changed(paths) => {
-                    if self.settings.desktop_auto_sort.auto_sort_enabled
-                        && !self.sorting
-                        && self.smoke.is_none()
-                        && paths
-                            .iter()
-                            .any(|(path, _)| path.parent() == Some(shell::desktop().as_path()))
-                    {
-                        unsafe {
-                            SetTimer(self.main, SORT_TIMER, 2000, None);
+                    if self.settings.desktop_auto_sort.auto_sort_enabled && self.smoke.is_none() {
+                        let desktop = shell::desktop();
+                        let now = Instant::now();
+                        let mut found = false;
+                        for (path, _) in &paths {
+                            // Removed items include those that sorting has just moved.
+                            found |= path.starts_with(&desktop)
+                                && path.symlink_metadata().is_ok()
+                                && self.settling.note(&desktop, path, now);
+                        }
+                        if found {
+                            self.wait_for_settling();
                         }
                     }
                     let refresh: Vec<_> = self
@@ -1777,7 +1782,15 @@ impl App {
                     KillTimer(self.main, SORT_TIMER);
                 }
                 if self.settings.desktop_auto_sort.auto_sort_enabled {
-                    self.sort_desktop()?;
+                    if self.sorting {
+                        unsafe {
+                            SetTimer(self.main, SORT_TIMER, 2000, None);
+                        }
+                    } else {
+                        let waiting = self.settling.waiting(Instant::now());
+                        self.wait_for_settling();
+                        self.sort_except(waiting)?;
+                    }
                 }
             }
             Event::Timer(UPDATE_TIMER) => {
@@ -2933,7 +2946,19 @@ impl App {
         }
         Ok(())
     }
+    fn wait_for_settling(&self) {
+        if let Some(wait) = self.settling.next(Instant::now()) {
+            unsafe {
+                // Items often appear in groups, which are then sorted together.
+                SetTimer(self.main, SORT_TIMER, wait.as_millis() as u32 + 2000, None);
+            }
+        }
+    }
     fn sort_desktop(&mut self) -> Result<(), String> {
+        self.sort_except(HashSet::new())
+    }
+    /// Leaves the items named in `waiting` on the desktop for now.
+    fn sort_except(&mut self, waiting: HashSet<std::ffi::OsString>) -> Result<(), String> {
         if self.sorting {
             return Ok(());
         }
@@ -2949,6 +2974,7 @@ impl App {
                 roots: vec![shell::desktop()],
                 storage: crate::config::local_data().join("AutoSortStorage"),
                 backups: self.store.data.join("Backups"),
+                waiting,
             })
             .map_err(|e| e.to_string());
         if result.is_err() {

@@ -97,6 +97,8 @@ pub enum Job {
         roots: Vec<PathBuf>,
         storage: PathBuf,
         backups: PathBuf,
+        /// Names of desktop items to leave alone.
+        waiting: HashSet<std::ffi::OsString>,
     },
     Metadata {
         generation: u64,
@@ -335,9 +337,10 @@ impl Worker {
                             roots,
                             storage,
                             backups,
+                            waiting,
                         }) => {
                             worker.send(Output::Sorted(crate::sort::run(
-                                &settings, &roots, &storage, &backups,
+                                &settings, &roots, &storage, &backups, &waiting,
                             )));
                         }
                         Ok(Job::Metadata {

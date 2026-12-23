@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic sorting leaves a new item alone until it has not changed for 30 seconds. It could disappear while its name was being typed. (#57)
+
+### Fixed
+
 ## [2.3.101] - 2026-12-23
 
 New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.

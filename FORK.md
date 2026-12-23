@@ -41,6 +41,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.101 | Dateibefehle | Warnung vor endgültigem Löschen ohne Papierkorb, keine von Windows reservierten Ordnernamen | Vorsorge | ja, noch ohne Zweig |
 | 2.3.101 | Suche | Eine Suche mit Text bleibt offen, bis man sie schließt | Die Treffer verschwanden auf dem Weg dorthin | ja, noch ohne Zweig |
 | 2.3.101 | Bedienung | Fehlende Übersetzungen, Datum und Uhrzeit bei Backups, Layouts löschen, „Strg“ und „Umschalt“ in Tastenkürzeln | Beim Schreiben der Anleitungen gefunden | ja, noch ohne Zweig |
+| nächste | Sortieren | Automatisches Sortieren wartet, bis sich ein neues Element 30 Sekunden nicht verändert hat | Es verschwand, während man noch den Namen tippte | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 

@@ -5,6 +5,7 @@ use crate::{
 };
 use std::{
     collections::{HashMap, HashSet},
+    ffi::OsString,
     fs,
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
@@ -28,6 +29,7 @@ pub fn run(
     roots: &[PathBuf],
     storage: &Path,
     backups: &Path,
+    waiting: &HashSet<OsString>,
 ) -> Result<Report, String> {
     let mut report = Report {
         moved: 0,
@@ -143,6 +145,9 @@ pub fn run(
         for entry in entries {
             let path = entry.path();
             let name = entry.file_name();
+            if waiting.contains(&name) {
+                continue;
+            }
             if matches!(
                 name.to_string_lossy().to_ascii_lowercase().as_str(),
                 "desktop.ini" | "thumbs.db" | "desktopplus organized"
@@ -504,6 +509,7 @@ mod tests {
             std::slice::from_ref(&desktop),
             &storage,
             &backups,
+            &HashSet::new(),
         )
         .unwrap();
         assert_eq!(report.moved, 1);
@@ -600,6 +606,7 @@ mod tests {
             std::slice::from_ref(&desktop),
             &storage,
             &backups,
+            &HashSet::new(),
         )
         .unwrap();
         assert_eq!(report.moved, 1);
@@ -634,11 +641,15 @@ mod tests {
             }
         }
         fn sort(&self) -> Report {
+            self.sort_except(&[])
+        }
+        fn sort_except(&self, waiting: &[&str]) -> Report {
             run(
                 &self.settings,
                 std::slice::from_ref(&self.desktop),
                 &self.root.join("storage"),
                 &self.root.join("backups"),
+                &waiting.iter().map(OsString::from).collect(),
             )
             .unwrap()
         }
@@ -647,6 +658,17 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
         }
+    }
+    #[test]
+    fn items_in_use_wait_for_a_later_sort() {
+        let desk = Desk::new();
+        for name in ["old.pdf", "new.pdf"] {
+            fs::write(desk.desktop.join(name), name).unwrap();
+        }
+        assert_eq!(desk.sort_except(&["new.pdf"]).moved, 1);
+        assert!(desk.desktop.join("new.pdf").exists());
+        assert!(!desk.desktop.join("old.pdf").exists());
+        assert_eq!(desk.sort().moved, 1);
     }
     #[test]
     fn folders_shown_in_a_panel_stay_where_the_panel_expects_them() {

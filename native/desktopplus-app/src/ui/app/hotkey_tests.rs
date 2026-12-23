@@ -76,6 +76,7 @@ impl Windows {
             started: Instant::now(),
             sorting: false,
             smoke_errors: Vec::new(),
+            settling: Default::default(),
         };
         for (hwnd, is_hidden) in [(visible, false), (hidden, true)] {
             let mut panel = Panel {

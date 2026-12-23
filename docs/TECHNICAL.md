@@ -44,7 +44,7 @@ An existing settings file is optional. `--settings` also isolates the native cac
 - Recursive ranked search, reusable disk caches and filesystem change notifications.
 - Windows open/reveal/properties/context menus, clipboard copy/cut/paste, rename, folder creation and Recycle Bin operations.
 - File drag out to Explorer; incoming file drops copy by default, Shift moves, Ctrl+Shift creates shortcuts. Pinned-list drops add references.
-- Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
+- Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. Automatic sorting waits until a new item has not changed for 30 seconds. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
 - Saved layouts, appearance colors and font, tray controls, configurable global shortcuts and startup registration.
 - English, German and Latvian resources, plus custom language JSON import.
 - Restore points and import of legacy ZIP backups, including recovery before uninstall.
