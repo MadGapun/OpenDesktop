@@ -1579,6 +1579,16 @@ pub(super) fn paint_icon_list(parent: HWND, print: Option<HDC>) {
         }
     });
 }
+/// Where the name of an icon is drawn within its cell.
+pub(super) fn icon_label(hwnd: HWND, cell: &RECT, width: i32) -> RECT {
+    let padding = content_scale(hwnd, 5);
+    RECT {
+        left: cell.left + padding,
+        right: cell.left + width - padding,
+        top: cell.top + padding + images::spec(hwnd).edge + content_scale(hwnd, 6),
+        bottom: cell.bottom - padding,
+    }
+}
 fn draw_icon_grid(hwnd: HWND, dc: HDC) {
     let list = control(hwnd, LIST);
     let rows = VIEWS
@@ -1616,7 +1626,6 @@ fn draw_icon_grid(hwnd: HWND, dc: HDC) {
         let end = (start + visible_rows.max(1) as usize * columns).min(rows.len());
         let spec = images::spec(hwnd);
         let padding = content_scale(hwnd, 5);
-        let label_gap = content_scale(hwnd, 6);
         let label_font = font(hwnd, 5);
         let hot_item = GetPropW(list, wide("DPRowHot").as_ptr()) as usize;
         with_palette(hwnd, |p| {
@@ -1667,12 +1676,7 @@ fn draw_icon_grid(hwnd: HWND, dc: HDC) {
                 }
                 let top = rect.top + padding;
                 images::paint(hwnd, row, dc, rect.left + (width - spec.edge) / 2, top);
-                let label_rect = RECT {
-                    left: rect.left + padding,
-                    right: rect.right - padding,
-                    top: top + spec.edge + label_gap,
-                    bottom: rect.bottom - padding,
-                };
+                let label_rect = icon_label(hwnd, &rect, width);
                 label(
                     dc,
                     &String::from_utf16_lossy(&row.name),

@@ -35,6 +35,9 @@ pub struct Row {
 impl Row {
     pub fn read(path: PathBuf, extensions: bool) -> Option<Self> {
         let metadata = path.symlink_metadata().ok()?;
+        Some(Self::new(path, &metadata, extensions))
+    }
+    fn new(path: PathBuf, metadata: &fs::Metadata, extensions: bool) -> Self {
         let name = if extensions || metadata.is_dir() {
             path.file_name().unwrap_or(path.as_os_str())
         } else {
@@ -50,7 +53,7 @@ impl Row {
                 .filter(|ext| !ext.is_empty())
                 .unwrap_or_else(|| "File".into())
         };
-        Some(Self {
+        Self {
             name: name.encode_wide().collect(),
             kind: kind.encode_utf16().collect(),
             directory: metadata.is_dir(),
@@ -60,7 +63,7 @@ impl Row {
             hidden: metadata.file_attributes() & 2 != 0,
             parent_navigation: false,
             path,
-        })
+        }
     }
     pub fn photo(&self) -> bool {
         self.path.extension().is_some_and(|extension| {
@@ -646,6 +649,7 @@ impl Engine {
         }
         let root = Path::new(&tab.folder_path);
         let mut preparing = false;
+        let mut entries = Vec::new();
         let paths: Result<Vec<PathBuf>, String> = if tab.pinned() {
             Ok(tab.pinned_items.iter().map(PathBuf::from).collect())
         } else if query.chars().count() >= 2 {
@@ -666,11 +670,9 @@ impl Engine {
                     }
                     format!("Cannot open {}: {e}", root.display())
                 })
-                .map(|entries| {
-                    entries
-                        .filter_map(Result::ok)
-                        .map(|entry| entry.path())
-                        .collect()
+                .map(|found| {
+                    entries = found.filter_map(Result::ok).collect();
+                    Vec::new()
                 })
         };
         let paths = match paths {
@@ -678,12 +680,22 @@ impl Engine {
             Err(error) => return (Vec::new(), preparing, Some(error)),
         };
         let needle = query.to_lowercase();
-        let mut rows = Vec::with_capacity(paths.len());
-        for path in paths {
+        let mut rows = Vec::with_capacity(paths.len() + entries.len());
+        let extensions = tab.show_file_extensions;
+        // Windows already delivers the details with the folder. Asking for every
+        // file again takes most of the time in large folders.
+        let read = paths
+            .into_iter()
+            .map(|path| Row::read(path, extensions))
+            .chain(entries.into_iter().map(|entry| {
+                let metadata = entry.metadata().ok()?;
+                Some(Row::new(entry.path(), &metadata, extensions))
+            }));
+        for row in read {
             if cancelled() {
                 return (Vec::new(), preparing, None);
             }
-            if let Some(row) = Row::read(path, tab.show_file_extensions) {
+            if let Some(row) = row {
                 if !tab.show_hidden && row.hidden {
                     continue;
                 }
@@ -982,6 +994,64 @@ mod tests {
         assert!(rows.is_some(), "the panel waited for the copy");
         assert!(done.is_some());
         assert_eq!(copied.load(Ordering::Relaxed), 2);
+    }
+    #[test]
+    fn rows_of_a_folder_match_the_files() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        fs::create_dir_all(root.join("Folder.with dot")).unwrap();
+        fs::write(root.join("report.final.txt"), "12345").unwrap();
+        fs::write(root.join("README"), "").unwrap();
+        let (outputs, _results) = mpsc::channel();
+        let mut engine = Engine {
+            main: 0,
+            outputs,
+            directory: root.join("cache"),
+            indexes: HashMap::new(),
+            order: Vec::new(),
+            cursor: 0,
+            last_status: None,
+            missing: Missing::default(),
+        };
+        for extensions in [true, false] {
+            let tab = Tab {
+                show_file_extensions: extensions,
+                ..Tab::folder(&root)
+            };
+            let (rows, _, error) = engine.list(&tab, "", 0, false, || false);
+            assert!(error.is_none());
+            assert_eq!(rows.len(), 3);
+            for row in rows {
+                let expected = Row::read(row.path.clone(), extensions).unwrap();
+                assert_eq!(format!("{row:?}"), format!("{expected:?}"));
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    #[ignore = "measurement: cargo test --release listing_speed -- --ignored --nocapture"]
+    fn listing_speed() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        fs::create_dir_all(&root).unwrap();
+        let count = 10_000;
+        for number in 0..count {
+            fs::write(root.join(format!("file {number}.txt")), "").unwrap();
+        }
+        let paths = || fs::read_dir(&root).unwrap().filter_map(Result::ok);
+        for _ in 0..3 {
+            let start = Instant::now();
+            let single = paths().filter_map(|e| Row::read(e.path(), true)).count();
+            let before = start.elapsed();
+            let start = Instant::now();
+            let together = paths()
+                .filter_map(|e| Some(Row::new(e.path(), &e.metadata().ok()?, true)))
+                .count();
+            println!(
+                "{count} files: one by one {before:?}, with the folder {:?}",
+                start.elapsed()
+            );
+            assert_eq!((single, together), (count, count));
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn a_folder_that_appears_later_is_shown_and_watched() {

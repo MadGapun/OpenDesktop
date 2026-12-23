@@ -1125,3 +1125,93 @@ fn tab_switch_paints_complete_frames_without_reinterpreting_old_photos() {
         DeleteDC(dc);
     }
 }
+
+#[test]
+fn both_lines_of_a_name_select_the_icon() {
+    let panel = Panel::new();
+    panel.populate(&Tab {
+        folder_path: "C:\\icons".into(),
+        ..Tab::default()
+    });
+    VIEWS.with(|views| {
+        let mut views = views.borrow_mut();
+        let view = views.get_mut(&(panel.hwnd as usize)).unwrap();
+        let mut rows = view.rows.as_ref().clone();
+        rows[0].name = "Quarterly customers".encode_utf16().collect();
+        view.rows = Arc::new(rows);
+    });
+    let mut missed = Vec::new();
+    for zoom in [0.75, 1.0, 1.5, 2.0] {
+        VIEWS.with(|views| {
+            views
+                .borrow_mut()
+                .get_mut(&(panel.hwnd as usize))
+                .unwrap()
+                .zoom = zoom;
+        });
+        panel.mode("icons");
+        unsafe {
+            SendMessageW(panel.list, LVM_ENSUREVISIBLE, 0, 0);
+            let rect = |part: u32| {
+                let mut rect = RECT {
+                    left: part as i32,
+                    ..Default::default()
+                };
+                SendMessageW(
+                    panel.list,
+                    LVM_GETITEMRECT,
+                    0,
+                    &mut rect as *mut RECT as isize,
+                );
+                rect
+            };
+            let mut bounds = rect(LVIR_BOUNDS);
+            let (width, height) = images::cell(panel.hwnd);
+            bounds.bottom = bounds.top + height;
+            let label = chrome::icon_label(panel.hwnd, &bounds, width);
+            let mut text = label;
+            let dc = GetDC(panel.list);
+            let old = SelectObject(dc, chrome::font(panel.hwnd, 5) as _);
+            let name = wide("Quarterly customers");
+            DrawTextW(
+                dc,
+                name.as_ptr(),
+                -1,
+                &mut text,
+                DT_CENTER | DT_WORDBREAK | DT_CALCRECT,
+            );
+            SelectObject(dc, old);
+            ReleaseDC(panel.list, dc);
+            // Longer names end with an ellipsis at the bottom of the cell.
+            text.bottom = text.bottom.min(label.bottom);
+            let hit: Vec<_> = (label.top..text.bottom)
+                .filter(|y| {
+                    let mut hit = LVHITTESTINFO {
+                        pt: POINT {
+                            x: bounds.left + width / 2,
+                            y: *y,
+                        },
+                        ..std::mem::zeroed()
+                    };
+                    SendMessageW(panel.list, LVM_HITTEST, 0, &mut hit as *mut _ as isize) == 0
+                })
+                .collect();
+            let native = rect(LVIR_LABEL);
+            if hit.len() as i32 == text.bottom - label.top {
+                continue;
+            }
+            missed.push(format!(
+                "zoom {zoom}: name drawn from {} to {}, native label from {} to {}, hit from {:?} to {:?}, item from {} to {}",
+                label.top,
+                text.bottom,
+                native.top,
+                native.bottom,
+                hit.first(),
+                hit.last(),
+                bounds.top,
+                bounds.bottom,
+            ));
+        }
+    }
+    assert!(missed.is_empty(), "{missed:#?}");
+}
