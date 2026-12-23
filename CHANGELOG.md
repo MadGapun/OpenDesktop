@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Check file commands, tabs, saved layouts and updates from every earlier release before publishing. (#62)
+
 ## [2.3.101] - 2026-12-23
 
 New users are led to their first panel, an optional assistant explains and sets up every function, and sorting, restoring and copying are more reliable.

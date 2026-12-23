@@ -296,7 +296,7 @@ switch ($Suite) {
             $work = Join-Path ([IO.Path]::GetTempPath()) ("dp-" + [Guid]::NewGuid().ToString("N"))
             New-Item -ItemType Directory -Path $work | Out-Null
             Reset-Data
-            $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath $Executable -Destination $exe
+            $exe = Join-Path $work "DesktopPlus.exe"; Copy-Item -LiteralPath (Join-Path $release.FullName "DesktopPlus.exe") -Destination $exe
             $oldHash = (Get-FileHash -LiteralPath $exe).Hash
             Write-Settings @{ Language = "de"; CloseBehavior = "Exit"; AutoCheckUpdates = $true; Windows = @(@{ PanelTitle = "Bleibt"; FolderPath = $work; DefaultFolderPath = $work; Left = 50; Top = 60; Width = 400; Height = 300 }) }
             $app = Start-App $exe
