@@ -1583,14 +1583,25 @@ pub(super) fn paint_icon_list(parent: HWND, print: Option<HDC>) {
         }
     });
 }
-/// Where the name of an icon is drawn within its cell.
+/// Where the name of an icon is drawn within its cell: up to two lines.
 pub(super) fn icon_label(hwnd: HWND, cell: &RECT, width: i32) -> RECT {
     let padding = content_scale(hwnd, 5);
+    let top = cell.top + padding + images::spec(hwnd).edge + content_scale(hwnd, 6);
+    let mut metrics = TEXTMETRICW::default();
+    unsafe {
+        let dc = GetDC(hwnd);
+        let old = SelectObject(dc, font(hwnd, 5) as _);
+        GetTextMetricsW(dc, &mut metrics);
+        SelectObject(dc, old);
+        ReleaseDC(hwnd, dc);
+    }
+    let line = metrics.tmHeight + metrics.tmExternalLeading;
     RECT {
         left: cell.left + padding,
         right: cell.left + width - padding,
-        top: cell.top + padding + images::spec(hwnd).edge + content_scale(hwnd, 6),
-        bottom: cell.bottom - padding,
+        top,
+        // The native list only knows two lines. A third one could not be clicked.
+        bottom: (cell.bottom - padding).min(top + line * 5 / 2),
     }
 }
 fn draw_icon_grid(hwnd: HWND, dc: HDC) {
