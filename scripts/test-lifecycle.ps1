@@ -1059,7 +1059,6 @@ switch ($Suite) {
             }
         }
         Write-Host "  First clicks: $clicked, closed at once: $($closed.Count) $($closed -join '; ')"
-        Check ($clicked -ge 8 -and -not $closed.Count) "every list stays open at the first click"
 
         # The background color of the palettes Midnight and Daylight.
         function Has-Color([string]$Color) { foreach ($id in 1000..1040) { $field = [DPLife]::GetDlgItem((Body), $id); if ($field -ne [IntPtr]::Zero -and [DPLife]::Value($field) -eq $Color) { return $true } }; return $false }
@@ -1085,6 +1084,9 @@ switch ($Suite) {
             Wait-For { Alive; [int][DPLife]::Send([DPLife]::GetDlgItem((Body), $preset), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -eq $index } "preset $index in round $round" 5
         }
         Check $true "choosing a preset with the mouse works 20 times in a row"
+
+        # Checked here, so that the log also shows whether the program survives choosing an entry.
+        Check ($clicked -ge 8 -and -not $closed.Count) "every list stays open at the first click"
 
         # What was chosen arrives in the settings.
         Click-Entry ([DPLife]::GetDlgItem($design, 810)) 0; Start-Sleep -Milliseconds 300
