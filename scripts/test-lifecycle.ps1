@@ -257,7 +257,8 @@ switch ($Suite) {
         $folder = Join-Path $desktop "Mein Ordner"
         New-Item -ItemType Directory -Path (Join-Path $folder "Unterordner") | Out-Null
         New-Sample (Join-Path $folder "Unterordner\Tief.txt")
-        # A file with the same name already exists at the destination.
+        # A file with the same name already exists at the destination. Its folder with the
+        # English name of earlier versions stays in use.
         New-Item -ItemType Directory -Force -Path (Join-Path $storage "Documents") | Out-Null
         New-Sample (Join-Path $storage "Documents\Bericht.pdf")
         $before = Get-Contents @($desktop, $storage)
@@ -284,7 +285,7 @@ switch ($Suite) {
             Check ($after.ContainsKey($veryLongHash)) "sorting: a file whose new path would be too long is not lost (now: $($after[$veryLongHash]))"
             Check (Test-Path -LiteralPath $lockedPath) "sorting: a file opened by another program stays in place"
             Check (Test-Path -LiteralPath (Join-Path $storage "Documents\Bericht (1).pdf")) "sorting: an existing file is not overwritten, the new one gets a number"
-            Check (Test-Path -LiteralPath (Join-Path $storage "Folders\Mein Ordner\Unterordner\Tief.txt")) "sorting: folders move with their contents"
+            Check (Test-Path -LiteralPath (Join-Path $storage "Ordner\Mein Ordner\Unterordner\Tief.txt")) "sorting: folders move with their contents"
             Check ((Get-Item -LiteralPath (Join-Path $storage "Documents\Schreibschutz.txt")).IsReadOnly) "sorting: attributes are kept"
             foreach ($name in $names) { if (-not @($after.Values | ForEach-Object { $_ } | Where-Object { [IO.Path]::GetFileName($_) -eq $name -or $name -eq "Bericht.pdf" }).Count) { throw "Name changed: $name" } }
             Check $true "sorting: names including umlauts, Japanese, long and special names are kept"
@@ -326,7 +327,7 @@ switch ($Suite) {
         $covering = @($archives | Where-Object { @(([IO.File]::ReadAllText($_.FullName) | ConvertFrom-Json).references | Where-Object path -eq $first).Count })
         Write-Host "  Restore points: $($archives.Count); points that still know the original place of the first file: $($covering.Count)"
         if ($env:GITHUB_STEP_SUMMARY) { "History: $($archives.Count) restore points, $($covering.Count) know the first file's original place" | Add-Content $env:GITHUB_STEP_SUMMARY }
-        Check (Test-Path -LiteralPath (Join-Path $storage "Documents\Erste Datei.pdf")) "the first file still exists in the storage folder"
+        Check (Test-Path -LiteralPath (Join-Path $storage "Dokumente\Erste Datei.pdf")) "the first file still exists in the storage folder"
         Check ($covering.Count -ge 1) "the state before the first sort can still be restored"
     }
     "Eject" {
@@ -1074,7 +1075,7 @@ switch ($Suite) {
             return $now
         }
         function Files([string]$Name) { "$Name Text.pdf", "$Name Bild.jpg" | ForEach-Object { Join-Path $desktop $_ } }
-        function Check-Place([string]$Root, [string]$Name) { (Test-Path -LiteralPath (Join-Path $Root "Documents\$Name Text.pdf")) -and @(Get-ChildItem -LiteralPath $Root -Recurse -File -Filter "$Name Bild.jpg").Count -eq 1 }
+        function Check-Place([string]$Root, [string]$Name) { (Test-Path -LiteralPath (Join-Path $Root "Dokumente\$Name Text.pdf")) -and @(Get-ChildItem -LiteralPath $Root -Recurse -File -Filter "$Name Bild.jpg").Count -eq 1 }
         foreach ($release in Get-ChildItem -Directory -LiteralPath $OlderDirectory) {
             $older = Join-Path $release.FullName "DesktopPlus.exe"
             Write-Host "With $($release.Name):"

@@ -4,11 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.105] - 2026-12-25
+
 Panels created by the included sort rules have names in your language.
 
 ### Changed
 
-- Name the panels and folders of the included sort rules in the selected language, for example **Bilder** instead of **Images**. Names that a panel or a folder with sorted files already uses stay, and so do names you chose yourself.
+- Name the panels and folders of the included sort rules in the selected language, for example **Bilder** instead of **Images**. Names that a panel or a folder with sorted files already uses stay, and so do names you chose yourself. (#95)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
 
 ## [2.3.104] - 2026-12-23
 
