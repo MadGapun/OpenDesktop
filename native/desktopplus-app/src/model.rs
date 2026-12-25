@@ -665,6 +665,42 @@ impl Settings {
         }
         result
     }
+    /// Names the panels of the included sort rules in the selected language.
+    /// `before` holds the names of the language that was selected until now.
+    /// A name that a panel, a tab or a folder with sorted files uses stays.
+    pub fn name_sort_targets(&mut self, before: &[String]) {
+        let storages = self.storages();
+        let shown: Vec<_> = self
+            .windows
+            .iter()
+            .flat_map(|panel| {
+                std::iter::once(panel.panel_title.to_lowercase()).chain(
+                    panel
+                        .tabs
+                        .as_deref()
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|tab| tab.tab_name.to_lowercase()),
+                )
+            })
+            .collect();
+        for (index, standard) in default_rules().into_iter().enumerate() {
+            let Some(rule) = self.desktop_auto_sort.rules.iter_mut().find(|rule| {
+                rule.is_built_in
+                    && rule.rule_id == standard.rule_id
+                    && rule.rule_name == standard.rule_name
+            }) else {
+                continue;
+            };
+            let target = &rule.target_panel_name;
+            if (*target == standard.target_panel_name || before.get(index) == Some(target))
+                && !shown.contains(&target.to_lowercase())
+                && !storages.iter().any(|folder| folder.join(target).exists())
+            {
+                rule.target_panel_name = standard.label();
+            }
+        }
+    }
     /// Remembers folders that sorting has used according to other settings.
     pub fn remember_storages(&mut self, other: &Settings) {
         let mut all = self.storages();
@@ -740,6 +776,10 @@ fn same_path(left: &Path, right: &Path) -> bool {
     left.as_os_str().eq_ignore_ascii_case(right.as_os_str())
 }
 
+/// The visible names of the included rules in the selected language.
+pub fn rule_labels() -> Vec<String> {
+    default_rules().iter().map(SortRule::label).collect()
+}
 pub fn default_rules() -> Vec<SortRule> {
     [
         ("Folders", ""),
@@ -799,6 +839,41 @@ mod tests {
         }))
         .unwrap();
         assert!(!panel.picture.unwrap().shown());
+    }
+    #[test]
+    fn panels_of_included_rules_follow_the_language_until_they_are_used() {
+        let directory =
+            std::env::temp_dir().join(format!("desktopplus-targets-{}", std::process::id()));
+        std::fs::create_dir_all(directory.join("Videos")).unwrap();
+        let target = |settings: &Settings, index: usize| {
+            settings.desktop_auto_sort.rules[index]
+                .target_panel_name
+                .clone()
+        };
+        let mut settings = Settings {
+            sort_storage: vec![directory.to_string_lossy().into_owned()],
+            ..Settings::default()
+        };
+        settings.windows = vec![Panel {
+            panel_title: "documents".into(),
+            ..Panel::default()
+        }];
+        settings.desktop_auto_sort.rules[3].target_panel_name = "Music".into();
+        crate::locale::configure("de", &directory);
+        settings.name_sort_targets(&[]);
+        assert_eq!(target(&settings, 1), "Bilder");
+        assert_eq!(target(&settings, 7), "Verknüpfungen");
+        // Folders with sorted files, existing panels and own names stay.
+        assert_eq!(target(&settings, 2), "Videos");
+        assert_eq!(target(&settings, 3), "Music");
+        assert_eq!(target(&settings, 4), "Documents");
+        let before = rule_labels();
+        std::fs::create_dir_all(directory.join("Bilder")).unwrap();
+        crate::locale::configure("en", &directory);
+        settings.name_sort_targets(&before);
+        assert_eq!(target(&settings, 1), "Bilder");
+        assert_eq!(target(&settings, 7), "Shortcuts");
+        std::fs::remove_dir_all(directory).unwrap();
     }
     #[test]
     fn hidden_tabs_survive_reload_and_active_selection_uses_visible_tabs() {
