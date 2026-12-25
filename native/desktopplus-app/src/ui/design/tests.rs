@@ -7,6 +7,9 @@ impl Studio {
         settings
             .windows
             .push(crate::model::Panel::folder(&std::env::temp_dir()));
+        settings
+            .presets
+            .push(serde_json::json!({ "Name": "Forest", "Settings": {} }));
         Self(create(null_mut(), &settings, None, false).unwrap())
     }
     fn field(&self, key: &str) -> HWND {

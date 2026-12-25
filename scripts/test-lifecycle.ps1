@@ -1016,7 +1016,7 @@ switch ($Suite) {
         $folder = Join-Path $work "Dateien"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
         $left = 1200
         $panels = foreach ($name in "Eins", "Zwei") { @{ PanelTitle = $name; FolderPath = $folder; DefaultFolderPath = $folder; Left = $left; Top = 700; Width = 300; Height = 250 }; $left += 320 }
-        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @($panels) }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @($panels); Presets = @(@{ Name = "Wald"; Settings = @{ BackgroundColor = "#183029" } }, @{ Name = "Meer"; Settings = @{ BackgroundColor = "#102A3A" } }) }
         $app = Start-App $Executable
         $main = Get-Named $app.Id "DesktopPlus"
         Send-Command $app 205; Send-Command $app 229
