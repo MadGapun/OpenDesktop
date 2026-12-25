@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
