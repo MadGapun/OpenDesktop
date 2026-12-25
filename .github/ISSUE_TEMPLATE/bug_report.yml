@@ -33,7 +33,7 @@ body:
     attributes:
       label: Program version / Programmversion
       description: Shown under "Help and about". / Steht unter „Hilfe und Impressum“.
-      placeholder: DesktopPlus M 2.3.105
+      placeholder: DesktopPlus M 2.3.106
     validations:
       required: true
 

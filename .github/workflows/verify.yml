@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force files/candidate, files/original-230, files/original-220 | Out-Null
-          foreach ($version in "2.3.100", "2.3.101", "2.3.102", "2.3.103", "2.3.104") {
+          foreach ($version in "2.3.100", "2.3.101", "2.3.102", "2.3.103", "2.3.104", "2.3.105") {
             Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/DesktopPlus-$version-win-x64-portable.zip" -OutFile earlier.zip
             Expand-Archive earlier.zip "earlier-$version"
             New-Item -ItemType Directory -Force "files/older/$version" | Out-Null
