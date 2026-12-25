@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+Panels created by the included sort rules have names in your language.
+
+### Changed
+
+- Name the panels and folders of the included sort rules in the selected language, for example **Bilder** instead of **Images**. Names that a panel or a folder with sorted files already uses stay, and so do names you chose yourself.
+
 ## [2.3.104] - 2026-12-23
 
 The assistant clears your desktop and puts the icons into panels.

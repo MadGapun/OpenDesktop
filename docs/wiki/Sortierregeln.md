@@ -33,7 +33,7 @@ Mit **Automatisch sortieren** werden auch neue Dateien auf dem Desktop laufend e
 
 Möchtest du Verknüpfungen auf dem Desktop behalten, schalte **Verknüpfungen** aus. Da **Sonstige** alles Übrige nimmt, schalte dann auch diese Regel aus.
 
-Die neuen Panels und ihre Ordner tragen englische Namen, zum Beispiel **Images** für Bilder.
+Die neuen Panels und ihre Ordner heißen wie die Regeln, zum Beispiel **Bilder**. Hast du schon mit einer Version bis 2.3.104 sortiert, bleiben die englischen Namen, zum Beispiel **Images**.
 
 ## Eine eigene Regel
 

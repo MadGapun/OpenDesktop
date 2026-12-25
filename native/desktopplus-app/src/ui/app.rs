@@ -256,6 +256,7 @@ pub fn run(
         }
         settings.normalize();
         crate::locale::configure(&settings.language, &store.data.join("Languages"));
+        settings.name_sort_targets(&[]);
         PALETTE.with(|palette| *palette.borrow_mut() = Palette::new(&settings.appearance));
         let init = INITCOMMONCONTROLSEX {
             dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
@@ -2709,8 +2710,10 @@ impl App {
         }
         Ok(())
     }
-    fn relabel(&self) {
+    fn relabel(&mut self) {
+        let before = crate::model::rule_labels();
         crate::locale::configure(&self.settings.language, &self.store.data.join("Languages"));
+        self.settings.name_sort_targets(&before);
         set_text(
             control(self.main, TITLE),
             &crate::locale::text("Your workspace"),

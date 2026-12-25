@@ -61,6 +61,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.103 | Darstellung | Jedes Panel kann ein eigenes Hintergrundbild haben: Ausschnitt, gestreckt oder gekachelt, mit Regler zum Abdunkeln. Ältere Versionen behalten die Einstellung und zeigen die Farbe | Panels auf einen Blick unterscheiden | ja, noch ohne Zweig |
 | 2.3.104 | Assistent | Neues Thema „Desktop-Symbole aufräumen“: verteilt die Symbole nach Vorschlag auf Panels wie „Programme“ und „Spiele“ | Das ging nur durch Ziehen, und der Assistent erklärte es nicht | ja, noch ohne Zweig |
 | 2.3.104 | Desktop | Windows fragt für mehrere Symbole aller Benutzer nur einmal nach Erlaubnis | Es fragte für jedes einzeln | ja, noch ohne Zweig |
+| 2.3.105 | Sortieren | Panels und Ordner der mitgelieferten Regeln heißen in der gewählten Sprache. Schon benutzte Namen bleiben | Auf Deutsch entstanden Panels wie „Images“ | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 
