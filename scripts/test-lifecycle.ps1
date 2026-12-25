@@ -665,8 +665,10 @@ switch ($Suite) {
         [void][DPLife]::PostMessage([DPLife]::GetDlgItem($script:list, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
         function Get-Box([int]$Id) { ([DPLife]::Windows($Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value }
         Wait-For { Get-Box $app.Id } "question before the change"
+        # The window exists a moment before its text.
+        Wait-For { [DPLife]::Texts((Get-Box $app.Id)) -like "*Automatische Updates werden dabei ausgeschaltet*" } "question that names the change to automatic updates"
         $box = Get-Box $app.Id
-        Check ([DPLife]::Texts($box) -like "*Automatische Updates werden dabei ausgeschaltet*") "the question names the change to automatic updates"
+        Check $true "the question names the change to automatic updates"
         [void][DPLife]::PostMessage($box, 0x111, [IntPtr]6, [IntPtr]::Zero)
         $result = Join-Path $updates "last-result.txt"
         Wait-For { Test-Path -LiteralPath $result } "installation of the older version" 120
