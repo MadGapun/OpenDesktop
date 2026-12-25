@@ -1036,15 +1036,17 @@ switch ($Suite) {
             if ([DPLife]::At($x, $y) -ne $main) { throw "Another window covers the list: $([DPLife]::Describe([DPLife]::At($x, $y)))" }
             Click $x $y; Start-Sleep -Milliseconds 250; Alive
         }
+        $script:again = 0
         function Click-Entry($Combo, [int]$Index) {
             Click-List $Combo
-            if (-not (Is-Open $Combo)) { Click-List $Combo }
+            if (-not (Is-Open $Combo)) { $script:again++; Click-List $Combo }
             if (-not (Is-Open $Combo)) { throw "The list did not open" }
             $list = [DPLife]::ListOf($Combo); $rect = [DPLife]::Bounds($list)
             $height = [int][DPLife]::Send($list, 0x1A1, [IntPtr]::Zero, [IntPtr]::Zero)
             $row = $Index - [int][DPLife]::Send($list, 0x18E, [IntPtr]::Zero, [IntPtr]::Zero)
             Click ([int](($rect.Left + $rect.Right) / 2)) ($rect.Top + 1 + $height * $row + [int]($height / 2))
-            Start-Sleep -Milliseconds 150; Alive
+            # Replacing the fields takes up to half a second here. The answer comes when they are in place.
+            Start-Sleep -Milliseconds 150; [void][DPLife]::Responds($design); Alive
         }
 
         # Every list in view stays open at its first click. Each one takes the focus from the one before.
@@ -1079,16 +1081,16 @@ switch ($Suite) {
         Check $true "changing the panel with the mouse works 20 times in a row"
         Click-Entry ([DPLife]::GetDlgItem($design, 810)) 1; Start-Sleep -Milliseconds 300
         foreach ($round in 1..20) {
-            # The first field of a panel on the page with the colors is its preset.
-            $preset = (1000..1040 | Where-Object { $combo = [DPLife]::GetDlgItem((Body), $_); $combo -ne [IntPtr]::Zero -and [DPLife]::IsWindowVisible($combo) } | Select-Object -First 1)
+            $preset = [DPLife]::GetDlgCtrlID([DPLife]::Child((Body), "Design-Vorlage")) - 1000
             $index = 1 + $round % 2
             Click-Entry ([DPLife]::GetDlgItem((Body), $preset)) $index
             Wait-For { Alive; [int][DPLife]::Send([DPLife]::GetDlgItem((Body), $preset), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -eq $index } "preset $index in round $round" 5
         }
         Check $true "choosing a preset with the mouse works 20 times in a row"
+        Write-Host "  Lists that needed a second click: $script:again"
 
         # Checked here, so that the log also shows whether the program survives choosing an entry.
-        Check ($clicked -ge 8 -and -not $closed.Count) "every list stays open at the first click"
+        Check ($clicked -ge 8 -and -not $closed.Count) "every list in view stays open at the first click"
 
         # What was chosen arrives in the settings.
         Click-Entry ([DPLife]::GetDlgItem($design, 810)) 0; Start-Sleep -Milliseconds 300
