@@ -21,6 +21,7 @@ mod menus;
 mod motion;
 mod panel_options;
 mod rule_editor;
+mod saving;
 mod scrollbars;
 mod scrolling;
 mod sort_rules;
@@ -192,9 +193,6 @@ struct ViewData {
 thread_local! {
     static TASKBAR_CREATED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static WATCHER: RefCell<Option<crate::watcher::Watcher>> = const { RefCell::new(None) };
-    /// Changes that are not saved yet. Windows can end the program at once.
-    static UNSAVED: RefCell<Option<(crate::config::Store, crate::model::Settings)>> =
-        const { RefCell::new(None) };
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static VIEWS: RefCell<HashMap<usize, ViewData>> = RefCell::new(HashMap::new());
     static PALETTE: RefCell<Palette> = RefCell::new(Palette::new(&Theme::default()));
@@ -234,17 +232,12 @@ fn with_palette<T>(hwnd: HWND, apply: impl FnOnce(&Palette) -> T) -> T {
         PALETTE.with(|palette| apply(&palette.borrow()))
     })
 }
-fn save_unsaved() {
-    if let Some((store, settings)) = UNSAVED.with(|unsaved| unsaved.borrow_mut().take()) {
-        let _ = store.save(&settings);
-    }
-}
 /// Every window of the program gets the message, so this runs several times.
 fn end_session() {
     use std::sync::atomic::Ordering;
     static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     // Windows does not wait any longer once the message has been answered.
-    save_unsaved();
+    saving::now();
     if ENDING.swap(true, Ordering::Relaxed) {
         return;
     }

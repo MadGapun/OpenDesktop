@@ -425,26 +425,24 @@ pub fn run(
                     break;
                 };
                 if let Err(error) = app.event(event) {
-                    app.status(&crate::locale::text(&error));
-                    if app.smoke.is_some() {
-                        app.smoke_errors.push(error.clone());
-                    }
-                    if app.smoke.is_none() {
-                        message(app.main, &error);
-                    }
+                    app.show_error(&error);
                 }
                 if app.exiting {
                     break;
                 }
+            }
+            if let Some(Err(error)) = saving::finished() {
+                app.show_error(&error);
             }
             app.outputs();
             app.return_dropped_items();
             app.update_results();
         }
         app.capture_geometry();
+        saving::wait();
         if app.smoke.is_none() {
             let _ = app.store.save(&app.settings);
-            UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
+            saving::done();
             Shell_NotifyIconW(NIM_DELETE, &app.tray);
         }
         UnregisterHotKey(main, 1);
@@ -464,6 +462,14 @@ pub fn run(
 impl App {
     fn status(&self, value: &str) {
         set_text(control(self.main, STATUS), value);
+    }
+    fn show_error(&mut self, error: &str) {
+        self.status(&crate::locale::text(error));
+        if self.smoke.is_some() {
+            self.smoke_errors.push(error.into());
+        } else {
+            message(self.main, error);
+        }
     }
     fn panel_index(&self, hwnd: usize) -> Option<usize> {
         self.windows.get(&hwnd).and_then(|window| {
@@ -1027,9 +1033,7 @@ impl App {
         unsafe {
             SetTimer(self.main, SAVE_TIMER, 500, None);
         }
-        UNSAVED.with(|unsaved| {
-            *unsaved.borrow_mut() = Some((self.store.clone(), self.settings.clone()));
-        });
+        saving::changed(&self.store, &self.settings);
     }
     fn capture_geometry(&mut self) {
         if !self.displays_settled() {
@@ -1876,12 +1880,13 @@ impl App {
             }
             Event::Hotkey(_) => {}
             Event::Timer(SAVE_TIMER) => {
-                unsafe {
-                    KillTimer(self.main, SAVE_TIMER);
-                }
                 self.capture_geometry();
-                self.store.save(&self.settings)?;
-                UNSAVED.with(|unsaved| unsaved.borrow_mut().take());
+                // Otherwise the timer asks again until the earlier save is done.
+                if saving::start(self.main, &self.store, &self.settings) {
+                    unsafe {
+                        KillTimer(self.main, SAVE_TIMER);
+                    }
+                }
             }
             Event::Timer(FOREGROUND_TIMER) => {
                 if !hotkey_held(&self.settings.global_shortcuts.foreground_panels_hotkey) {

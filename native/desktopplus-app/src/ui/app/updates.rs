@@ -120,6 +120,7 @@ impl App {
             update::versions::prepare(&staging, &entry)
         })?;
         self.capture_geometry();
+        saving::wait();
         if let Err(error) = update::launch(&self.store, &self.settings, &pending, false) {
             update::discard(&root, &pending);
             return Err(error);
@@ -183,6 +184,7 @@ impl App {
                         );
                     if install {
                         self.capture_geometry();
+                        saving::wait();
                         update::launch(&self.store, &self.settings, &pending, false)?;
                         self.exiting = true;
                     } else if self.settings.auto_check_updates {
