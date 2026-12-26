@@ -100,7 +100,7 @@ pub(super) fn create(owner: HWND, id: i32, desktop: bool) -> HWND {
             (UP, "Parent folder"),
             (SEARCH_TOGGLE, "Search"),
             (PANEL_SETTINGS, "Settings"),
-            (MOVE_PANEL, "Move"),
+            (MOVE_PANEL, "Move panel"),
             (EMPTY_PANEL, "Clear"),
             (COLLAPSE, "Collapse / expand"),
             (HIDE_PANEL, "Close preview"),

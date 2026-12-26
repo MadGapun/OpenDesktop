@@ -53,7 +53,7 @@ An existing settings file is optional. `--settings` also isolates the native cac
 - File drag out to Explorer; incoming file drops copy by default, Shift moves, Ctrl+Shift creates shortcuts. Pinned-list drops add references. Items from the desktop are moved unless Ctrl is held: into the folder, or for lists into `.DesktopItems` in the storage folder. Once no list shows such an item, it returns to the desktop. Items on the desktop of all users are copied first and then removed with the permission of Windows.
 - Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. Automatic sorting waits until a new item has not changed for 30 seconds. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
 - Saved layouts, appearance colors and font, tray controls, configurable global shortcuts and startup registration.
-- English, German and Latvian resources, plus custom language JSON import.
+- English, German and Latvian resources, plus export and import of language files for any other language.
 - Restore points and import of legacy ZIP backups, including recovery before uninstall.
 
 The native controls change the visual design. Decorative WPF preset effects and custom Explorer column definitions are not implemented in this version. Their imported configuration is retained where possible.
@@ -92,6 +92,14 @@ After every successful start a copy of the settings is kept as `last-good-settin
 Restore points store configuration, custom languages and file identities/locations; **they do not copy file contents or recover deleted files**. Recovery never overwrites an occupied destination. Failed or ambiguous moves are reported. Five automatic restore points are retained, always including the one from before the first sort. Restore points made by hand are kept until deleted. Restoring switches automatic sorting off; legacy backups remain available.
 
 The repository contains only the Rust application and core. The former C#/WPF application is available in Git history and the v1.x tags; importing its settings and restore archives remains supported.
+
+## Language files
+
+`catalog()` in `locale.rs` lists every text that is shown, each once: `locale/shared.rs` names the used texts of `assets/languages.json`, and `general.rs`, `guides.rs` and `arrange.rs` hold the others with their German and Latvian translations. The interface and the export both use this list. **A new text belongs in one of these tables.** The test `every_shown_text_can_be_translated` reads the source and fails for a text that is missing there, or that is no longer used. Texts that are put together at run time are listed in `COMPOSED`, text that is never shown through `locale::text` in `NOT_SHOWN`.
+
+An exported file is UTF-8 JSON: `{"format": 2, "code": "fr", "name": "Français", "translations": {"Back": "Retour", "Question {number} of {total}": ""}}`. The keys are the English texts. An empty text stays English. Words in curly braces must be the same on both sides, in any order, otherwise the text also stays English. Unknown texts are ignored but kept. Files without `format` are read as before (`Loc.` keys, short keys, `resources`); exporting such a language writes the new format.
+
+Imported files are stored as `Languages\<code>.json` in the `Native` data folder. Files in `%APPDATA%\DesktopPlus\Languages` are read first, so the `Native` folder wins. The codes `en`, `de` and `lv` are reserved. Restore points contain both formats.
 
 ## Verification and packaging
 

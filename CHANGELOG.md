@@ -7,12 +7,15 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Arrange panels** beside **Your panels** lines up all visible panels in a grid: same width, same gap, in as many columns as you like, starting from any corner. Panels can be folded at the same time. The grid is kept if you want: new panels join in, others move up, and a dragged panel takes the nearest cell. One click brings back the places from before. The command is also in the menu beside the clock, and the assistant has a topic for it. (#101)
+- **Export language file** under **General** saves every text of the program in one file, ready for translating into any language. Start with empty translations, with one of the included languages, or continue with your own. Texts without a translation are shown in English. (#102)
 
 ### Changed
 
 - A panel comes in front of the other panels as soon as it opens, with a click or under the pointer. Before, you had to click it. Windows of other programs still cover it.
 - A panel that you keep open with a click on its title also stays in front while the pointer crosses other panels. This now works for panels with a locked position, too.
 - A panel that moved up when it was opened near the bottom of the screen returns to its old place when it is folded. (#101)
+- **Import language JSON** is now called **Import language file**. It can translate every text including the assistant, says how many texts are translated and which were skipped, asks before it replaces a language, and names the line of a mistake in the file. Existing language files still work. Versions before this one ignore files in the new format and show English instead. (#102)
+- Error messages that were only available in English are translated. (#102)
 
 ## [2.3.108] - 2026-12-26
 

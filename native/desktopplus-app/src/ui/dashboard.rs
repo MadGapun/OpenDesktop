@@ -48,7 +48,7 @@ pub fn create(hwnd: HWND) {
             ("Visible", 90),
         ],
     );
-    child(hwnd, "STATIC", "Ready", STATUS, 0);
+    child(hwnd, "STATIC", &crate::locale::text("Ready"), STATUS, 0);
     VIEWS.with(|views| {
         views.borrow_mut().insert(
             hwnd as usize,

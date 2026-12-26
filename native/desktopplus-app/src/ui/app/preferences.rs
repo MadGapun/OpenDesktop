@@ -5,6 +5,7 @@ const OPEN_SETTINGS_FOLDER: u16 = 3;
 const IMPORT_LANGUAGE: u16 = 4;
 const CHECK_UPDATES: u16 = 5;
 const OTHER_VERSION: u16 = 6;
+const EXPORT_LANGUAGE: u16 = 7;
 
 #[cfg(test)]
 #[path = "preferences_tests.rs"]
@@ -164,7 +165,8 @@ impl App {
                             ),
                             Input::Action("Check for updates now".into(), CHECK_UPDATES),
                             Input::Action("Use another version…".into(), OTHER_VERSION),
-                            Input::Action("Import language JSON…".into(), IMPORT_LANGUAGE),
+                            Input::Action("Import language file…".into(), IMPORT_LANGUAGE),
+                            Input::Action("Export language file…".into(), EXPORT_LANGUAGE),
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
                             Input::Action("Show introduction".into(), INTRODUCTION),
                             Input::Action("Open assistant".into(), ASSISTANT),
@@ -288,32 +290,10 @@ impl App {
             }
             IMPORT_LANGUAGE => {
                 if let Some(path) = shell::choose_path(self.main, false)? {
-                    let (code, name, translations) = crate::locale::read(&path)?;
-                    if matches!(code.as_str(), "en" | "de" | "lv") {
-                        return Err("Built-in language codes cannot be replaced.".into());
-                    }
-                    crate::config::atomic_write(&self.store.data.join("Languages").join(format!("{code}.json")), &serde_json::to_vec_pretty(&serde_json::json!({"code":code,"name":name,"translations":translations})).unwrap()).map_err(|e| e.to_string())?;
-                    self.settings.language = code;
-                    self.preference_languages =
-                        crate::locale::languages(&self.store.data.join("Languages"));
-                    let selected = self
-                        .preference_languages
-                        .iter()
-                        .position(|(code, _)| code == &self.settings.language)
-                        .unwrap_or(0);
-                    form::choices(
-                        control(self.main, dashboard::form_id(GENERAL)),
-                        0,
-                        self.preference_languages
-                            .iter()
-                            .map(|(_, name)| name.clone())
-                            .collect(),
-                        selected,
-                    );
-                    self.relabel();
-                    self.changed();
+                    self.import_language(&path)?;
                 }
             }
+            EXPORT_LANGUAGE => self.export_language()?,
             command => self.command(self.main as usize, command)?,
         }
         Ok(())

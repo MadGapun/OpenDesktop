@@ -7,6 +7,7 @@ mod files;
 mod first_panel;
 mod from_desktop;
 mod help;
+mod languages;
 mod preferences;
 mod rules;
 mod tabs;
@@ -214,10 +215,10 @@ pub fn restore_before_uninstall(
             let report = directory.join("last-restore.txt");
             crate::config::atomic_write(&report, skipped.join("\r\n").as_bytes())
                 .map_err(|e| e.to_string())?;
-            return Err(format!(
-                "Some files could not be restored. Review {} before uninstalling.",
-                report.display()
-            ));
+            return Err(crate::locale::text(
+                "Some files could not be restored. Look at {file} before uninstalling.",
+            )
+            .replace("{file}", &report.display().to_string()));
         }
         Ok(0)
     })();
@@ -2617,7 +2618,8 @@ impl App {
                     file.file_name().unwrap_or_default().to_string_lossy()
                 ));
                 if target.exists() {
-                    return Err(format!("{} already exists.", target.display()));
+                    return Err(crate::locale::text("{file} already exists.")
+                        .replace("{file}", &target.display().to_string()));
                 }
                 shell::create_shortcut(&file, &target)?;
             }
@@ -3112,11 +3114,11 @@ impl App {
                                 .map_err(|e| e.to_string())?;
                                 message(
                                     self.main,
-                                    &format!(
-                                        "{} file moves were skipped. Details: {}",
-                                        skipped.len(),
-                                        report.display()
-                                    ),
+                                    &crate::locale::text(
+                                        "{count} files could not be moved back. Details: {file}",
+                                    )
+                                    .replace("{count}", &skipped.len().to_string())
+                                    .replace("{file}", &report.display().to_string()),
                                 );
                             }
                             if sorting {

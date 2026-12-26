@@ -1072,7 +1072,9 @@ fn questions(
             label: "Language",
             title: tr("Which language do you want?"),
             hint: tr("The names of your panels stay as they are."),
-            why: tr("You can add further languages under General."),
+            why: tr(
+                "You can add further languages under General. Export a language file there, translate it and import it again.",
+            ),
             choices: languages
                 .iter()
                 .map(|(code, name)| Choice {
