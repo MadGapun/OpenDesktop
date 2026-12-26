@@ -470,6 +470,8 @@ try {
     Wait-Until { (Rows $folder) -eq 5 } "filesystem watcher"
     # Fields are numbered in the order of panel_options.rs. New fields shift the ones behind them.
     $field=@{ Close=1020; Movement=1022; Collapse=1023; Hover=1024; Parent=1025; SizeColumn=1027 }
+    # The original has no choice for snapped panels below.
+    if (-not $Original) { $field.Parent=1026; $field.SizeColumn=1028 }
     $settingsWindow=Panel-Settings $folder
     Assert-SettingsNavigation $settingsWindow
     $body=[DesktopPlusNativeSmoke]::GetDlgItem($settingsWindow,801)

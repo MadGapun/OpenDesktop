@@ -84,11 +84,11 @@ $settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
 [void](New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile))
 $script:foldOnDesktop = $true
 $script:movement = "titlebar"
-$script:beta = 840, 200
+$script:lowerPlace = 840, 200
 function Start-App([switch]$Fresh) {
     if ($Fresh) {
         $panel = { param($Id, $Title, $Left, $Top) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = $Top; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true; MovementMode = $script:movement } }
-        $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500 200), (& $panel "b" "Beta" $script:beta[0] $script:beta[1])) }
+        $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500 200), (& $panel "b" "Beta" $script:lowerPlace[0] $script:lowerPlace[1])) }
         [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 6))
     }
     $script:app = Start-Process -FilePath $Executable -ArgumentList "--startup" -PassThru
@@ -174,7 +174,7 @@ Drag "Beta" 8 400; Check-Place "Beta" 0 400 "it snaps to the edge of the screen"
 Stop-App
 
 Write-Host "Making room"
-$script:beta = 500, 248; Start-App -Fresh; Leave
+$script:lowerPlace = 500, 248; Start-App -Fresh; Leave
 $alpha = Get-Area "Alpha"; Move-Pointer ($alpha.Left + 60) ($alpha.Top + 20); Check-State $true $false "unfolds under the pointer"
 Check-Place "Beta" 500 248 "and covers the panel below"
 Leave; Wait-NextPair; Click-Title "Alpha"; Leave; Check-State $true $false "a click keeps it open"
@@ -193,7 +193,7 @@ Wait-NextPair; Click-Title "Alpha"; Leave
 Drag "Beta" 1000 500; Check-Place "Beta" 1000 500 "a pushed panel can be dragged away"
 Wait-NextPair; Click-Title "Alpha"; Leave; Check-Place "Beta" 1000 500 "and stays there"
 Stop-App
-$script:beta = 840, 200
+$script:lowerPlace = 840, 200
 
 Write-Host "Fixed panels"
 $script:movement = "locked"; Start-App -Fresh; Leave
