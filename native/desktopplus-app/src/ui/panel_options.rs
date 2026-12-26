@@ -775,7 +775,7 @@ mod tests {
         editor.apply(&mut panel, &values);
         assert!(Options::read(&panel).empty_button);
         // Panels below make room unless this is switched off for a panel.
-        assert!(options.push && Options::read(&Panel::default()).push);
+        assert!(options.push && Options::default().push);
         values[editor.keys["below"]] = "1".into();
         editor.apply(&mut panel, &values);
         assert!(!Options::read(&panel).push);
