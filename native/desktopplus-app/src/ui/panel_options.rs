@@ -6,6 +6,8 @@ use serde_json::Value;
 pub struct Options {
     pub header_style: HeaderStyle,
     pub hover: bool,
+    /// Snapped panels below move down when it opens. Otherwise it covers them.
+    pub push: bool,
     pub movement: String,
     pub collapse: String,
     pub search: String,
@@ -21,6 +23,7 @@ impl Default for Options {
         Self {
             header_style: HeaderStyle::default(),
             hover: false,
+            push: true,
             movement: "titlebar".into(),
             collapse: "both".into(),
             search: "hidden".into(),
@@ -125,6 +128,7 @@ impl Options {
         let mut result = Self {
             header_style: panel.header_style.unwrap_or_default(),
             hover: boolean("ExpandOnHover", false),
+            push: boolean("PushPanelsBelow", true),
             movement: select(
                 "MovementMode",
                 &["titlebar", "button", "locked"],
@@ -184,6 +188,7 @@ impl Options {
     pub fn write(&self, panel: &mut Panel) {
         let entries = [
             ("ExpandOnHover", Value::Bool(self.hover)),
+            ("PushPanelsBelow", Value::Bool(self.push)),
             ("MovementMode", Value::String(self.movement.clone())),
             ("CollapseBehavior", Value::String(self.collapse.clone())),
             ("SearchVisibilityMode", Value::String(self.search.clone())),
@@ -489,6 +494,17 @@ impl Editor {
                     Input::Check("Expand on mouse hover".into(), options.hover),
                 ),
                 (
+                    "below",
+                    choice(
+                        "Snapped panels below",
+                        &[
+                            ("push", "Move down when it opens"),
+                            ("cover", "Are covered when it opens"),
+                        ],
+                        if options.push { "push" } else { "cover" },
+                    ),
+                ),
+                (
                     "parent",
                     choice(
                         "Parent folder navigation",
@@ -594,6 +610,7 @@ impl Editor {
         let updated = Options {
             header_style: panel.header_style.unwrap_or_default(),
             hover: self.get(values, "hover") == "1",
+            push: self.get(values, "below") == "0",
             movement: self
                 .selected(values, "movement", &["titlebar", "button", "locked"])
                 .into(),
@@ -757,6 +774,11 @@ mod tests {
         values[editor.keys["empty_button"]] = "1".into();
         editor.apply(&mut panel, &values);
         assert!(Options::read(&panel).empty_button);
+        // Panels below make room unless this is switched off for a panel.
+        assert!(options.push && Options::default().push);
+        values[editor.keys["below"]] = "1".into();
+        editor.apply(&mut panel, &values);
+        assert!(!Options::read(&panel).push);
     }
     #[test]
     fn rejects_empty_names_and_missing_folder_without_modifying_panel() {

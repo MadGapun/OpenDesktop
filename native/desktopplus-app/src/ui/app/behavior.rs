@@ -83,6 +83,7 @@ impl App {
     /// Panels opened with a click are folded at the next start, in their own place and
     /// not where opening near the bottom has moved them.
     pub(super) fn fold_for_next_start(&mut self) {
+        self.bring_back_pushed();
         for hwnd in self.kept_open() {
             let index = self.panel_index(hwnd).unwrap();
             let panel = &mut self.settings.windows[index];
@@ -104,12 +105,17 @@ impl App {
         let panel = &self.settings.windows[index];
         let before = match window.hover_restore {
             Some(folded) => arrange::opened_bounds(folded, panel.expanded_height.max(220.0) as i32),
-            None => RECT {
-                left: panel.left as i32,
-                top: panel.top as i32,
-                right: (panel.left + panel.width) as i32,
-                bottom: (panel.top + panel.height) as i32,
-            },
+            None => {
+                let (left, top) = window
+                    .pushed
+                    .map_or((panel.left as i32, panel.top as i32), |pushed| pushed.shown);
+                RECT {
+                    left,
+                    top,
+                    right: left + panel.width as i32,
+                    bottom: top + panel.height as i32,
+                }
+            }
         };
         let mut now = RECT::default();
         unsafe {
@@ -144,6 +150,10 @@ impl App {
         }
         let opened = motion::destination(hwnd as _).unwrap_or(opened);
         window.folded_place = (!moved).then_some((folded, opened));
+        window.pushed = window.pushed.filter(|_| !moved);
+        if let Some(pushed) = &mut window.pushed {
+            pushed.shown = (opened.left, opened.top);
+        }
         window.held = true;
         self.settings.windows[index].is_collapsed = false;
         self.bring_before_others(hwnd);
@@ -275,6 +285,9 @@ impl App {
                 }
             } else {
                 bounds.bottom = bounds.top + height;
+            }
+            if let Some(pushed) = &mut self.windows.get_mut(&hwnd).unwrap().pushed {
+                pushed.shown = (bounds.left, bounds.top);
             }
             motion::resize(hwnd as _, bounds, collapsed);
             if suppress {
@@ -526,6 +539,7 @@ impl App {
                 bounds.bottom - bounds.top,
                 SWP_NOZORDER | SWP_NOACTIVATE,
             );
+            self.fitted(hwnd, original, bounds);
         }
         self.capture_geometry();
         self.changed();

@@ -408,5 +408,8 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("Missing update root", "Der Ordner für Updates fehlt.", "Trūkst atjauninājumu mapes."),
     ("Cannot replace application.", "Das Programm konnte nicht ersetzt werden.", "Programmu neizdevās aizstāt."),
     ("DesktopPlus did not exit; update cancelled.", "DesktopPlus wurde nicht beendet. Das Update wurde abgebrochen.", "DesktopPlus netika aizvērts. Atjaunināšana atcelta."),
+    ("Snapped panels below", "Eingerastete Panels darunter", "Piestiprinātie paneļi zemāk"),
+    ("Move down when it opens", "Rutschen beim Öffnen nach unten", "Atverot pabīdās uz leju"),
+    ("Are covered when it opens", "Werden beim Öffnen überdeckt", "Atverot tiek pārklāti"),
     ("Double-click on the empty desktop folds opened panels", "Doppelklick auf den leeren Desktop klappt offene Panels ein", "Dubultklikšķis uz tukšas darbvirsmas sakļauj atvērtos paneļus"),
 ];
