@@ -77,13 +77,15 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 
 Alles andere wird bedient wie im Original.
 
-## Vorschläge an das Original
+## Für das Original
 
-| Zweig | Was | Stand |
+Diese Datei informiert, was hier geändert wurde. Koala280 kann davon übernehmen, was passt, und muss nichts davon. Drei Korrekturen liegen fertig getrennt vor, jede auf Grundlage des Originals und mit eigenem Test:
+
+| Zweig | Was | Ansehen |
 |---|---|---|
-| `fix/updater-after-rename` | Der Updater akzeptiert Downloads auch unter dem Namen OpenDesktop | noch nicht eingereicht |
-| `fix/keep-first-sort-backup` | Der Stand vor dem ersten Sortieren wird nie gelöscht | noch nicht eingereicht |
-| `fix/design-studio-choices` | Das Design-Studio beendet das Programm nicht mehr, Auswahllisten bleiben beim ersten Klick offen | noch nicht eingereicht |
+| `fix/updater-after-rename` | Der Updater akzeptiert Downloads auch unter dem Namen OpenDesktop | [Änderung](https://github.com/MadGapun/OpenDesktop/compare/master...fix/updater-after-rename) |
+| `fix/keep-first-sort-backup` | Der Stand vor dem ersten Sortieren wird nie gelöscht | [Änderung](https://github.com/MadGapun/OpenDesktop/compare/master...fix/keep-first-sort-backup) |
+| `fix/design-studio-choices` | Das Design-Studio beendet das Programm nicht mehr, Auswahllisten bleiben beim ersten Klick offen | [Änderung](https://github.com/MadGapun/OpenDesktop/compare/master...fix/design-studio-choices) |
 
 ## Gut zu wissen
 
@@ -95,7 +97,7 @@ Alles andere wird bedient wie im Original.
 
 - `master`: unveränderte Kopie des Originals
 - `madgapun`: diese Abwandlung
-- `fix/...`: einzelne Vorschläge, immer auf Grundlage des Originals
+- `fix/...`: einzelne Korrekturen für das Original, immer auf dessen Grundlage
 
 ---
 
