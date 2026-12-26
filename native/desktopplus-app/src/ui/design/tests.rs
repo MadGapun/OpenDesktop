@@ -233,7 +233,7 @@ fn a_choice_that_replaces_the_fields_outlives_its_own_message() {
 fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
     use std::sync::Mutex;
     // What a drawn form would have shown: the form itself, and how far down the
-    // choice of the panel and the first field are.
+    // choice of the panel and a field are.
     static SEEN: Mutex<Option<(bool, i32, i32)>> = Mutex::new(None);
     unsafe extern "system" fn probe(
         hwnd: HWND,
@@ -241,7 +241,7 @@ fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
         w: WPARAM,
         l: LPARAM,
         _: usize,
-        _: usize,
+        field: usize,
     ) -> LRESULT {
         if message == WM_SETREDRAW && w != 0 {
             let top = |parent: HWND, id: i32| {
@@ -253,14 +253,16 @@ fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
                 bounds.top
             };
             let studio = unsafe { GetParent(hwnd) };
-            *SEEN.lock().unwrap() = Some((visible(hwnd), top(studio, SCOPE), top(hwnd, 1000)));
+            *SEEN.lock().unwrap() =
+                Some((visible(hwnd), top(studio, SCOPE), top(hwnd, field as i32)));
         }
         unsafe { DefSubclassProc(hwnd, message, w, l) }
     }
     let studio = Studio::new();
     let body = control(studio.0, BODY);
     assert!(visible(body));
-    unsafe { SetWindowSubclass(body, Some(probe), 100, 0) };
+    let field = unsafe { GetDlgCtrlID(studio.field("style")) };
+    unsafe { SetWindowSubclass(body, Some(probe), 100, field as usize) };
     rebuild(studio.0);
     unsafe { RemoveWindowSubclass(body, Some(probe), 100) };
     // Every control starts in the upper left corner of its window.

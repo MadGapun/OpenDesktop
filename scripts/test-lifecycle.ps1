@@ -1495,7 +1495,8 @@ switch ($Suite) {
         $app = Start-App $Executable; Hide-Main
         function Height { $rect = [DPLife]::Bounds((Get-Named $app.Id "Ablage")); $rect.Bottom - $rect.Top }
         Wait-For { (Get-Named $app.Id "Ablage") -ne [IntPtr]::Zero } "collapsed panel"
-        Wait-For { Get-Icon "Notiz" } "icon Notiz on the desktop"; Start-Sleep -Seconds 1
+        # Explorer sometimes shows a new file only after a refresh.
+        Wait-For { [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7103, [IntPtr]::Zero); Start-Sleep -Milliseconds 500; Get-Icon "Notiz" } "icon Notiz on the desktop" 40; Start-Sleep -Seconds 1
         Check ((Height) -lt 100) "the panel is collapsed"
         $box = Get-Icon "Notiz"; $from = @([int](($box.Left + $box.Right) / 2), [int](($box.Top + $box.Bottom) / 2)); $over = @(1100, 64)
         [DPLife]::Move($from[0], $from[1]); Start-Sleep -Milliseconds 200; [DPLife]::Button($true); Start-Sleep -Milliseconds 150
