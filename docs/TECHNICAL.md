@@ -126,6 +126,8 @@ The optional `scripts/test-native-display.ps1` suite checks DirectWrite, origina
 
 `scripts/test-guides.ps1` walks through the introduction and every topic of the assistant in German like a new user, with real mouse clicks, checks what was really set up, and repeats all pages on small screens and with high scaling. It replaces the settings of the current user, so it runs only on GitHub, as the suite `Guides` of the workflow `Verify`. With `log_pictures` the log contains every picture. When a question or its answers change, change them there, too.
 
+`scripts/test-panel-clicks.ps1` opens, holds, folds and drags panels with real mouse input on the desktop of Explorer, as the suite `Panels` of the same workflow. It also covers the double-click on the empty desktop and on an icon.
+
 The **Verify** workflow runs `scripts/test-lifecycle.ps1` with the real program, files and installer on disposable GitHub machines before each release. Not covered there: several monitors at once or mixed scaling (only a changed resolution is checked), network drives and OneDrive, regular Windows 10 and 11 (the machines run Windows Server), and operating the program in English or Latvian (only the texts are checked). The report form is checked up to the sign-in at GitHub. The tray menu is opened by the message the taskbar would send, not by a click on the icon.
 
 See [DEPLOYMENT.md](../DEPLOYMENT.md) for installer and signing options, [CONTRIBUTING.md](../CONTRIBUTING.md) for development, and [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md) for signing policy. Local builds are unsigned unless signing is explicitly configured.
