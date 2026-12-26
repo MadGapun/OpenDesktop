@@ -52,6 +52,7 @@ Hier stellst du den **Ansichtsmodus** ein, passt Breite und Höhe an den Inhalt 
 | Panel verschieben | an der Kopfzeile, nur an einem Griff oder gesperrt |
 | Panel einklappen | mit Schaltfläche, Doppelklick oder beidem |
 | Bei Mausberührung aufklappen | ein eingeklapptes Panel öffnet sich unter der Maus, ein Klick auf die Kopfzeile [hält es offen](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
+| Eingerastete Panels darunter | rutschen beim Öffnen nach unten oder werden überdeckt |
 | Zum übergeordneten Ordner | als Pfeil in der Kopfzeile, als Eintrag in der Liste oder gar nicht |
 
 ## Spalten

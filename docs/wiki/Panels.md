@@ -67,6 +67,10 @@ Gut zu wissen:
 
 Ziehst du ein Panel nah an den Bildschirmrand oder an ein anderes Panel, springt es genau an die Kante. Halte beim Ziehen `Alt` gedrückt, wenn es frei liegen soll. Solange du das Raster beibehältst, gilt das Raster.
 
+Liegen Panels so direkt untereinander, machen sie einander Platz: Öffnest du das obere mit einem Klick, rutschen die unteren nach unten. Klappst du es ein, kehren sie zurück. Ist unten kein Platz mehr, werden sie wie bisher überdeckt.
+
+Soll ein Panel die unteren immer überdecken, stelle in seinen [[Panel-Einstellungen]] unter **Verhalten** bei **Eingerastete Panels darunter** ein: **Werden beim Öffnen überdeckt**.
+
 ## Mehrere Bildschirme
 
 Das Programm merkt sich den Platz deiner Panels für jede Anordnung von Bildschirmen. Steckst du den Laptop wieder an, liegen sie dort, wo sie waren.
