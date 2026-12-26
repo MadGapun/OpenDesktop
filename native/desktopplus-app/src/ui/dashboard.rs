@@ -24,7 +24,8 @@ pub const NAVIGATION: &[(u16, &str)] = &[
     (ASSISTANT, "Assistant"),
     (HELP, "Help and about"),
 ];
-pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS, HELP];
+pub const PREFERENCES: &[u16] = &[AUTO_SORT, GENERAL, THEMES, SHORTCUTS, HELP, ARRANGE];
+pub const ARRANGE_CAPTION: (u16, &str) = (ARRANGE, "Arrange panels…");
 pub fn create(hwnd: HWND) {
     titlebar::create(hwnd);
     child(hwnd, "STATIC", "Your workspace", TITLE, 0);
@@ -33,6 +34,7 @@ pub fn create(hwnd: HWND) {
         .into_iter()
         .chain(NAVIGATION.iter().copied())
         .chain(ACTIONS.iter().copied())
+        .chain([ARRANGE_CAPTION])
     {
         button(hwnd, caption, id);
     }
@@ -130,6 +132,7 @@ pub fn select(hwnd: HWND, command: u16) {
         STATUS,
         NEW_FOLDER as i32,
         NEW_LIST as i32,
+        ARRANGE as i32,
         SHOW_PANEL as i32,
         HIDE_PANEL as i32,
         MANAGE_TABS as i32,
@@ -223,6 +226,7 @@ pub fn layout(hwnd: HWND, width: i32, height: i32) {
         body - card - 14,
         card_height,
     );
+    move_control(hwnd, ARRANGE as i32, width - 330, section - 1, 200, 32);
     let action_width = ((body - 24) / 4).min(190);
     for (index, (id, _)) in ACTIONS.iter().enumerate() {
         move_control(
@@ -373,12 +377,13 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
     let pressed = draw.itemState & ODS_SELECTED != 0;
     let focused = chrome::keyboard_focus(draw.hwndItem);
     let card = matches!(id, NEW_FOLDER | NEW_LIST);
-    let action = ACTIONS.iter().any(|(command, _)| *command == id);
+    let action = id == ARRANGE || ACTIONS.iter().any(|(command, _)| *command == id);
     let compact_action = action && draw.rcItem.right - draw.rcItem.left < chrome::scale(hwnd, 152);
     let disabled = draw.itemState & ODS_DISABLED != 0;
     let page = active(hwnd);
-    // The introduction takes the place of the empty overview.
-    let active = page == id || (id == OVERVIEW && page == INTRODUCTION);
+    // The introduction takes the place of the empty overview, and arranging
+    // panels belongs to it.
+    let active = page == id || (id == OVERVIEW && matches!(page, INTRODUCTION | ARRANGE));
     let icon = match id {
         OVERVIEW => "\u{e80f}",
         GENERAL => "\u{e946}",
@@ -395,6 +400,7 @@ pub fn draw_button(draw: &DRAWITEMSTRUCT) {
         LAYOUTS => "\u{e8a9}",
         BACKUPS => "\u{e81c}",
         AUTO_SORT => "\u{e8cb}",
+        ARRANGE => "\u{e80a}",
         _ => "\u{e713}",
     };
     with_palette(hwnd, |p| {

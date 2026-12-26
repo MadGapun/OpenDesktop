@@ -19,6 +19,7 @@ pub(super) enum Flow {
     NewPanel,
     Panel,
     AddTab,
+    Arrange,
     Visibility,
     Remove,
     Look,
@@ -45,6 +46,7 @@ const FLOWS: &[Entry] = &[
     Entry { flow: Flow::Desktop, id: "desktop", title: "Tidy up desktop icons", hint: "Group shortcuts in panels", icon: "\u{e8cb}" },
     Entry { flow: Flow::NewPanel, id: "new-panel", title: "Create a new panel", hint: "Folder, list or Recycle Bin", icon: "\u{e710}" },
     Entry { flow: Flow::Panel, id: "panel", title: "Adjust a panel", hint: "View, opening, folding, position", icon: "\u{e713}" },
+    Entry { flow: Flow::Arrange, id: "arrange", title: "Arrange panels in a grid", hint: "Same width, small gaps", icon: "\u{e80a}" },
     Entry { flow: Flow::AddTab, id: "tab", title: "Add a folder as a tab", hint: "Several folders in one panel", icon: "\u{e8a9}" },
     Entry { flow: Flow::Files, id: "files", title: "Work with files in a panel", hint: "Open, search, copy, delete", icon: "\u{e8a5}" },
     Entry { flow: Flow::Look, id: "look", title: "Change the look", hint: "Colors, glass and text size", icon: "\u{e790}" },
@@ -345,6 +347,134 @@ fn panel_question(settings: &Settings, title: &str) -> Question {
         ..Question::default()
     }
 }
+fn arrange_questions(settings: &Settings) -> Vec<Question> {
+    let grid = settings.panel_grid.clone().unwrap_or_default();
+    let sizes = |current: i32, known: [(i32, &str, &str); 3], icon| {
+        let mut choices: Vec<_> = known
+            .iter()
+            .map(|(value, title, hint)| choice(&value.to_string(), title, hint, icon))
+            .collect();
+        if !known.iter().any(|(value, ..)| *value == current) {
+            choices.insert(
+                0,
+                choice(
+                    &current.to_string(),
+                    "As it is now",
+                    "Keeps your own size",
+                    icon,
+                ),
+            );
+        }
+        choices
+    };
+    let points = settings
+        .windows
+        .iter()
+        .filter(|panel| !panel.hidden())
+        .all(|panel| panel_options::Options::read(panel).hover);
+    let fold = match (grid.fold, settings.panel_grid.is_some() && !points) {
+        (false, _) => "leave",
+        (true, true) => "fold",
+        (true, false) => "point",
+    };
+    vec![
+        Question {
+            key: "fold",
+            label: "Folding",
+            title: tr("Should all panels be folded?"),
+            hint: tr("A folded panel shows only its title."),
+            why: tr("Folded panels have the same size, so many of them fit side by side."),
+            choices: vec![
+                choice(
+                    "point",
+                    "Fold all, open by pointing",
+                    "A panel opens as long as you point at it",
+                    "\u{e73f}",
+                ),
+                choice("fold", "Fold all", "Panels open as they do now", "\u{e70e}"),
+                choice(
+                    "leave",
+                    "Leave them as they are",
+                    "Open panels stay open",
+                    "\u{e740}",
+                ),
+            ],
+            default: vec![fold.into()],
+            ..Question::default()
+        },
+        Question {
+            key: "gap",
+            label: "Gap",
+            title: tr("How large should the gap be?"),
+            hint: tr("It is the same above, below and beside the panels."),
+            why: tr("You can enter any size under Arrange panels in the overview."),
+            choices: sizes(
+                grid.gap,
+                [
+                    (4, "Very narrow", "The panels almost touch"),
+                    (8, "Narrow", "Suits most screens"),
+                    (16, "Wide", "More of the wallpaper is visible"),
+                ],
+                "\u{e80a}",
+            ),
+            default: vec![grid.gap.to_string()],
+            ..Question::default()
+        },
+        Question {
+            key: "width",
+            label: "Width",
+            title: tr("How wide should the panels be?"),
+            hint: tr("All panels get the same width."),
+            why: tr("If the screen is too small for all panels, they become narrower."),
+            choices: sizes(
+                grid.width,
+                [
+                    (240, "Narrow panels", "For short names"),
+                    (300, "Normal", "Suits most screens"),
+                    (440, "Wide panels", "For long names"),
+                ],
+                "\u{e740}",
+            ),
+            default: vec![grid.width.to_string()],
+            ..Question::default()
+        },
+        Question {
+            key: "corner",
+            label: "Start",
+            title: tr("Where should the grid start?"),
+            hint: tr("The first panel lies in this corner, the others follow."),
+            why: tr(
+                "Windows puts the icons of the desktop on the left. On the right, the panels do not cover them.",
+            ),
+            choices: arrange::CORNERS
+                .iter()
+                .enumerate()
+                .map(|(index, name)| Choice {
+                    value: index.to_string(),
+                    title: tr(name),
+                    icon: "\u{e80a}",
+                    ..Choice::default()
+                })
+                .collect(),
+            default: vec![grid.corner().to_string()],
+            ..Question::default()
+        },
+        Question {
+            title: tr("Should the grid stay?"),
+            hint: tr("Panels then return to the grid by themselves."),
+            why: tr(
+                "If you drag a panel to another place, it takes the nearest cell there and the others move up. Without this, you arrange the panels again when you want to.",
+            ),
+            ..yes_no(
+                "keep",
+                "Keep the grid",
+                "New and moved panels fall into place",
+                "Panels stay where you put them",
+                grid.keep,
+            )
+        },
+    ]
+}
 fn chosen_panel<'a>(settings: &'a Settings, session: &Session) -> Option<&'a Panel> {
     let id = session.answers.get("panel").and_then(|ids| ids.first());
     settings
@@ -580,6 +710,7 @@ fn questions(
                 },
             ]
         }
+        Flow::Arrange => arrange_questions(settings),
         Flow::Visibility => {
             let question = panel_question(settings, "Which panels do you want to see?");
             vec![Question {
@@ -1013,7 +1144,11 @@ fn menu(settings: &Settings) -> Question {
                 panels
                     || !matches!(
                         entry.flow,
-                        Flow::Panel | Flow::AddTab | Flow::Visibility | Flow::Remove
+                        Flow::Panel
+                            | Flow::Arrange
+                            | Flow::AddTab
+                            | Flow::Visibility
+                            | Flow::Remove
                     )
             })
             .map(|entry| choice(entry.id, entry.title, entry.hint, entry.icon))
@@ -1400,6 +1535,32 @@ impl App {
                     }
                     self.configure();
                     self.changed();
+                }
+            }
+            Flow::Arrange => {
+                let fold = one("fold");
+                if fold == "point" {
+                    for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
+                        let Some(index) = self.panel_index(hwnd) else {
+                            continue;
+                        };
+                        let panel = &mut self.settings.windows[index];
+                        if !panel.hidden() && !panel_options::Options::read(panel).hover {
+                            set_option(panel, "ExpandOnHover", serde_json::Value::Bool(true));
+                            self.tabs(hwnd);
+                        }
+                    }
+                }
+                let mut grid = self.settings.panel_grid.clone().unwrap_or_default();
+                grid.fold = fold != "leave";
+                grid.gap = one("gap").parse().unwrap_or(grid.gap);
+                grid.width = one("width").parse().unwrap_or(grid.width);
+                grid.set_corner(one("corner").parse().unwrap_or(1));
+                grid.keep = one("keep") == "yes";
+                self.reset_page(ARRANGE);
+                done.push(self.arrange(grid));
+                if one("keep") == "yes" {
+                    done.push(tr("The grid stays, also for new panels."));
                 }
             }
             Flow::Visibility => {

@@ -1612,4 +1612,319 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "{name}: 1 Symbol",
         "{name}: 1 ikona",
     ),
+    (
+        "Arrange",
+        "Ausrichten",
+        "Sakārtot",
+    ),
+    (
+        "Arrange panels",
+        "Panels ausrichten",
+        "Sakārtot paneļus",
+    ),
+    (
+        "Arrange panels…",
+        "Panels ausrichten…",
+        "Sakārtot paneļus…",
+    ),
+    (
+        "Fold all panels",
+        "Alle Panels einklappen",
+        "Sakļaut visus paneļus",
+    ),
+    (
+        "Gap between panels (0 to 100)",
+        "Spalt zwischen den Panels (0 bis 100)",
+        "Atstarpe starp paneļiem (no 0 līdz 100)",
+    ),
+    (
+        "Width of the panels (220 to 1200)",
+        "Breite der Panels (220 bis 1200)",
+        "Paneļu platums (no 220 līdz 1200)",
+    ),
+    (
+        "Number of columns",
+        "Anzahl der Spalten",
+        "Kolonnu skaits",
+    ),
+    (
+        "As many as needed",
+        "So viele wie nötig",
+        "Cik nepieciešams",
+    ),
+    (
+        "Below each other",
+        "Untereinander",
+        "Cits zem cita",
+    ),
+    (
+        "Beside each other",
+        "Nebeneinander",
+        "Cits citam blakus",
+    ),
+    (
+        "Order",
+        "Reihenfolge",
+        "Secība",
+    ),
+    (
+        "Start in the corner",
+        "Beginnen in der Ecke",
+        "Sākt stūrī",
+    ),
+    (
+        "Top left",
+        "Oben links",
+        "Augšā pa kreisi",
+    ),
+    (
+        "Top right",
+        "Oben rechts",
+        "Augšā pa labi",
+    ),
+    (
+        "Bottom left",
+        "Unten links",
+        "Apakšā pa kreisi",
+    ),
+    (
+        "Bottom right",
+        "Unten rechts",
+        "Apakšā pa labi",
+    ),
+    (
+        "Keep the grid when panels are added or moved",
+        "Raster beibehalten, wenn Panels dazukommen oder verschoben werden",
+        "Saglabāt režģi, kad paneļus pievieno vai pārvieto",
+    ),
+    (
+        "Bring back the places from before",
+        "Vorherige Plätze zurückholen",
+        "Atjaunot iepriekšējās vietas",
+    ),
+    (
+        "The gap must be a number from 0 to 100.",
+        "Der Spalt muss eine Zahl von 0 bis 100 sein.",
+        "Atstarpei jābūt skaitlim no 0 līdz 100.",
+    ),
+    (
+        "The width must be a number from 220 to 1200.",
+        "Die Breite muss eine Zahl von 220 bis 1200 sein.",
+        "Platumam jābūt skaitlim no 220 līdz 1200.",
+    ),
+    (
+        "There is no visible panel.",
+        "Es gibt kein sichtbares Panel.",
+        "Nav neviena redzama paneļa.",
+    ),
+    (
+        "Panels in the grid: {count}",
+        "Panels im Raster: {count}",
+        "Paneļi režģī: {count}",
+    ),
+    (
+        "In the grid: {count}. No room on the screen: {left}.",
+        "Im Raster: {count}. Kein Platz auf dem Bildschirm: {left}.",
+        "Režģī: {count}. Ekrānā nav vietas: {left}.",
+    ),
+    (
+        "The panels are back in their places.",
+        "Die Panels liegen wieder an ihren Plätzen.",
+        "Paneļi atkal ir savās vietās.",
+    ),
+    (
+        "There are no earlier places to bring back.",
+        "Es gibt keine früheren Plätze zum Zurückholen.",
+        "Nav iepriekšējo vietu, ko atjaunot.",
+    ),
+    (
+        "Arrange panels in a grid",
+        "Panels im Raster ausrichten",
+        "Sakārtot paneļus režģī",
+    ),
+    (
+        "Same width, small gaps",
+        "Gleich breit, schmaler Spalt",
+        "Vienāds platums, šauras atstarpes",
+    ),
+    (
+        "Should all panels be folded?",
+        "Sollen alle Panels eingeklappt sein?",
+        "Vai sakļaut visus paneļus?",
+    ),
+    (
+        "Folded panels have the same size, so many of them fit side by side.",
+        "Eingeklappte Panels sind gleich groß, deshalb passen viele nebeneinander.",
+        "Sakļauti paneļi ir vienāda lieluma, tāpēc blakus ietilpst daudzi.",
+    ),
+    (
+        "Fold all, open by pointing",
+        "Alle einklappen, beim Zeigen öffnen",
+        "Sakļaut visus, atvērt norādot",
+    ),
+    (
+        "A panel opens as long as you point at it",
+        "Ein Panel ist offen, solange du darauf zeigst",
+        "Panelis ir atvērts, kamēr uz to norādi",
+    ),
+    (
+        "Fold all",
+        "Alle einklappen",
+        "Sakļaut visus",
+    ),
+    (
+        "Panels open as they do now",
+        "Panels öffnen sich wie bisher",
+        "Paneļi atveras kā līdz šim",
+    ),
+    (
+        "Leave them as they are",
+        "So lassen, wie sie sind",
+        "Atstāt, kā ir",
+    ),
+    (
+        "Open panels stay open",
+        "Offene Panels bleiben offen",
+        "Atvērtie paneļi paliek atvērti",
+    ),
+    (
+        "Gap",
+        "Spalt",
+        "Atstarpe",
+    ),
+    (
+        "How large should the gap be?",
+        "Wie groß soll der Spalt sein?",
+        "Cik lielai jābūt atstarpei?",
+    ),
+    (
+        "It is the same above, below and beside the panels.",
+        "Er ist über, unter und neben den Panels gleich.",
+        "Tā ir vienāda virs, zem un blakus paneļiem.",
+    ),
+    (
+        "You can enter any size under Arrange panels in the overview.",
+        "Jede andere Größe gibst du in der Übersicht unter „Panels ausrichten“ ein.",
+        "Jebkuru citu lielumu vari ievadīt pārskatā sadaļā „Sakārtot paneļus“.",
+    ),
+    (
+        "Very narrow",
+        "Sehr schmal",
+        "Ļoti šaura",
+    ),
+    (
+        "The panels almost touch",
+        "Die Panels berühren sich fast",
+        "Paneļi gandrīz saskaras",
+    ),
+    (
+        "Narrow",
+        "Schmal",
+        "Šaura",
+    ),
+    (
+        "Wide",
+        "Breit",
+        "Plata",
+    ),
+    (
+        "More of the wallpaper is visible",
+        "Mehr vom Hintergrundbild ist zu sehen",
+        "Vairāk redzams fona attēls",
+    ),
+    (
+        "Width",
+        "Breite",
+        "Platums",
+    ),
+    (
+        "How wide should the panels be?",
+        "Wie breit sollen die Panels sein?",
+        "Cik platiem jābūt paneļiem?",
+    ),
+    (
+        "All panels get the same width.",
+        "Alle Panels werden gleich breit.",
+        "Visi paneļi kļūst vienādi plati.",
+    ),
+    (
+        "If the screen is too small for all panels, they become narrower.",
+        "Reicht der Bildschirm nicht für alle, werden sie schmaler.",
+        "Ja ekrānā nepietiek vietas visiem, tie kļūst šaurāki.",
+    ),
+    (
+        "Narrow panels",
+        "Schmale Panels",
+        "Šauri paneļi",
+    ),
+    (
+        "For short names",
+        "Für kurze Namen",
+        "Īsiem nosaukumiem",
+    ),
+    (
+        "Wide panels",
+        "Breite Panels",
+        "Plati paneļi",
+    ),
+    (
+        "For long names",
+        "Für lange Namen",
+        "Gariem nosaukumiem",
+    ),
+    (
+        "Start",
+        "Beginn",
+        "Sākums",
+    ),
+    (
+        "Where should the grid start?",
+        "Wo soll das Raster beginnen?",
+        "Kur jāsākas režģim?",
+    ),
+    (
+        "The first panel lies in this corner, the others follow.",
+        "Das erste Panel liegt in dieser Ecke, die anderen folgen.",
+        "Pirmais panelis atrodas šajā stūrī, pārējie seko.",
+    ),
+    (
+        "Windows puts the icons of the desktop on the left. On the right, the panels do not cover them.",
+        "Windows legt die Desktop-Symbole nach links. Rechts verdecken die Panels sie nicht.",
+        "Windows darbvirsmas ikonas novieto pa kreisi. Labajā pusē paneļi tās neaizsedz.",
+    ),
+    (
+        "Should the grid stay?",
+        "Soll das Raster bestehen bleiben?",
+        "Vai režģim jāpaliek?",
+    ),
+    (
+        "Panels then return to the grid by themselves.",
+        "Panels rücken dann von selbst ins Raster.",
+        "Paneļi tad paši atgriežas režģī.",
+    ),
+    (
+        "If you drag a panel to another place, it takes the nearest cell there and the others move up. Without this, you arrange the panels again when you want to.",
+        "Ziehst du ein Panel woandershin, nimmt es dort den nächsten Platz und die anderen rücken nach. Ohne das Raster richtest du die Panels neu aus, wann du willst.",
+        "Ja paneli pārvelc citur, tas ieņem tuvāko vietu un pārējie pabīdās. Bez režģa paneļus sakārto no jauna, kad vēlies.",
+    ),
+    (
+        "Keep the grid",
+        "Raster beibehalten",
+        "Saglabāt režģi",
+    ),
+    (
+        "New and moved panels fall into place",
+        "Neue und verschobene Panels ordnen sich ein",
+        "Jauni un pārvietoti paneļi sakārtojas paši",
+    ),
+    (
+        "Panels stay where you put them",
+        "Panels bleiben, wo du sie hinlegst",
+        "Paneļi paliek, kur tos noliec",
+    ),
+    (
+        "The grid stays, also for new panels.",
+        "Das Raster bleibt, auch für neue Panels.",
+        "Režģis paliek, arī jauniem paneļiem.",
+    ),
 ];

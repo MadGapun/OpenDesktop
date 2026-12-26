@@ -20,8 +20,11 @@ impl App {
         let collapsed = !self.settings.windows[index].is_collapsed && !kept;
         // Promote the current expansion without restoring the collapsed bounds,
         // including when the double-click arrives during the hover animation.
-        window.hover_restore = None;
+        let place = window.hover_restore.take();
         self.set_panel_collapsed(hwnd, collapsed);
+        if let (Some(place), false) = (place, collapsed) {
+            self.remember_folded(hwnd, place);
+        }
         Ok(())
     }
     fn stop_hover_tracking(&self, hwnd: usize) {
@@ -34,6 +37,33 @@ impl App {
             }
         });
     }
+    /// Notes where an open panel belongs when it is folded, unless it has been
+    /// moved since it was opened from there.
+    fn remember_folded(&mut self, hwnd: usize, folded: RECT) {
+        let mut open = RECT::default();
+        let mut monitor = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..unsafe { std::mem::zeroed() }
+        };
+        unsafe {
+            GetWindowRect(hwnd as _, &mut open);
+            GetMonitorInfoW(
+                MonitorFromRect(&folded, MONITOR_DEFAULTTONEAREST),
+                &mut monitor,
+            );
+        }
+        open = motion::destination(hwnd as _).unwrap_or(open);
+        let expected = resized_panel_bounds(folded, open.bottom - open.top, monitor.rcWork);
+        if (open.left, open.top, open.right) == (expected.left, expected.top, expected.right) {
+            self.windows.get_mut(&hwnd).unwrap().folded = Some((folded, open));
+        }
+    }
+    /// A panel that was open under the pointer stays open.
+    pub(super) fn keep_hover_place(&mut self, hwnd: usize) {
+        if let Some(place) = self.windows.get(&hwnd).and_then(|w| w.hover_restore) {
+            self.remember_folded(hwnd, place);
+        }
+    }
     pub(super) fn set_panel_collapsed(&mut self, hwnd: usize, collapsed: bool) {
         let Some(index) = self.panel_index(hwnd) else {
             return;
@@ -43,11 +73,14 @@ impl App {
         let panel = &mut self.settings.windows[index];
         panel.is_collapsed = collapsed;
         let suppress = collapsed && panel_options::Options::read(panel).hover;
-        self.windows.get_mut(&hwnd).unwrap().hover_suppressed = suppress;
+        let window = self.windows.get_mut(&hwnd).unwrap();
+        window.hover_suppressed = suppress;
+        let folded = window.folded.take();
         unsafe {
             let mut bounds = RECT::default();
             GetWindowRect(hwnd as _, &mut bounds);
             bounds = motion::destination(hwnd as _).unwrap_or(bounds);
+            let before = bounds;
             let height = if collapsed {
                 chrome::scale(hwnd as _, PANEL_HEADER_HEIGHT)
             } else {
@@ -66,7 +99,18 @@ impl App {
             } else {
                 bounds.bottom = bounds.top + height;
             }
+            if let Some((place, _)) = folded.filter(|(place, open)| {
+                collapsed
+                    && (open.left, open.top, open.right, open.bottom)
+                        == (before.left, before.top, before.right, before.bottom)
+                    && place.bottom - place.top == height
+            }) {
+                bounds = place;
+            }
             motion::resize(hwnd as _, bounds, collapsed);
+            if !collapsed && before.bottom - before.top < height {
+                self.remember_folded(hwnd, before);
+            }
             if suppress {
                 // A manual collapse stays closed until the pointer leaves;
                 // otherwise the next cursor message would reopen it at once.

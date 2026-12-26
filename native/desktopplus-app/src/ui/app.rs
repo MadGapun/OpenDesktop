@@ -1,4 +1,5 @@
 use super::*;
+mod arrange;
 mod assistant_flows;
 mod behavior;
 mod displays;
@@ -14,7 +15,7 @@ use crate::{
     backup,
     config::Store,
     desktop_items,
-    model::{Layout, Panel, Settings, Tab},
+    model::{Layout, Panel, PanelGrid, Settings, Tab},
     worker::{Job, Output, Worker},
 };
 use dialog::Field;
@@ -46,6 +47,9 @@ struct PanelWindow {
     sort: usize,
     descending: bool,
     hover_restore: Option<RECT>,
+    /// Where an open panel lay when it was folded, and where it lies since. It can
+    /// have moved up to stay on the screen and returns when it is folded again.
+    folded: Option<(RECT, RECT)>,
     /// When a click on the header turned a temporary expansion into an open panel.
     hover_kept: Option<Instant>,
     hover_suppressed: bool,
@@ -72,6 +76,7 @@ struct App {
     smoke_errors: Vec<String>,
     settling: crate::settle::Settling,
     displays_changing: bool,
+    arranging: arrange::Arranging,
     /// Items from the desktop that the lists showed last.
     kept_items: HashSet<PathBuf>,
 }
@@ -376,6 +381,7 @@ pub fn run(
             smoke_errors: Vec::new(),
             settling: Default::default(),
             displays_changing: false,
+            arranging: Default::default(),
             kept_items: HashSet::new(),
         };
         app.return_forgotten_items();
@@ -393,6 +399,7 @@ pub fn run(
         }
         app.configure();
         app.register_hotkeys();
+        app.follow_grid();
         drag_drop::open_panels_while_dragging(main);
         app.configure_updates();
         if !startup || app.settings.close_behavior == "Exit" {
@@ -600,6 +607,7 @@ impl App {
                 sort: 0,
                 descending: false,
                 hover_restore: None,
+                folded: None,
                 hover_kept: None,
                 hover_suppressed: false,
                 fit_after_load: None,
@@ -1033,6 +1041,7 @@ impl App {
         unsafe {
             SetTimer(self.main, SAVE_TIMER, 500, None);
         }
+        self.follow_grid();
         saving::changed(&self.store, &self.settings);
     }
     fn capture_geometry(&mut self) {
@@ -1609,6 +1618,12 @@ impl App {
             Event::Introduction(action) => self.introduction_action(action)?,
             Event::SortRules(action) => self.sort_rule_action(action)?,
             Event::PreferenceSaved(command, answer) => self.save_preference(command, answer)?,
+            Event::PreferenceCancelled(ARRANGE) => {
+                unsafe {
+                    DestroyWindow(control(self.main, dashboard::form_id(ARRANGE)));
+                }
+                self.command(self.main as usize, OVERVIEW)?;
+            }
             Event::PreferenceCancelled(command) => {
                 unsafe {
                     DestroyWindow(control(self.main, dashboard::form_id(command)));
@@ -1722,6 +1737,7 @@ impl App {
                 }
             }
             Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
+            Event::Timer(GRID_TIMER) => self.grid_due(),
             Event::DrivesChanged => {
                 backdrop::retry();
                 let _ = self.worker.sender.send(Job::CheckFolders);
@@ -1787,6 +1803,7 @@ impl App {
                 }
             }
             Event::Geometry(hwnd) => {
+                self.keep_hover_place(hwnd);
                 if let Some(window) = self.windows.get_mut(&hwnd) {
                     if window.hover_restore.take().is_some() {
                         window.hover_kept = Some(Instant::now());
@@ -1802,6 +1819,7 @@ impl App {
                 }
                 if self.windows.contains_key(&hwnd) {
                     self.capture_geometry();
+                    self.panel_moved(hwnd);
                     self.changed();
                     self.observe_introduction(hwnd);
                 }
@@ -1948,6 +1966,7 @@ impl App {
                         &[
                             (OPEN, "Open DesktopPlus".into()),
                             (TOGGLE, "Show / hide panels".into()),
+                            (ARRANGE_NOW, "Arrange panels".into()),
                             (EXIT, "Exit".into()),
                         ],
                     ) {
@@ -2261,7 +2280,8 @@ impl App {
                 self.open_introduction()?;
                 introduction::focus(introduction::page(self.main));
             }
-            GENERAL | THEMES | SHORTCUTS | HELP => self.open_preference(command)?,
+            ARRANGE_NOW => self.arrange_again()?,
+            GENERAL | THEMES | SHORTCUTS | HELP | ARRANGE => self.open_preference(command)?,
             LAYOUT_BUILDER => {
                 if self.panel_index(hwnd).is_some() {
                     self.panel_layout_builder(hwnd)?;
@@ -2754,6 +2774,7 @@ impl App {
             .into_iter()
             .chain(dashboard::NAVIGATION.iter().copied())
             .chain(dashboard::ACTIONS.iter().copied())
+            .chain([dashboard::ARRANGE_CAPTION])
         {
             set_text(control(self.main, id as i32), &crate::locale::text(caption));
         }
@@ -2935,6 +2956,7 @@ impl App {
         let layout = Layout {
             name,
             panels: self.settings.windows.clone(),
+            panel_grid: self.settings.panel_grid.clone(),
             appearance: self.settings.appearance.clone(),
             ..Layout::default()
         };
@@ -2953,6 +2975,14 @@ impl App {
     fn apply_layout(&mut self, layout: Layout) -> Result<(), String> {
         self.backup("Before applying layout")?;
         self.settings.windows = layout.panels;
+        // The places of the layout count, so a grid is only kept if it had one.
+        self.settings.panel_grid = layout.panel_grid.or_else(|| {
+            self.settings.panel_grid.take().map(|grid| PanelGrid {
+                keep: false,
+                ..grid
+            })
+        });
+        self.arranging = Default::default();
         self.settings.appearance = layout.appearance;
         self.reopen()
     }

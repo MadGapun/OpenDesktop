@@ -35,7 +35,7 @@ pub(super) fn fields() -> Vec<Input> {
 fn guide_page(page: Option<u16>) -> &'static str {
     match page {
         None => "Dateien",
-        Some(OVERVIEW) => "Panels",
+        Some(OVERVIEW | ARRANGE) => "Panels",
         Some(INTRODUCTION) => "Erste-Schritte",
         Some(ASSISTANT) => "Assistent",
         Some(AUTO_SORT) => "Sortierregeln",

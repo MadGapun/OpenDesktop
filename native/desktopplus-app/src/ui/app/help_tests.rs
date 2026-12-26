@@ -92,6 +92,7 @@ fn the_guide_opens_at_pages_that_exist() {
     for page in [
         None,
         Some(OVERVIEW),
+        Some(ARRANGE),
         Some(INTRODUCTION),
         Some(ASSISTANT),
         Some(AUTO_SORT),

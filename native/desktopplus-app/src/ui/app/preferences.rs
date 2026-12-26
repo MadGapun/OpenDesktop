@@ -15,6 +15,9 @@ fn validate(command: u16, values: &[String]) -> Result<(), String> {
         SHORTCUTS if values.iter().any(|value| hotkey(value).is_none()) => {
             return Err("Use a shortcut such as Ctrl + Alt + H.".into());
         }
+        ARRANGE => {
+            arrange::read(values)?;
+        }
         _ => {}
     }
     Ok(())
@@ -185,6 +188,10 @@ impl App {
                     ],
                 ),
                 HELP => ("Help and about", help::fields()),
+                ARRANGE => (
+                    "Arrange panels",
+                    arrange::fields(&self.settings.panel_grid.clone().unwrap_or_default()),
+                ),
                 _ => return Ok(()),
             };
             form::embed(self.main, command, title, fields, move |values| {
@@ -208,6 +215,9 @@ impl App {
         command: u16,
         answer: form::Answer,
     ) -> Result<(), String> {
+        if command == ARRANGE {
+            return self.save_grid(answer);
+        }
         if let Some(action) = answer.action {
             return if command == HELP {
                 self.help_action(action)

@@ -122,12 +122,15 @@ const HIDE_TAB: u16 = 251;
 const INTRODUCTION: u16 = 252;
 const ASSISTANT: u16 = 253;
 const GUIDE: u16 = 254;
+const ARRANGE: u16 = 255;
+const ARRANGE_NOW: u16 = 256;
 const HOVER_TIMER: usize = 5;
 const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
 const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
 const DRAG_TIMER: usize = 18;
+const GRID_TIMER: usize = 19;
 static END_ACCEPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Start of GUID_IO_VOLUME_LOCK, which no other event shares.
 const VOLUME_LOCK: u32 = 0x5070_8874;

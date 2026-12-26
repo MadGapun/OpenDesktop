@@ -103,6 +103,7 @@ impl Windows {
             smoke_errors: Vec::new(),
             settling: Default::default(),
             displays_changing: false,
+            arranging: Default::default(),
             kept_items: HashSet::new(),
         };
         for (hwnd, is_hidden) in [(visible, false), (hidden, true)] {
@@ -121,6 +122,7 @@ impl Windows {
                     sort: 0,
                     descending: false,
                     hover_restore: None,
+                    folded: None,
                     hover_kept: None,
                     hover_suppressed: false,
                     fit_after_load: None,

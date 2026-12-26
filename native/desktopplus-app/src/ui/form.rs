@@ -88,7 +88,11 @@ pub fn embed(
         embedded: Some(command),
         title: crate::locale::text(title),
         subtitle: embedded_subtitle(Some(command)),
-        accept: "Save",
+        accept: if command == ARRANGE {
+            "Arrange"
+        } else {
+            "Save"
+        },
     });
     unsafe {
         let instance = GetModuleHandleW(null());
@@ -204,7 +208,7 @@ pub fn relabel(hwnd: HWND) {
             },
         }
     }
-    set_text(control(hwnd, IDOK), &crate::locale::text("Save"));
+    set_text(control(hwnd, IDOK), &crate::locale::text(data.accept));
     set_text(control(hwnd, IDCANCEL), &crate::locale::text("Cancel"));
     status(hwnd, "");
     unsafe {

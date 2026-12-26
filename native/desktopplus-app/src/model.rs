@@ -428,12 +428,58 @@ impl Default for Theme {
     }
 }
 
+/// How all panels are arranged together. Sizes are for a scaling of 100 %.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct PanelGrid {
+    pub fold: bool,
+    pub gap: i32,
+    pub width: i32,
+    /// 0 for as many as needed.
+    pub columns: usize,
+    pub by_row: bool,
+    pub from_right: bool,
+    pub from_bottom: bool,
+    /// Panels return to the grid after every change.
+    pub keep: bool,
+    /// Identifiers of the panels, first cell first.
+    pub order: Vec<String>,
+}
+impl Default for PanelGrid {
+    fn default() -> Self {
+        Self {
+            fold: true,
+            gap: 8,
+            width: 300,
+            columns: 0,
+            by_row: false,
+            // Windows puts the desktop icons on the left.
+            from_right: true,
+            from_bottom: false,
+            keep: true,
+            order: Vec::new(),
+        }
+    }
+}
+impl PanelGrid {
+    /// Top left, top right, bottom left, bottom right.
+    pub fn corner(&self) -> usize {
+        usize::from(self.from_right) + 2 * usize::from(self.from_bottom)
+    }
+    pub fn set_corner(&mut self, corner: usize) {
+        self.from_right = corner % 2 == 1;
+        self.from_bottom = corner >= 2;
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Layout {
     pub name: String,
     pub panels: Vec<Panel>,
     pub appearance: Theme,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub panel_grid: Option<PanelGrid>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -556,6 +602,8 @@ pub struct Settings {
     /// Panel places for each arrangement of monitors, the one in use first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub panel_places: Vec<Places>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub panel_grid: Option<PanelGrid>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -574,6 +622,7 @@ impl Default for Settings {
             global_shortcuts: Shortcuts::default(),
             sort_storage: Vec::new(),
             panel_places: Vec::new(),
+            panel_grid: None,
             extra: Map::new(),
         }
     }
