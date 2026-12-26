@@ -230,6 +230,52 @@ fn a_choice_that_replaces_the_fields_outlives_its_own_message() {
 }
 
 #[test]
+fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
+    use std::sync::Mutex;
+    // What a drawn form would have shown: the form itself, and how far down the
+    // choice of the panel and a field in view are.
+    static SEEN: Mutex<Option<(bool, i32, i32)>> = Mutex::new(None);
+    unsafe extern "system" fn probe(
+        hwnd: HWND,
+        message: u32,
+        w: WPARAM,
+        l: LPARAM,
+        _: usize,
+        field: usize,
+    ) -> LRESULT {
+        if message == WM_SETREDRAW && w != 0 {
+            let top = |parent: HWND, id: i32| {
+                let mut bounds = RECT::default();
+                unsafe {
+                    GetWindowRect(control(parent, id), &mut bounds);
+                    MapWindowPoints(null_mut(), parent, (&raw mut bounds).cast(), 2);
+                }
+                bounds.top
+            };
+            let studio = unsafe { GetParent(hwnd) };
+            *SEEN.lock().unwrap() =
+                Some((visible(hwnd), top(studio, SCOPE), top(hwnd, field as i32)));
+        }
+        unsafe { DefSubclassProc(hwnd, message, w, l) }
+    }
+    let studio = Studio::new();
+    command(studio.0, 700);
+    let body = control(studio.0, BODY);
+    assert!(visible(body));
+    let field = unsafe { GetDlgCtrlID(studio.field("style")) };
+    unsafe { SetWindowSubclass(body, Some(probe), 100, field as usize) };
+    rebuild(studio.0);
+    unsafe { RemoveWindowSubclass(body, Some(probe), 100) };
+    // Every control starts in the upper left corner of its window.
+    let seen = SEEN.lock().unwrap().take();
+    assert!(
+        matches!(seen, Some((false, scope, field)) if scope > 0 && field > 0),
+        "{seen:?}"
+    );
+    assert!(visible(body));
+}
+
+#[test]
 fn the_list_of_a_choice_stays_open_when_its_field_gets_the_focus() {
     let studio = Studio::new();
     let body = control(studio.0, BODY);

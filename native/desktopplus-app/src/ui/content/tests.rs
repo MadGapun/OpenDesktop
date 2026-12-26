@@ -55,6 +55,7 @@ impl Panel {
                         tab_count: 2,
                         kind: "Folder".into(),
                         loaded: false,
+                        failed: false,
                         searching: false,
                         search_open: false,
                         options: Default::default(),

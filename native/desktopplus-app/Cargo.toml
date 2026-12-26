@@ -1,6 +1,6 @@
 [package]
 name = "desktopplus"
-version = "2.3.106"
+version = "2.3.107"
 edition = "2024"
 rust-version = "1.85"
 publish = false
@@ -25,7 +25,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Com", "Win32_System_IO", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_LibraryLoader",
     "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Time",
     "Win32_System_SystemServices", "Win32_System_WindowsProgramming", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs",
-    "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
+    "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
     "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_Globalization", "Win32_Networking_WinHttp",
 ] }
 

@@ -24,6 +24,31 @@ fn releasing_any_required_key_ends_the_foreground_chord() {
     assert!(!hotkey_held_with("", |_| true));
 }
 
+#[test]
+fn shortcuts_are_shown_in_the_selected_language_and_saved_in_one_spelling() {
+    let folder = std::env::temp_dir().join(crate::model::new_id());
+    for (language, shown) in [
+        ("de", "Strg + Alt + H"),
+        ("en", "Ctrl + Alt + H"),
+        ("lv", "Ctrl + Alt + H"),
+    ] {
+        crate::locale::configure(language, &folder);
+        for typed in ["Strg + Alt + H", "ctrl+alt+h", "Control + ALT + H"] {
+            assert_eq!(saved_shortcut(typed), "Ctrl + Alt + H");
+            assert_eq!(shown_shortcut(typed), shown, "{language}");
+        }
+        assert_eq!(hotkey(&shown_shortcut("Ctrl + Alt + H")), hotkey(shown));
+    }
+    crate::locale::configure("en", &folder);
+    assert_eq!(
+        saved_shortcut("umschalt + windows + f10"),
+        "Shift + Win + F10"
+    );
+    // Not a shortcut. It stays as it is, so that the person can correct it.
+    assert_eq!(saved_shortcut("Strg + nothing"), "Strg + nothing");
+    assert_eq!(shown_shortcut(""), "");
+}
+
 // Exercise actual Win32 visibility and stacking without opening the application
 // or sending keyboard input. All test windows stay outside the visible desktop.
 struct Windows {
@@ -96,7 +121,7 @@ impl Windows {
                     sort: 0,
                     descending: false,
                     hover_restore: None,
-                    hover_held_open: false,
+                    hover_kept: None,
                     hover_suppressed: false,
                     fit_after_load: None,
                     image_gate: Arc::new(AtomicU64::new(0)),

@@ -126,6 +126,7 @@ const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
 const UPDATE_TIMER: usize = 8;
 const ZOOM_STATUS_TIMER: usize = 9;
+const DRAG_TIMER: usize = 18;
 static END_ACCEPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Start of GUID_IO_VOLUME_LOCK, which no other event shares.
 const VOLUME_LOCK: u32 = 0x5070_8874;
@@ -165,6 +166,7 @@ enum Event {
     ApplyZoom(usize),
     HideZoom(usize),
     DisplayScale(usize),
+    WindowsColors,
 }
 struct ViewData {
     source: Option<content::Source>,
@@ -180,6 +182,7 @@ struct ViewData {
     tab_count: usize,
     kind: String,
     loaded: bool,
+    failed: bool,
     searching: bool,
     search_open: bool,
     options: panel_options::Options,
@@ -197,6 +200,24 @@ thread_local! {
     static PALETTE: RefCell<Palette> = RefCell::new(Palette::new(&Theme::default()));
     static METADATA: RefCell<MetadataCache> = RefCell::new(MetadataCache::default());
     static PANEL_PALETTES: RefCell<HashMap<usize, Palette>> = RefCell::new(HashMap::new());
+}
+/// Opens a collapsed panel that expands under the pointer and watches when it leaves.
+fn track_hover(hwnd: HWND) {
+    let start = VIEWS.with(|views| {
+        if let Some(view) = views.borrow_mut().get_mut(&(hwnd as usize)) {
+            if view.options.hover && view.collapsed && !view.hover_tracking {
+                view.hover_tracking = true;
+                return true;
+            }
+        }
+        false
+    });
+    if start {
+        unsafe {
+            SetTimer(hwnd, HOVER_TIMER, 32, None);
+        }
+        emit(Event::Hover(hwnd as usize));
+    }
 }
 fn with_palette<T>(hwnd: HWND, apply: impl FnOnce(&Palette) -> T) -> T {
     PANEL_PALETTES.with(|palettes| {
@@ -1499,6 +1520,19 @@ unsafe extern "system" fn window_proc(
         WM_DISPLAYCHANGE if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1 => {
             emit(Event::DisplaysChanged);
         }
+        // Windows sends this when transparency effects are switched on or off.
+        WM_SETTINGCHANGE
+            if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1
+                && lparam != 0
+                && unsafe {
+                    windows_sys::Win32::Globalization::lstrcmpiW(
+                        lparam as _,
+                        wide("ImmersiveColorSet").as_ptr(),
+                    )
+                } == 0 =>
+        {
+            emit(Event::WindowsColors);
+        }
         WM_CLOSE => {
             emit(Event::Close(hwnd as usize));
             return 0;
@@ -1525,6 +1559,10 @@ unsafe extern "system" fn window_proc(
             return 0;
         }
         WM_TIMER => {
+            if wparam == DRAG_TIMER {
+                drag_drop::follow_pointer(hwnd);
+                return 0;
+            }
             if wparam == ZOOM_TIMER {
                 emit(Event::ApplyZoom(hwnd as usize));
                 return 0;
@@ -1547,23 +1585,7 @@ unsafe extern "system" fn window_proc(
             ));
             return 0;
         }
-        WM_SETCURSOR if chrome::panel(hwnd) => {
-            let start = VIEWS.with(|views| {
-                if let Some(view) = views.borrow_mut().get_mut(&(hwnd as usize)) {
-                    if view.options.hover && view.collapsed && !view.hover_tracking {
-                        view.hover_tracking = true;
-                        return true;
-                    }
-                }
-                false
-            });
-            if start {
-                unsafe {
-                    SetTimer(hwnd, HOVER_TIMER, 32, None);
-                }
-                emit(Event::Hover(hwnd as usize));
-            }
-        }
+        WM_SETCURSOR if chrome::panel(hwnd) => track_hover(hwnd),
         TRAY_MESSAGE => {
             emit(Event::Tray(lparam as u32 & 0xffff));
             return 0;

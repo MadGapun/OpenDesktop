@@ -63,6 +63,7 @@ pub fn create(hwnd: HWND) {
                 tab_count: 0,
                 kind: String::new(),
                 loaded: true,
+                failed: false,
                 searching: false,
                 search_open: false,
                 options: panel_options::Options::default(),

@@ -935,6 +935,33 @@ pub fn configure(code: &str, directory: &Path) {
                 "Meklēt mapē un apakšmapēs…",
             ),
             ("Loading…", "Wird geladen…", "Notiek ielāde…"),
+            ("Test", "Testen", "Pārbaudīt"),
+            ("invoice.pdf", "rechnung.pdf", "invoice.pdf"),
+            (
+                "Cannot open {item}",
+                "Öffnen nicht möglich: {item}",
+                "Nevar atvērt: {item}",
+            ),
+            (
+                "This folder is not available",
+                "Dieser Ordner ist nicht erreichbar",
+                "Šī mape nav pieejama",
+            ),
+            (
+                "It appears here again as soon as Windows can open it.",
+                "Er erscheint hier wieder, sobald Windows ihn öffnen kann.",
+                "Tā šeit atkal parādīsies, tiklīdz Windows varēs to atvērt.",
+            ),
+            (
+                "The Recycle Bin is not available",
+                "Der Papierkorb ist nicht erreichbar",
+                "Atkritne nav pieejama",
+            ),
+            (
+                "Transparency effects are off in Windows, so this glass shows only its color.",
+                "Die Transparenzeffekte von Windows sind aus, dieses Glas zeigt nur seine Farbe.",
+                "Windows caurspīdīguma efekti ir izslēgti, tāpēc šis stikls rāda tikai krāsu.",
+            ),
             ("Save", "Speichern", "Saglabāt"),
             ("Cancel", "Abbrechen", "Atcelt"),
             ("Show in Explorer", "Im Explorer anzeigen", "Rādīt pārlūkā"),

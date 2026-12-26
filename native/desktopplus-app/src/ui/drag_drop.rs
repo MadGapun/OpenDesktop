@@ -105,5 +105,57 @@ pub(super) fn finish_internal(source: usize, files: &[PathBuf]) -> bool {
     true
 }
 
+thread_local! { static MAIN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+
+/// While another program drags files, the pointer belongs to that program and the
+/// panels do not hear of it. Windows announces when a window takes the pointer, so
+/// nothing has to run as long as no button is held.
+pub(super) fn open_panels_while_dragging(main: HWND) {
+    use windows_sys::Win32::UI::Accessibility::*;
+    unsafe extern "system" fn captured(
+        _: HWINEVENTHOOK,
+        _: u32,
+        _: HWND,
+        _: i32,
+        _: i32,
+        _: u32,
+        _: u32,
+    ) {
+        if button_held() {
+            unsafe { SetTimer(MAIN.get() as _, DRAG_TIMER, 100, None) };
+        }
+    }
+    MAIN.set(main as usize);
+    // Windows removes the hook together with the thread.
+    unsafe {
+        SetWinEventHook(
+            EVENT_SYSTEM_CAPTURESTART,
+            EVENT_SYSTEM_CAPTURESTART,
+            null_mut(),
+            Some(captured),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+    }
+}
+fn button_held() -> bool {
+    [VK_LBUTTON, VK_RBUTTON]
+        .iter()
+        .any(|button| unsafe { GetAsyncKeyState(*button as i32) } < 0)
+}
+pub(super) fn follow_pointer(main: HWND) {
+    unsafe {
+        if !button_held() {
+            KillTimer(main, DRAG_TIMER);
+            return;
+        }
+        let mut point = POINT::default();
+        if GetCursorPos(&mut point) != 0 {
+            track_hover(GetAncestor(WindowFromPoint(point), GA_ROOT));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

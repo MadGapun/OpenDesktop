@@ -452,6 +452,7 @@ mod tests {
                     tab_count: 1,
                     kind: "Folder".into(),
                     loaded: true,
+                    failed: false,
                     searching: false,
                     search_open: false,
                     options: panel_options::Options {

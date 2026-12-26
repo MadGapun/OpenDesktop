@@ -397,6 +397,8 @@ switch ($Suite) {
             Check ($veto -eq "") "round ${round}: Windows may remove the drive while a panel shows it $veto"
             Check (-not (Test-Path $folder)) "round ${round}: the drive is gone"
             Check ([DPLife]::Responds((Get-Named $app.Id "Stick"))) "round ${round}: the panel still responds"
+            Wait-For { [DPLife]::Texts((Get-Named $app.Id "Stick")) -like "*ffnen nicht m*glich: $folder*" } "round ${round}: message about the missing drive"
+            Check $true "round ${round}: the panel says in German that the folder cannot be opened"
             Connect-Drive
             Wait-For { (Count-Rows $app) -eq $rows } "round ${round}: files after connecting the drive again" 60
             New-Sample (Join-Path $folder "Neu $round.txt")
@@ -1011,6 +1013,7 @@ switch ($Suite) {
         Stop-App $app
     }
     "Appearance" {
+        Add-Type -AssemblyName System.Drawing
         # Real clicks on the lists of the design studio. The other suites set lists by message and cannot see
         # whether a list stays open or whether the program survives the click.
         Reset-Data
@@ -1098,6 +1101,44 @@ switch ($Suite) {
         [void][DPLife]::PostMessage([DPLife]::GetDlgItem($design, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
         Wait-For { [IO.File]::ReadAllText($settingsFile) -like "*#F3F5F9*" } "saved colors"
         Check $true "the chosen palette is saved"
+        Stop-App $app
+
+        # The height that fits the contents shows every row.
+        foreach ($number in 1..11) { New-Sample (Join-Path $folder "Liste $number.txt") }
+        $personal = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        function Set-Transparency([int]$Value) {
+            if (-not (Test-Path $personal)) { New-Item -Path $personal -Force | Out-Null }
+            New-ItemProperty -Path $personal -Name "EnableTransparency" -Value $Value -PropertyType DWord -Force | Out-Null
+            $name = [Runtime.InteropServices.Marshal]::StringToHGlobalUni("ImmersiveColorSet")
+            [void][DPLife]::Send((Get-Named $app.Id "DesktopPlus"), 0x1A, [IntPtr]::Zero, $name); Start-Sleep -Seconds 1
+        }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Appearance = @{ GlassMode = "frosted"; GlassOpacity = 40; BackgroundColor = "#F3F5F9"; TextColor = "#101010" }
+            Windows = @(@{ PanelTitle = "Eins"; FolderPath = $folder; DefaultFolderPath = $folder; ViewMode = "details"; Left = 1200; Top = 40; Width = 420; Height = 300 }) }
+        $app = Start-App $Executable
+        $panel = Get-Named $app.Id "Eins"; $list = [DPLife]::GetDlgItem($panel, 100)
+        Wait-For { [int][DPLife]::Send($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero) -ge 12 } "files in the panel"
+        # The command changes the width first and the height once the width fits.
+        foreach ($time in 1..3) { [void][DPLife]::PostMessage($panel, 0x111, [IntPtr]243, [IntPtr]::Zero); Start-Sleep -Milliseconds 700 }
+        $rows = [int][DPLife]::Send($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero); $fits = [int][DPLife]::Send($list, 0x1028, [IntPtr]::Zero, [IntPtr]::Zero)
+        $problems = @()
+        Write-Host "  Rows: $rows, room for $fits, panel at $([DPLife]::Place($panel))"
+        if ($fits -lt $rows -or $fits -gt $rows + 1) { $problems += "the fitted height has room for $fits of $rows rows" }
+
+        # Without transparency effects Windows has no glass to show. The panel then keeps its color.
+        Set-Transparency 0
+        [void][DPLife]::SetWindowPos($panel, [IntPtr](-1), 1200, 40, 420, 800, 0x50); Start-Sleep -Seconds 1
+        $bounds = [DPLife]::Bounds($panel)
+        $bitmap = New-Object Drawing.Bitmap 1, 1; $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $graphics.CopyFromScreen($bounds.Right - 60, $bounds.Bottom - 80, 0, 0, $bitmap.Size); $graphics.Dispose()
+        $point = $bitmap.GetPixel(0, 0); Write-Host "  Panel without transparency effects: $($point.R), $($point.G), $($point.B)"
+        if ([Math]::Abs($point.R - 0xF3) + [Math]::Abs($point.G - 0xF5) + [Math]::Abs($point.B - 0xF9) -gt 12) { $problems += "without transparency effects the panel loses its color" }
+        Send-Command $app 205; Send-Command $app 229
+        Wait-For { $script:design = [DPLife]::ChildOfClass((Get-Named $app.Id "DesktopPlus"), "DesktopPlus.Rust.DesignStudio"); $script:design -ne [IntPtr]::Zero } "design studio"
+        $design = $script:design; Show-Page 1
+        if ([DPLife]::Texts($design) -notlike "*Transparenzeffekte von Windows sind aus*") { $problems += "the page Glass does not mention the transparency effects" }
+        Set-Transparency 1; Show-Page 0; Show-Page 1
+        if ([DPLife]::Texts($design) -like "*Transparenzeffekte von Windows sind aus*") { $problems += "the page Glass still warns after the transparency effects are on" }
+        Check (-not $problems.Count) "fitted height and glass without transparency effects $($problems -join '; ')"
         Stop-App $app
     }
     "Robust" {
@@ -1447,6 +1488,30 @@ switch ($Suite) {
         $process = Start-Process -FilePath $Executable -ArgumentList "--configure-startup", "return-desktop-items" -PassThru -Wait
         Check ($process.ExitCode -eq 0 -and (Same (Join-Path $desktop "Gelistet.lnk") $listedHash)) "uninstalling returns the items to the desktop"
         Check (-not (Test-Path -LiteralPath $kept)) "nothing is left behind"
+
+        # A collapsed panel that opens under the pointer also opens for an icon that is dragged over it.
+        $note = Join-Path $desktop "Notiz.txt"; New-Sample $note; $noteHash = (Get-FileHash -LiteralPath $note).Hash
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @(@{ PanelTitle = "Ablage"; FolderPath = $shelf; DefaultFolderPath = $shelf; ExpandOnHover = $true; IsCollapsed = $true; Left = 900; Top = 40; Width = 400; Height = 48; ExpandedHeight = 300 }) }
+        $app = Start-App $Executable; Hide-Main
+        function Height { $rect = [DPLife]::Bounds((Get-Named $app.Id "Ablage")); $rect.Bottom - $rect.Top }
+        Wait-For { (Get-Named $app.Id "Ablage") -ne [IntPtr]::Zero } "collapsed panel"
+        # Explorer sometimes shows a new file only after a refresh.
+        Wait-For { [void][DPLife]::Send([DPLife]::DesktopView(), 0x111, [IntPtr]0x7103, [IntPtr]::Zero); Start-Sleep -Milliseconds 500; Get-Icon "Notiz" } "icon Notiz on the desktop" 40; Start-Sleep -Seconds 1
+        Check ((Height) -lt 100) "the panel is collapsed"
+        $box = Get-Icon "Notiz"; $from = @([int](($box.Left + $box.Right) / 2), [int](($box.Top + $box.Bottom) / 2)); $over = @(1100, 64)
+        [DPLife]::Move($from[0], $from[1]); Start-Sleep -Milliseconds 200; [DPLife]::Button($true); Start-Sleep -Milliseconds 150
+        foreach ($step in 1..20) { [DPLife]::Move([int]($from[0] + ($over[0] - $from[0]) * $step / 20), [int]($from[1] + ($over[1] - $from[1]) * $step / 20)); Start-Sleep -Milliseconds 30 }
+        try { Wait-For { (Height) -gt 200 } "panel opens while an icon is over it" 5 }
+        finally {
+            foreach ($step in 1..10) { [DPLife]::Move($over[0], $over[1] + 15 * $step); Start-Sleep -Milliseconds 40 }
+            Start-Sleep -Milliseconds 300; [DPLife]::Button($false)
+        }
+        Wait-For { -not (Test-Path -LiteralPath $note) } "file leaves the desktop"
+        Check (Same (Join-Path $shelf "Notiz.txt") $noteHash) "a file dragged over a collapsed panel opens it and lands inside"
+        [DPLife]::Move(600, 700)
+        Wait-For { (Height) -lt 100 } "panel closes when the pointer leaves" 10
+        Check $true "the panel closes again when the pointer leaves"
+        Stop-App $app
     }
     "Soak" {
         Reset-Data

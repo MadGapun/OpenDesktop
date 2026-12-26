@@ -123,6 +123,21 @@ pub fn embed(
         Ok(hwnd)
     }
 }
+/// Changes the texts that are in the fields, also those that are not saved yet.
+pub fn rewrite(hwnd: HWND, change: impl Fn(&str) -> String) {
+    let pointer = state(hwnd);
+    if pointer.is_null() {
+        return;
+    }
+    let count = unsafe { (*pointer).fields.len() };
+    for index in 0..count as i32 {
+        let field = control(control(hwnd, BODY), 1000 + index);
+        let (before, after) = (text(field), change(&text(field)));
+        if before != after {
+            set_text(field, &after);
+        }
+    }
+}
 pub fn status(hwnd: HWND, caption: &str) {
     set_text(control(hwnd, 802), &crate::locale::text(caption));
 }

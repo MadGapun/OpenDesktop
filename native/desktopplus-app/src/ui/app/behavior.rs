@@ -12,8 +12,12 @@ impl App {
             return self.command(hwnd, COLLAPSE);
         }
         let window = self.windows.get_mut(&hwnd).unwrap();
-        window.hover_held_open = !window.hover_held_open;
-        let collapsed = !window.hover_held_open;
+        // The first click of this double-click can already have kept a temporary
+        // expansion. The panel only looked open then, so it must not close now.
+        let kept = window.hover_kept.take().is_some_and(|at| {
+            at.elapsed().as_millis() <= u128::from(unsafe { GetDoubleClickTime() })
+        });
+        let collapsed = !self.settings.windows[index].is_collapsed && !kept;
         // Promote the current expansion without restoring the collapsed bounds,
         // including when the double-click arrives during the hover animation.
         window.hover_restore = None;
@@ -151,7 +155,7 @@ impl App {
         };
         if !panel_options::Options::read(&self.settings.windows[index]).hover {
             let window = self.windows.get_mut(&hwnd).unwrap();
-            window.hover_held_open = false;
+            window.hover_kept = None;
             window.hover_suppressed = false;
             self.restore_hover(hwnd);
             return;
@@ -269,13 +273,23 @@ impl App {
                     return false;
                 }
             } else {
-                let header = if view == "details" {
-                    chrome::content_scale(hwnd as _, 36)
-                } else {
-                    0
-                };
                 let content_height = if view == "details" {
-                    count * chrome::content_scale(hwnd as _, 30) + header
+                    let mut row = RECT {
+                        left: LVIR_BOUNDS as i32,
+                        ..Default::default()
+                    };
+                    // Rows grow with the font and the icons, so ask the list.
+                    let row =
+                        if SendMessageW(list, LVM_GETITEMRECT, 0, &mut row as *mut RECT as isize)
+                            != 0
+                        {
+                            row.bottom - row.top
+                        } else {
+                            chrome::content_scale(hwnd as _, 30)
+                        };
+                    let mut header = RECT::default();
+                    GetWindowRect(SendMessageW(list, LVM_GETHEADER, 0, 0) as HWND, &mut header);
+                    count * row + header.bottom - header.top
                 } else {
                     let columns = ((client.right - client.left) / cell_width).max(1);
                     ((count + columns - 1) / columns) * cell_height + chrome::scale(hwnd as _, 8)

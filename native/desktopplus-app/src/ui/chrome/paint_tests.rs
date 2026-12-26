@@ -15,6 +15,7 @@ pub(super) fn header_view(style: HeaderStyle) -> ViewData {
         tab_count: 2,
         kind: "Folder".into(),
         loaded: true,
+        failed: false,
         searching: false,
         search_open: false,
         options: panel_options::Options {
