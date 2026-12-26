@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- A panel comes in front of the other panels as soon as it opens, with a click or under the pointer. Before, you had to click it. Windows of other programs still cover it.
 - A panel that moved up when it was opened near the bottom of the screen returns to its old place when it is folded. (#101)
 
 ## [2.3.108] - 2026-12-26

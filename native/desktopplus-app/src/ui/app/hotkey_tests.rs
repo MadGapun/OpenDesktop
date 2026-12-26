@@ -122,6 +122,7 @@ impl Windows {
                     descending: false,
                     hover_restore: None,
                     folded_place: None,
+                    unfolded: None,
                     hover_kept: None,
                     hover_suppressed: false,
                     fit_after_load: None,
@@ -655,4 +656,55 @@ fn a_saved_layout_can_be_deleted_after_a_question() {
         .map(|layout| layout.name.as_str())
         .collect();
     assert_eq!(names, ["Work"]);
+}
+
+#[test]
+fn the_panel_that_unfolded_last_lies_in_front_of_the_others() {
+    let mut fixture = Windows::new();
+    let (first, second, covering) = (fixture.visible, fixture.hidden, fixture.covering);
+    let app = &mut fixture.app;
+    let ahead = |a: HWND, b: HWND| unsafe {
+        let mut below = GetWindow(a, GW_HWNDNEXT);
+        while !below.is_null() && below != b {
+            below = GetWindow(below, GW_HWNDNEXT);
+        }
+        !below.is_null()
+    };
+    for panel in &mut app.settings.windows {
+        panel.is_hidden = false;
+        panel.is_collapsed = true;
+        panel_options::Options {
+            hover: true,
+            ..Default::default()
+        }
+        .write(panel);
+    }
+    app.sync_panel_visibility();
+    assert!(ahead(covering, first) && ahead(covering, second));
+    let hover = |app: &mut App, hwnd: HWND, inside| {
+        let mut bounds = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut bounds) };
+        app.hover_at(hwnd as usize, inside, bounds);
+    };
+    for (front, back) in [(first, second), (second, first), (first, second)] {
+        // Unfolding under the pointer is enough, nobody clicks.
+        hover(app, front, true);
+        assert!(ahead(front, back));
+        // Windows of other programs still cover the panels.
+        assert!(ahead(covering, front));
+        hover(app, front, false);
+        assert!(ahead(front, back));
+        // Neither the shortcut nor hiding other panels mixes up the order.
+        app.set_foreground(true);
+        assert!(ahead(front, back));
+        app.set_foreground(false);
+        assert!(ahead(front, back) && ahead(covering, front));
+        app.sync_panel_visibility();
+        assert!(ahead(front, back) && ahead(covering, front));
+    }
+    // The same applies to a panel that is opened with its button or a double-click.
+    app.set_panel_collapsed(second as usize, false);
+    assert!(ahead(second, first) && ahead(covering, second));
+    app.set_panel_collapsed(first as usize, false);
+    assert!(ahead(first, second) && ahead(covering, first));
 }

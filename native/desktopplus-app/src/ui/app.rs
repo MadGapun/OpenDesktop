@@ -51,6 +51,8 @@ struct PanelWindow {
     /// Where an open panel was folded, and the bounds it got when it opened. It
     /// returns there unless it was moved in between.
     folded_place: Option<(RECT, RECT)>,
+    /// When the panel unfolded last. The latest one lies in front of the others.
+    unfolded: Option<Instant>,
     /// When a click on the header turned a temporary expansion into an open panel.
     hover_kept: Option<Instant>,
     hover_suppressed: bool,
@@ -606,6 +608,7 @@ impl App {
                 descending: false,
                 hover_restore: None,
                 folded_place: None,
+                unfolded: None,
                 hover_kept: None,
                 hover_suppressed: false,
                 fit_after_load: None,
@@ -1158,7 +1161,8 @@ impl App {
         self.changed();
     }
     fn sync_panel_visibility(&mut self) {
-        for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
+        // The first one sent to the bottom ends up in front of the others.
+        for hwnd in self.stacked().into_iter().rev() {
             let hidden = self.panel_hidden(&self.windows[&hwnd]);
             if hidden {
                 self.restore_hover(hwnd);
@@ -1203,11 +1207,15 @@ impl App {
         } else {
             self.take_foreground_restore(unsafe { GetForegroundWindow() } as usize)
         };
-        for (hwnd, window) in &self.windows {
-            let hidden = self.panel_hidden(window);
+        let mut stacked = self.stacked();
+        if !foreground {
+            stacked.reverse();
+        }
+        for hwnd in stacked {
+            let hidden = self.panel_hidden(&self.windows[&hwnd]);
             unsafe {
                 SetWindowPos(
-                    *hwnd as _,
+                    hwnd as _,
                     // NOTOPMOST still leaves panels above ordinary windows.
                     // Return them to the desktop layer when the chord is released.
                     if foreground && !hidden {

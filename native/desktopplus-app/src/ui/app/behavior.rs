@@ -57,6 +57,49 @@ impl App {
                         != MonitorFromRect(&before, MONITOR_DEFAULTTONEAREST))
         }
     }
+    /// All panels from back to front: the one that unfolded last comes last.
+    pub(super) fn stacked(&self) -> Vec<usize> {
+        let mut stacked: Vec<_> = self.windows.keys().copied().collect();
+        stacked.sort_by_key(|hwnd| (self.windows[hwnd].unfolded, self.panel_index(*hwnd)));
+        stacked
+    }
+    /// Puts an unfolding panel in front of the other panels, without a click and
+    /// without covering the windows of other programs.
+    fn bring_before_others(&mut self, hwnd: usize) {
+        self.windows.get_mut(&hwnd).unwrap().unfolded = Some(Instant::now());
+        let topmost = |window: HWND| unsafe {
+            GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
+        };
+        unsafe {
+            let mut front = GetTopWindow(null_mut());
+            while !front.is_null()
+                && !(self.windows.contains_key(&(front as usize)) && IsWindowVisible(front) != 0)
+            {
+                front = GetWindow(front, GW_HWNDNEXT);
+            }
+            if front.is_null() || front as usize == hwnd || IsWindowVisible(hwnd as _) == 0 {
+                return;
+            }
+            // Take the place directly in front of the panel that is ahead now.
+            let above = GetWindow(front, GW_HWNDPREV);
+            let above = if topmost(front) {
+                HWND_TOPMOST
+            } else if above.is_null() || topmost(above) {
+                HWND_TOP
+            } else {
+                above
+            };
+            SetWindowPos(
+                hwnd as _,
+                above,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
     fn stop_hover_tracking(&self, hwnd: usize) {
         unsafe {
             KillTimer(hwnd as _, HOVER_TIMER);
@@ -73,6 +116,9 @@ impl App {
         };
         self.capture_geometry();
         self.stop_hover_tracking(hwnd);
+        if !collapsed {
+            self.bring_before_others(hwnd);
+        }
         let panel = &mut self.settings.windows[index];
         let was_collapsed = std::mem::replace(&mut panel.is_collapsed, collapsed);
         let suppress = collapsed && panel_options::Options::read(panel).hover;
@@ -241,6 +287,7 @@ impl App {
                         self.settings.windows[index].expanded_height.max(220.0) as i32,
                         monitor.rcWork,
                     );
+                    self.bring_before_others(hwnd);
                     motion::resize(hwnd as _, expanded, false);
                 }
             } else {
