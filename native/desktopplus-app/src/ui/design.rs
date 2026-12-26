@@ -20,6 +20,7 @@ const PREVIEW_MODE: i32 = 813;
 const DESKTOP_PREVIEW: u16 = 814;
 const REVERT: u16 = 815;
 const REFRESH: u32 = WM_APP + 90;
+const CHOSEN: u32 = WM_APP + 91;
 
 struct State {
     draft: Draft,
@@ -246,6 +247,50 @@ fn create(
     }
 }
 
+/// Applies a choice that replaces the fields once its own message is done. The
+/// choice still uses its window after it reported the selection.
+fn chosen(hwnd: HWND, id: i32) {
+    let pointer = state(hwnd);
+    if pointer.is_null() {
+        return;
+    }
+    let parent = if id == SCOPE {
+        hwnd
+    } else {
+        control(hwnd, BODY)
+    };
+    let selected = unsafe { SendMessageW(control(parent, id), CB_GETCURSEL, 0, 0) };
+    if id == SCOPE {
+        if let Err(error) = unsafe { (*pointer).draft.switch((selected as usize).checked_sub(1)) } {
+            unsafe {
+                SendMessageW(
+                    control(hwnd, SCOPE),
+                    CB_SETCURSEL,
+                    (*pointer).draft.scope.map_or(0, |i| i + 1),
+                    0,
+                );
+            }
+            set_text(control(hwnd, FEEDBACK), &crate::locale::text(&error));
+            return;
+        }
+    } else {
+        if id == PRESET {
+            if selected <= 0 {
+                return;
+            }
+            unsafe {
+                (*pointer).draft.preset(selected as usize - 1);
+            }
+        }
+        unsafe {
+            (*pointer).dirty = true;
+        }
+    }
+    rebuild(hwnd);
+    unsafe {
+        SetFocus(control(parent, id));
+    }
+}
 fn rebuild(hwnd: HWND) {
     let pointer = state(hwnd);
     if pointer.is_null() {
@@ -741,29 +786,9 @@ fn command(hwnd: HWND, w: WPARAM) {
     } else if id == PREVIEW_MODE && code == CBN_SELCHANGE {
         update_preview(hwnd);
         layout_editor(hwnd);
-    } else if id == SCOPE && code == CBN_SELCHANGE {
-        let selected = unsafe { SendMessageW(control(hwnd, SCOPE), CB_GETCURSEL, 0, 0) } as usize;
-        match unsafe { (*pointer).draft.switch(selected.checked_sub(1)) } {
-            Ok(()) => rebuild(hwnd),
-            Err(error) => unsafe {
-                SendMessageW(
-                    control(hwnd, SCOPE),
-                    CB_SETCURSEL,
-                    (*pointer).draft.scope.map_or(0, |i| i + 1),
-                    0,
-                );
-                set_text(control(hwnd, FEEDBACK), &crate::locale::text(&error));
-            },
-        }
-    } else if id == PRESET && code == CBN_SELCHANGE {
-        let selected =
-            unsafe { SendMessageW(control(control(hwnd, BODY), PRESET), CB_GETCURSEL, 0, 0) };
-        if selected > 0 {
-            unsafe {
-                (*pointer).draft.preset(selected as usize - 1);
-                (*pointer).dirty = true;
-            }
-            rebuild(hwnd);
+    } else if matches!(id, SCOPE | PRESET) && code == CBN_SELCHANGE {
+        unsafe {
+            PostMessageW(hwnd, CHOSEN, id as usize, 0);
         }
     } else if (700..705).contains(&id) {
         unsafe {
@@ -814,10 +839,10 @@ fn command(hwnd: HWND, w: WPARAM) {
         }
         let key = unsafe { (*pointer).draft.editor.key(index).to_owned() };
         if key == "preset" {
-            rebuild(hwnd);
             unsafe {
-                SetFocus(control(control(hwnd, BODY), id));
+                PostMessageW(hwnd, CHOSEN, id as usize, 0);
             }
+            return;
         }
         if let Some((min, max, scale)) = number_range(&key) {
             let number = value.parse::<f64>().ok().or_else(|| {
@@ -964,6 +989,10 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -
         }
         REFRESH => {
             update_preview(hwnd);
+            return 0;
+        }
+        CHOSEN => {
+            chosen(hwnd, w as i32);
             return 0;
         }
         WM_COMMAND => {
@@ -1123,8 +1152,15 @@ unsafe extern "system" fn body_proc(hwnd: HWND, message: u32, w: WPARAM, l: LPAR
             return 0;
         }
         WM_VSCROLL | WM_MOUSEWHEEL | form::SCROLL_TO | form::REVEAL_FOCUS => {
+            // The list of a choice may open before its focus is reported.
+            if message == form::REVEAL_FOCUS
+                && unsafe { SendMessageW(w as HWND, CB_GETDROPPEDSTATE, 0, 0) } != 0
+            {
+                return 0;
+            }
             let (_, height) = dimensions(hwnd);
             let data = unsafe { &mut *pointer };
+            let before = data.offset;
             if message == WM_MOUSEWHEEL {
                 data.offset +=
                     data.wheel
@@ -1165,7 +1201,11 @@ unsafe extern "system" fn body_proc(hwnd: HWND, message: u32, w: WPARAM, l: LPAR
                     _ => data.offset,
                 };
             }
-            layout_fields(parent);
+            data.offset = data.offset.clamp(0, (data.extent - height).max(0));
+            // Placing a choice again closes its list.
+            if data.offset != before {
+                layout_fields(parent);
+            }
             return 0;
         }
         WM_NOTIFY => {

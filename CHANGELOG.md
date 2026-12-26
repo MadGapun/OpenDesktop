@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Design Studio no longer ends the program when a color palette, a design preset or another panel is chosen with the mouse. The fields were replaced while the list still reported the selection.
+- Lists in Design Studio stay open at the first click instead of closing at once.
+
 ## [2.3.0] - 2026-11-16
 
 ### Added
