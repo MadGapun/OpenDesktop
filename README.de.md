@@ -8,6 +8,10 @@
 
 [English version](README.md) · [Herunterladen](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Anleitung im Wiki](https://github.com/MadGapun/OpenDesktop/wiki) · [Originalprojekt](https://github.com/Koala280/OpenDesktop)
 
+<a href="https://youtu.be/P9LntD-c9Lc"><img src="https://i.ytimg.com/vi/P9LntD-c9Lc/maxresdefault.jpg" width="560" alt="Film: DesktopPlus M komplett erklärt"></a>
+
+**[Den Film ansehen](https://youtu.be/P9LntD-c9Lc)** (23 Minuten). Er zeigt jede Funktion, vom Installieren bis zum Entfernen. In der [Playlist](https://www.youtube.com/playlist?list=PLSl2FTnZ0Gwc) gibt es zu jedem Thema ein kurzes Video.
+
 | Vorher | Nachher |
 |---|---|
 | ![Ein Desktop voller Symbole](docs/images/de/15-desktop-before.png) | ![Dieselben Symbole in vier Panels, drei davon eingeklappt](docs/images/de/16-desktop-after.png) |

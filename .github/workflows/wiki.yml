@@ -4,10 +4,16 @@ name: Wiki
 # after the first page was saved on the website once.
 on:
   workflow_dispatch:
+  # New videos appear at 17:00 in Germany. The second run is for a late first one.
+  schedule:
+    - cron: "17 16 * * *"
+    - cron: "43 18 * * *"
   push:
     branches: [ "madgapun" ]
     paths:
       - "docs/wiki/**"
+      - "docs/videos.json"
+      - "scripts/wiki-videos.py"
       - ".github/workflows/wiki.yml"
 
 permissions:
@@ -29,6 +35,7 @@ jobs:
         run: |
           git clone --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" wiki
           rsync --archive --checksum --delete --exclude .git docs/wiki/ wiki/
+          python3 scripts/wiki-videos.py docs/videos.json wiki
           cd wiki
           git add --all
           git diff --cached --quiet && exit 0

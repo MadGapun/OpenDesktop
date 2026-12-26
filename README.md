@@ -8,6 +8,10 @@
 
 [Deutsche Fassung](README.de.md) · [Download](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Guide (German)](https://github.com/MadGapun/OpenDesktop/wiki) · [Original project](https://github.com/Koala280/OpenDesktop)
 
+<a href="https://youtu.be/P9LntD-c9Lc"><img src="https://i.ytimg.com/vi/P9LntD-c9Lc/maxresdefault.jpg" width="560" alt="Film: DesktopPlus M from start to finish"></a>
+
+**[Watch the film](https://youtu.be/P9LntD-c9Lc)** (23 minutes, in German). It shows every function, from installing to removing. The [playlist](https://www.youtube.com/playlist?list=PLSl2FTnZ0Gwc) has a short video for each topic.
+
 | Before | After |
 |---|---|
 | ![A desktop full of icons](docs/images/en/15-desktop-before.png) | ![The same icons in four panels, three of them collapsed](docs/images/en/16-desktop-after.png) |

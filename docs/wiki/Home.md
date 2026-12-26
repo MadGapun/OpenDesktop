@@ -12,6 +12,8 @@
 
 Lieber geführt? Der **[[Assistent]]** im Programm fragt, was du möchtest, und richtet es für dich ein.
 
+Lieber zuschauen? **[Der Film](https://youtu.be/P9LntD-c9Lc)** zeigt in 23 Minuten jede Funktion. In der [Playlist](https://www.youtube.com/playlist?list=PLSl2FTnZ0Gwc) gibt es zu jedem Thema ein kurzes Video. Du findest es auch oben auf der passenden Seite in diesem Wiki, sobald es erschienen ist.
+
 ## Ich möchte …
 
 | | |
