@@ -20,6 +20,7 @@
 - [[Layouts]]
 - [[Backups]]
 - [[Allgemein]]
+- [[Eigene Sprache|Eigene-Sprache]]
 - [[Tastenkürzel]]
 - [[Updates]]
 - [[Hilfe und Impressum|Hilfe-und-Impressum]]

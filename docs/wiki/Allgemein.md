@@ -26,12 +26,14 @@ Klicke auf **DesktopPlus M beenden**. Auch die Panels verschwinden, bis du das P
 
 ## Sprache ändern
 
-Deutsch, Englisch und Lettisch sind dabei. Wähle die Sprache bei **Sprache** und klicke auf **Speichern**. Für eine weitere Sprache klickst du auf **Sprach-JSON importieren…** und wählst eine passende Sprachdatei.
+Deutsch, Englisch und Lettisch sind dabei. Wähle die Sprache bei **Sprache** und klicke auf **Speichern**. Eine weitere Sprache kannst du selbst hinzufügen: [[Eigene Sprache|Eigene-Sprache]].
 
 ## Weitere Schaltflächen
 
 | Schaltfläche | Wirkung |
 |---|---|
 | Updates automatisch installieren, Jetzt nach Updates suchen, Andere Version verwenden … | siehe [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
+| Doppelklick auf den leeren Desktop klappt offene Panels ein | siehe [Panels](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
+| Sprachdatei importieren …, Sprachdatei exportieren … | siehe [Eigene Sprache](https://github.com/MadGapun/OpenDesktop/wiki/Eigene-Sprache) |
 | Einführung anzeigen, Assistent öffnen | siehe [Assistent](https://github.com/MadGapun/OpenDesktop/wiki/Assistent) |
 | Einstellungsordner öffnen | zeigt, wo das Programm seine Einstellungen ablegt |

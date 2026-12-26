@@ -20,6 +20,8 @@ Gibt es den Namen schon, wird das alte Layout ersetzt.
 
 Panels, die nicht im Layout sind, verschwinden dabei. Deine Dateien bleiben unberührt. Möchtest du den jetzigen Zustand behalten, speichere ihn vorher als eigenes Layout. Zusätzlich legt das Programm vor jedem Laden ein [[Backup|Backups]] an.
 
+Hast du beim Speichern das [[Raster|Panels]] beibehalten, gehört es zum Layout und gilt nach dem Laden wieder. Bei einem Layout ohne Raster bleiben die Panels genau dort, wo sie gespeichert wurden.
+
 ## Löschen
 
 1. Klicke links auf **Layouts** und dann auf **Layout löschen …**.

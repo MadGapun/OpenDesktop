@@ -27,6 +27,9 @@ Ja. Steckst du ihn wieder an, erscheinen seine Dateien von selbst.
 **Wie beende ich das Programm ganz?**
 Unter **Allgemein** auf **DesktopPlus M beenden** klicken. Das X am Fenster lässt es im Hintergrund laufen.
 
+**Meine offenen Panels sind nach dem Neustart eingeklappt.**
+Das ist bei Panels so, die sich unter der Maus öffnen. Soll eines immer offen bleiben, schalte in seinen [[Panel-Einstellungen]] unter **Verhalten** die Option **Bei Mausberührung aufklappen** aus.
+
 **Die neue Version gefällt mir nicht. Kann ich zurück?**
 Ja, unter **Allgemein** mit **Andere Version verwenden …**. Wie das geht, steht unter [[Updates]].
 
