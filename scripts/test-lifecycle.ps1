@@ -843,12 +843,12 @@ switch ($Suite) {
             [DPLife]::Move([int](($rect.Left + $rect.Right) / 2), [int]($rect.Top + ($rect.Bottom - $rect.Top) * $Position)); Start-Sleep -Milliseconds 200
             [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false)
         }
-        Pick-Tray 0.5
+        Pick-Tray 0.375
         Wait-For { (Shown) -eq 0 } "panels hidden through the tray menu" 5
-        Pick-Tray 0.5
+        Pick-Tray 0.375
         Wait-For { (Shown) -eq 4 } "panels shown through the tray menu" 5
         Check $true "the tray menu hides and shows the panels"
-        Pick-Tray 0.83
+        Pick-Tray 0.875
         Check ($app.WaitForExit(15000) -and $app.ExitCode -eq 0) "the tray menu ends the program"
     }
     "Help" {
