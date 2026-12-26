@@ -31,6 +31,42 @@ Einen Eintrag nimmst du wieder heraus, indem du ihn anklickst und `Entf` drücks
 
 Was du in dieses Panel ziehst, landet im Papierkorb. Mit einem Rechtsklick auf eine Datei öffnest du das Windows-Menü, um sie wiederherzustellen.
 
+## Panels im Raster ausrichten
+
+Mit einem Klick stehen alle sichtbaren Panels gleich breit und mit gleichem Abstand in Spalten.
+
+1. Klicke in der **Übersicht** neben **Deine Panels** auf **Panels ausrichten**.
+2. Stelle ein, wie das Raster aussehen soll. Für den Anfang passen die vorgeschlagenen Werte.
+3. Klicke auf **Ausrichten**. Die Seite bleibt offen, du kannst also gleich andere Werte ausprobieren.
+
+![Die Seite Panels ausrichten](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/26-arrange.png)
+
+| Feld | Wirkung |
+|---|---|
+| Alle Panels einklappen | nur die Titel bleiben zu sehen, sonst behalten offene Panels ihre Höhe |
+| Abstand in Pixeln | Lücke zwischen den Panels und zum Rand, bei 0 liegen sie direkt aneinander |
+| Breite der Panels in Pixeln | gilt für alle Panels |
+| Anzahl der Spalten | **So viele wie nötig** beginnt eine neue Spalte, wenn eine voll ist |
+| Reihenfolge | die Panels stehen untereinander oder nebeneinander |
+| Startecke | in dieser Ecke des Bildschirms beginnt das Raster |
+| Raster beibehalten | neue Panels reihen sich ein, andere rücken nach |
+
+![Ausgerichtete Panels auf dem Desktop](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/27-arranged.png)
+
+Bei **Raster beibehalten** ziehst du ein Panel einfach an eine andere Stelle. Es nimmt den nächsten Platz ein, die anderen rücken nach.
+
+Gefällt dir das Ergebnis nicht, klicke auf derselben Seite auf **Plätze von vorher zurückholen**.
+
+Gut zu wissen:
+
+- Jedes Panel bleibt auf seinem Bildschirm.
+- Auch Panels mit gesperrter Position werden ausgerichtet. Die Sperre schützt nur vor dem Verschieben mit der Maus.
+- Schneller geht es mit einem Rechtsklick auf das Symbol neben der Uhr und **Panels ausrichten**. Dann gelten die gespeicherten Werte.
+
+## Panels aneinander einrasten
+
+Ziehst du ein Panel nah an den Bildschirmrand oder an ein anderes Panel, springt es genau an die Kante. Halte beim Ziehen `Alt` gedrückt, wenn es frei liegen soll. Solange du das Raster beibehältst, gilt das Raster.
+
 ## Mehrere Bildschirme
 
 Das Programm merkt sich den Platz deiner Panels für jede Anordnung von Bildschirmen. Steckst du den Laptop wieder an, liegen sie dort, wo sie waren.
@@ -46,7 +82,22 @@ Klicke auf den Strich oben rechts oder doppelklicke auf die Kopfzeile. Es bleibt
 
 ![Ein eingeklapptes Panel](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/23-collapsed.png)
 
-Soll es sich von selbst öffnen, sobald die Maus darüber steht, schalte **Bei Mausberührung aufklappen** ein. Das steht in den [[Panel-Einstellungen]] unter **Verhalten**.
+## Mit der Maus aufklappen und offen halten
+
+Ein eingeklapptes Panel kann sich von selbst öffnen, sobald die Maus darüber steht. Schalte dafür **Bei Mausberührung aufklappen** ein. Das steht in den [[Panel-Einstellungen]] unter **Verhalten**.
+
+| Das machst du | Das passiert |
+|---|---|
+| mit der Maus darüberfahren | das Panel öffnet sich vor den anderen und schließt sich, wenn du es verlässt |
+| auf die Kopfzeile klicken | es bleibt offen und vorne, auch wenn du über andere Panels fährst |
+| noch einmal auf die Kopfzeile klicken | es schließt sich |
+| auf die Kopfzeile eines anderen Panels klicken | das andere bleibt offen, das erste schließt sich |
+| `Strg` halten und auf die Kopfzeile klicken | beide bleiben offen, zum Beispiel um Dateien hinüberzuziehen |
+| doppelt auf den leeren Desktop klicken | alle angeklickten Panels schließen sich |
+
+Ein Klick auf Dateien, auf den Desktop oder in ein anderes Programm schließt nichts. Nach einem Neustart sind diese Panels wieder eingeklappt.
+
+Den Doppelklick auf den Desktop schaltest du unter [[Allgemein]] mit **Doppelklick auf den leeren Desktop klappt offene Panels ein** aus.
 
 ## Aus- und wieder einblenden
 

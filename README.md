@@ -23,6 +23,8 @@
 - **Tabs** put several folders into one panel.
 - **Search** covers the folder and all subfolders.
 - **Collapse** a panel to its title bar, or hide all panels with `Ctrl + Alt + H`.
+- **Arrange** lines up all panels in a grid with one click, and dragged panels snap to edges.
+- **Any language:** English, German and Latvian are included. You can translate others yourself with a language file.
 - **Sort rules** tidy up the desktop, if you want them to.
 - **A short introduction** leads you to your first panel when you start the program for the first time.
 - **The assistant** sets things up for you. It explains, asks a few questions and changes nothing before you confirm. It also groups your desktop icons into panels. No AI, no internet.
