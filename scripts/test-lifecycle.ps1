@@ -1559,7 +1559,7 @@ switch ($Suite) {
         }
         $slow = Join-Path ([IO.Path]::GetTempPath()) "dp-slow.txt"
         $stress = @()
-        if ($env:DP_STRESS -eq "1") {
+        if ([int]$env:DP_INDEX % 4 -eq 3) { Write-Host "  With a busy disk"
             $code = '$b = New-Object byte[] (8MB); (New-Object Random).NextBytes($b); $f = Join-Path $env:TEMP ("stress-" + $PID); while ($true) { $s = New-Object IO.FileStream($f, "Create", "Write", "None", 4096, "WriteThrough"); foreach ($i in 1..40) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Dispose() }'
             $stress = 1..4 | ForEach-Object { Start-Process pwsh -ArgumentList "-NoProfile", "-EncodedCommand", ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -PassThru -WindowStyle Hidden }
         }

@@ -130,7 +130,7 @@ jobs:
 
       - name: Real use
         env:
-          DP_STRESS: ${{ inputs.published && '0' || (strategy.job-index % 4 == 3 && '1' || '0') }}
+          DP_INDEX: ${{ strategy.job-index }}
         if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') && matrix.suite != 'Guides' }}
         shell: pwsh
         run: |
