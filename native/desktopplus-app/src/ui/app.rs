@@ -409,6 +409,7 @@ pub fn run(
         app.register_hotkeys();
         drag_drop::open_panels_while_dragging(main);
         app.configure_updates();
+        app.update_snapping();
         if !startup || app.settings.close_behavior == "Exit" {
             ShowWindow(main, SW_SHOW);
             UpdateWindow(main);
@@ -1054,6 +1055,11 @@ impl App {
         saving::changed(&self.store, &self.settings);
         self.grid_due();
         self.watch_desktop();
+        self.update_snapping();
+    }
+    /// With an active grid a dropped panel takes a cell instead.
+    fn update_snapping(&self) {
+        SNAPPING.set(!self.settings.grid.as_ref().is_some_and(|grid| grid.active));
     }
     fn capture_geometry(&mut self) {
         if !self.displays_settled() {

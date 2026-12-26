@@ -13,6 +13,7 @@ mod model;
 mod picture;
 mod settle;
 mod shell;
+mod snap;
 mod sort;
 mod startup;
 mod text_encoding;

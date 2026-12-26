@@ -504,6 +504,84 @@ fn caption_press(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     }
     result
 }
+thread_local! {
+    /// With an active grid the grid decides where a dragged panel goes.
+    static SNAPPING: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// From the corner of the panel to the pointer that drags it.
+    static GRABBED: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, 0)) };
+}
+fn begin_move(hwnd: HWND) {
+    let mut pointer = POINT::default();
+    let mut area = RECT::default();
+    unsafe {
+        GetCursorPos(&mut pointer);
+        GetWindowRect(hwnd, &mut area);
+    }
+    GRABBED.set((pointer.x - area.left, pointer.y - area.top));
+}
+/// Lets a dragged panel snap to the screen and to other panels. With Alt it moves
+/// freely. The place follows from the pointer, so a snapped panel comes loose again.
+fn snap_panel(hwnd: HWND, area: &mut RECT) {
+    if !SNAPPING.get() {
+        return;
+    }
+    unsafe extern "system" fn collect(hwnd: HWND, found: LPARAM) -> i32 {
+        unsafe {
+            if chrome::panel(hwnd) && IsWindowVisible(hwnd) != 0 {
+                (&mut *(found as *mut Vec<HWND>)).push(hwnd);
+            }
+        }
+        1
+    }
+    unsafe {
+        let mut pointer = POINT::default();
+        GetCursorPos(&mut pointer);
+        let (x, y) = GRABBED.get();
+        let (left, top) = (pointer.x - x, pointer.y - y);
+        let free = (
+            left,
+            top,
+            left + area.right - area.left,
+            top + area.bottom - area.top,
+        );
+        let mut monitor = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..std::mem::zeroed()
+        };
+        let known = GetMonitorInfoW(
+            MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST),
+            &mut monitor,
+        ) != 0;
+        let place = if !known || GetAsyncKeyState(VK_MENU as i32) < 0 {
+            free
+        } else {
+            let mut panels: Vec<HWND> = Vec::new();
+            EnumThreadWindows(
+                windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+                Some(collect),
+                &raw mut panels as isize,
+            );
+            let others: Vec<_> = panels
+                .into_iter()
+                .filter(|panel| *panel != hwnd)
+                .map(|panel| {
+                    let mut area = RECT::default();
+                    GetWindowRect(panel, &mut area);
+                    let area = motion::destination(panel).unwrap_or(area);
+                    (area.left, area.top, area.right, area.bottom)
+                })
+                .collect();
+            let work = monitor.rcWork;
+            crate::snap::snap(
+                free,
+                (work.left, work.top, work.right, work.bottom),
+                &others,
+                chrome::scale(hwnd, 12),
+            )
+        };
+        (area.left, area.top, area.right, area.bottom) = place;
+    }
+}
 fn message(owner: HWND, text: &str) {
     unsafe {
         MessageBoxW(
@@ -1476,6 +1554,11 @@ unsafe extern "system" fn window_proc(
         WM_ENTERSIZEMOVE => {
             motion::cancel_resize(hwnd);
             icon_grid::begin_resize(hwnd);
+            begin_move(hwnd);
+        }
+        WM_MOVING if chrome::panel(hwnd) => {
+            snap_panel(hwnd, unsafe { &mut *(lparam as *mut RECT) });
+            return 1;
         }
         WM_EXITSIZEMOVE => {
             icon_grid::end_resize(hwnd);
