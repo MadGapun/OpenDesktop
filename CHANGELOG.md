@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.109] - 2026-12-26
+
+Keep your panels in order, work with one of them undisturbed, and use the program in any language.
+
+### Added
+
+- **Arrange panels** beside **Your panels** lines up all visible panels in a grid: same width, same gap, in as many columns as you like, starting from any corner. Panels can be folded at the same time. The grid is kept if you want: new panels join in, others move up, and a dragged panel takes the nearest cell. One click brings back the places from before. The command is also in the menu beside the clock, and the assistant has a topic for it. (#101)
+- A dragged panel snaps to the edges of the screen and to other panels, so that they touch or line up. Hold **Alt** to place it freely. If the grid is kept, the grid decides. (#103)
+- A double-click on the empty desktop folds all panels that were opened with a click. You can switch it off under **General**. (#103)
+- **Export language file** under **General** saves every text of the program in one file, ready for translating into any language. Start with empty translations, with one of the included languages, or continue with your own. Texts without a translation are shown in English. (#102)
+
+### Changed
+
+- A panel comes in front of the other panels as soon as it opens, with a click or under the pointer. Before, you had to click it. Windows of other programs still cover it. (#103)
+- Panels that expand under the pointer have clear rules now. A click on the title keeps the panel open and in front, also while the pointer crosses other panels. The next click folds it. A click on another title folds the first panel, with Ctrl both stay open. A double-click counts as one click. This also works for panels with a locked position. (#103)
+- Panels opened this way start folded after a restart, in their own place. Before, they stayed open. (#103)
+- A panel that moved up when it was opened near the bottom of the screen returns to its old place when it is folded. (#101)
+- **Import language JSON** is now called **Import language file**. It can translate every text including the assistant, says how many texts are translated and which were skipped, asks before it replaces a language, and names the line of a mistake in the file. Existing language files still work. Versions before this one ignore files in the new format and show English instead. (#102)
+- Error messages that were only available in English are translated. (#102)
+
 ## [2.3.108] - 2026-12-26
 
 ### Fixed

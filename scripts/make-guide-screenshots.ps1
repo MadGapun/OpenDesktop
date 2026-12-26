@@ -449,6 +449,24 @@ Try-Picture "general" {
     Send-Command $main 245
     Save-Picture "97-shortcuts.png" ([Guide]::Frame($main)) @((Get-Item (Get-Item $main 1145) 801, 1000), (Get-Item (Get-Item $main 1145) 1))
 }
+Try-Picture "export language" {
+    Send-Command $main 203
+    [void][Guide]::PostMessage((Find-Child $main "Sprachdatei exportieren*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $dialog = Get-Dialog "Sprachdatei exportieren"
+    $fields = @([Guide]::Children($dialog) | Where-Object Class -eq "Edit")
+    [void][Guide]::SetText($fields[0].Handle, 12, [IntPtr]::Zero, "Français")
+    [void][Guide]::SetText($fields[1].Handle, 12, [IntPtr]::Zero, "fr")
+    Save-Dialog "98-export-language.png" $dialog @($fields[0].Handle, $fields[1].Handle, (Get-Item $dialog 1))
+}
+Try-Picture "arrange" {
+    Send-Command $main 255
+    $page = Get-Item $main 1155
+    Save-Picture "26-arrange.png" ([Guide]::Frame($main)) @(,(Get-Item $page 1))
+    Click (Get-Item $page 1); Hide-Main; Pause-Step 900
+    Save-Picture "27-arranged.png" $screen
+    Show-Main
+    [void][Guide]::PostMessage((Find-Child $main "Plätze von vorher zurückholen*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Pause-Step 900
+}
 Try-Picture "version" {
     Send-Command $main 203
     [void][Guide]::PostMessage((Find-Child $main "Andere Version verwenden*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)

@@ -117,7 +117,6 @@ fn choose(
     use windows::{
         Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
         Win32::UI::Shell::*,
-        core::Interface,
     };
     unsafe {
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
@@ -141,6 +140,51 @@ fn choose(
                 }])
                 .map_err(|e| e.to_string())?;
         }
+        shown(owner, &dialog)
+    }
+}
+
+/// Asks where to save a new file. Windows asks before an existing one is replaced.
+pub fn choose_new_file(
+    owner: HWND,
+    name: &str,
+    kind: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    use windows::{
+        Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
+        Win32::UI::Shell::*,
+        core::PCWSTR,
+    };
+    let (name, kind) = (wide(name), wide(kind));
+    let (extension, pattern) = (wide(extension), wide(format!("*.{extension}")));
+    unsafe {
+        let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)
+            .map_err(|e| e.to_string())?;
+        dialog
+            .SetOptions(FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST)
+            .map_err(|e| e.to_string())?;
+        dialog
+            .SetFileTypes(&[Common::COMDLG_FILTERSPEC {
+                pszName: PCWSTR(kind.as_ptr()),
+                pszSpec: PCWSTR(pattern.as_ptr()),
+            }])
+            .map_err(|e| e.to_string())?;
+        dialog
+            .SetDefaultExtension(PCWSTR(extension.as_ptr()))
+            .map_err(|e| e.to_string())?;
+        dialog
+            .SetFileName(PCWSTR(name.as_ptr()))
+            .map_err(|e| e.to_string())?;
+        shown(owner, &dialog)
+    }
+}
+/// Shows a file dialog. Nothing is returned when it was cancelled.
+unsafe fn shown(
+    owner: HWND,
+    dialog: &windows::Win32::UI::Shell::IFileDialog,
+) -> Result<Option<PathBuf>, String> {
+    unsafe {
         if let Err(error) = dialog.Show(Some(windows::Win32::Foundation::HWND(owner))) {
             if error.code().0 as u32 == 0x800704c7 {
                 return Ok(None);
@@ -149,11 +193,10 @@ fn choose(
         }
         let item = dialog.GetResult().map_err(|e| e.to_string())?;
         let text = item
-            .GetDisplayName(SIGDN_FILESYSPATH)
+            .GetDisplayName(windows::Win32::UI::Shell::SIGDN_FILESYSPATH)
             .map_err(|e| e.to_string())?;
         let result = PathBuf::from(OsString::from_wide(text.as_wide()));
         windows::Win32::System::Com::CoTaskMemFree(Some(text.as_ptr().cast()));
-        let _ = dialog.cast::<IFileDialog>();
         Ok(Some(result))
     }
 }

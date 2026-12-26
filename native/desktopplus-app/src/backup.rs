@@ -382,6 +382,10 @@ pub fn restored_settings(mut settings: Settings, current: Option<&Settings>) -> 
     if let Some(current) = current {
         // Files sorted since then are still found.
         settings.remember_storages(current);
+        // An earlier restore point knows no grid. Its places must stay as they are.
+        if settings.grid.is_none() {
+            settings.grid = current.grid.clone().map(crate::grid::Grid::stopped);
+        }
     }
     settings.desktop_auto_sort.auto_sort_enabled = false;
     settings
@@ -616,6 +620,44 @@ mod tests {
         }
         assert!(selected.exists());
         assert_eq!(list(&root).unwrap().len(), 5);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn languages_of_both_formats_are_saved_and_restored() {
+        let root = std::env::temp_dir().join(crate::model::new_id());
+        let languages = root.join("Languages");
+        fs::create_dir_all(&languages).unwrap();
+        let files = [
+            (
+                "fr.json",
+                r#"{"format": 2, "code": "fr", "translations": {"Save": "Enregistrer"}}"#,
+            ),
+            (
+                "es.json",
+                r#"{"code": "es", "translations": {"Loc.AutoSortRuleShortcuts": "Accesos"}}"#,
+            ),
+        ];
+        for (name, content) in files {
+            fs::write(languages.join(name), content).unwrap();
+        }
+        let settings = Settings::default();
+        let point = create_with_references(
+            &root.join("Backups"),
+            &settings,
+            MANUAL,
+            Vec::new(),
+            None,
+            Vec::new(),
+        )
+        .unwrap();
+        fs::remove_dir_all(&languages).unwrap();
+        restore(&read(&point).unwrap(), &settings, &root).unwrap();
+        for (name, content) in files {
+            let restored = crate::locale::read(&languages.join(name)).unwrap();
+            let original: serde_json::Value = serde_json::from_str(content).unwrap();
+            assert_eq!(restored.code, original["code"].as_str().unwrap());
+            assert_eq!(restored.stored["translations"], original["translations"]);
+        }
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

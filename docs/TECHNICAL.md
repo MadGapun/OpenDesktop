@@ -42,6 +42,10 @@ An existing settings file is optional. `--settings` also isolates the native cac
 - Details, icon and photo views, including asynchronous Windows thumbnails and original shortcut icons requested at the current display resolution.
 - Ctrl+mouse wheel zoom from 70 to 200% per panel. Text uses DirectWrite; fonts, icons, spacing and columns scale with zoom and monitor DPI. Dark scrollbars support dragging and page scrolling.
 - Every arrangement of monitors (position, size and scaling) keeps its own panel places. The last eight arrangements are remembered.
+- The page **Arrange panels** and the tray menu line up all visible panels. `grid.rs` calculates the cells of one monitor from its work area, the heights and the choices; it knows no windows, so its tests cover corners, orders, scaling and missing room. `ui/app/arrange.rs` applies the cells per monitor. Sizes are for a scaling of 100 %. If there is no room, panels become narrower down to 220 pixels; those that still do not fit stay where they are and are counted.
+- `PanelGrid` in the settings holds the choices, the order of the panel IDs and the places from before. While `Active` is set, `App::changed` starts a short timer that moves panels into their cells, unless one is being held or unfolded under the pointer, or the monitors are changing. A second look finds nothing to move, so this cannot loop. A dragged panel takes the position in the order whose cell is nearest. A layout stores the grid only if it was active; loading a layout or restore point without one ends keeping the grid and moves nothing. Earlier versions keep the value without using it.
+- An unfolding panel is placed directly in front of the frontmost panel (`bring_before_others`), so it covers other panels but not the windows of other programs. The time of unfolding is remembered, and every operation that restacks all panels keeps that order. Panels that were opened with a click (`held`) stay ahead of those that only unfold under the pointer. For panels with **Expand on mouse hover**, `App::header_click` holds the rules for clicks on the title. A click is a press on the caption after which the pointer is still in place (`caption_press` in `ui.rs`); every other press is a move. `ui/desktop_clicks.rs` notices a double-click on the empty desktop: a hidden window on its own thread receives a copy of the mouse input (raw input, no hook), only while such a panel is open. Before the settings are saved on exit, these panels are folded into their own place. While a panel is dragged, `snap_panel` in `ui.rs` applies the pure function in `snap.rs` to `WM_MOVING`; the free place always follows from the pointer, so a snapped panel comes loose again.
+- A panel that opens near the bottom edge moves up. It remembers where it was folded and returns there, unless it was moved in between.
 - A bottom-right grip resizes the panel. Double-click fits its width to the current columns; double-click again fits its height to the contents, within the monitor work area.
 - Configurable metadata columns, header sorting, resizing and drag reordering. Image dimensions, authors, categories, tags and titles load on demand.
 - Recursive ranked search, reusable disk caches and filesystem change notifications.
@@ -49,7 +53,7 @@ An existing settings file is optional. `--settings` also isolates the native cac
 - File drag out to Explorer; incoming file drops copy by default, Shift moves, Ctrl+Shift creates shortcuts. Pinned-list drops add references. Items from the desktop are moved unless Ctrl is held: into the folder, or for lists into `.DesktopItems` in the storage folder. Once no list shows such an item, it returns to the desktop. Items on the desktop of all users are copied first and then removed with the permission of Windows.
 - Manual and automatic desktop sorting, custom extension rules and duplicate shortcut recovery. Automatic sorting waits until a new item has not changed for 30 seconds. The **Sort rules** workspace tab lets you add, edit, enable/disable and delete rules. Its visual editor offers file-type categories, selectable extension chips, existing folder-panel targets and a live rule preview. A **How it works** guide and a filename test explain the result without moving files.
 - Saved layouts, appearance colors and font, tray controls, configurable global shortcuts and startup registration.
-- English, German and Latvian resources, plus custom language JSON import.
+- English, German and Latvian resources, plus export and import of language files for any other language.
 - Restore points and import of legacy ZIP backups, including recovery before uninstall.
 
 The native controls change the visual design. Decorative WPF preset effects and custom Explorer column definitions are not implemented in this version. Their imported configuration is retained where possible.
@@ -89,6 +93,14 @@ Restore points store configuration, custom languages and file identities/locatio
 
 The repository contains only the Rust application and core. The former C#/WPF application is available in Git history and the v1.x tags; importing its settings and restore archives remains supported.
 
+## Language files
+
+`catalog()` in `locale.rs` lists every text that is shown, each once: `locale/shared.rs` names the used texts of `assets/languages.json`, and `general.rs`, `guides.rs` and `arrange.rs` hold the others with their German and Latvian translations. The interface and the export both use this list. **A new text belongs in one of these tables.** The test `every_shown_text_can_be_translated` reads the source and fails for a text that is missing there, or that is no longer used. Texts that are put together at run time are listed in `COMPOSED`, text that is never shown through `locale::text` in `NOT_SHOWN`.
+
+An exported file is UTF-8 JSON: `{"format": 2, "code": "fr", "name": "Français", "translations": {"Back": "Retour", "Question {number} of {total}": ""}}`. The keys are the English texts. An empty text stays English. Words in curly braces must be the same on both sides, in any order, otherwise the text also stays English. Unknown texts are ignored but kept. Files without `format` are read as before (`Loc.` keys, short keys, `resources`); exporting such a language writes the new format.
+
+Imported files are stored as `Languages\<code>.json` in the `Native` data folder. Files in `%APPDATA%\DesktopPlus\Languages` are read first, so the `Native` folder wins. The codes `en`, `de` and `lv` are reserved. Restore points contain both formats.
+
 ## Verification and packaging
 
 Use code checks for routine verification:
@@ -103,7 +115,7 @@ cargo build --locked --release
 Package a release when needed:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.3.108
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.3.109
 ```
 
 Visual checks are only needed when the visible interface changes and must stay limited to the affected area. Full GUI suites are not routine verification or packaging steps; run them only when explicitly requested.

@@ -1,3 +1,4 @@
+use crate::grid::Grid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -434,6 +435,9 @@ pub struct Layout {
     pub name: String,
     pub panels: Vec<Panel>,
     pub appearance: Theme,
+    /// Only if the panels were kept in the grid when the layout was saved.
+    #[serde(rename = "PanelGrid", skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -556,6 +560,11 @@ pub struct Settings {
     /// Panel places for each arrangement of monitors, the one in use first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub panel_places: Vec<Places>,
+    /// How panels are arranged, once this has been chosen.
+    #[serde(rename = "PanelGrid", skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid>,
+    /// A double-click on the empty desktop folds the panels opened with a click.
+    pub fold_on_desktop_double_click: bool,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -574,6 +583,8 @@ impl Default for Settings {
             global_shortcuts: Shortcuts::default(),
             sort_storage: Vec::new(),
             panel_places: Vec::new(),
+            grid: None,
+            fold_on_desktop_double_click: true,
             extra: Map::new(),
         }
     }
@@ -768,6 +779,10 @@ impl Settings {
             for panel in &mut layout.panels {
                 panel.normalize();
             }
+        }
+        let grids = self.layouts.iter_mut().map(|layout| &mut layout.grid);
+        for grid in grids.chain([&mut self.grid]).flatten() {
+            grid.normalize();
         }
     }
 }

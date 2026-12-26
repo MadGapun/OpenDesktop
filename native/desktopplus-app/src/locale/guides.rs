@@ -1053,9 +1053,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Paneļu nosaukumi paliek nemainīti.",
     ),
     (
-        "You can add further languages under General.",
-        "Weitere Sprachen kannst du unter Allgemein hinzufügen.",
-        "Citas valodas vari pievienot sadaļā Vispārīgi.",
+        "You can add further languages under General. Export a language file there, translate it and import it again.",
+        "Weitere Sprachen kannst du unter Allgemein hinzufügen. Exportiere dort eine Sprachdatei, übersetze sie und importiere sie wieder.",
+        "Citas valodas vari pievienot sadaļā Vispārīgi. Eksportē tur valodas failu, pārtulko to un importē atpakaļ.",
     ),
     (
         "Done!",

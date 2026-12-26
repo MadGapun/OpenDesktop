@@ -496,6 +496,13 @@ function Test-Topics {
     [void](Invoke-Topic "Start und Updates" @{ "Zusammen mit Windows starten?" = "Nein"; "Updates automatisch installieren?" = "Nein" })
     Check-Until { -not (Test-Startup) -and -not (Read-Settings).AutoCheckUpdates } "Both are off again"
 
+    [void](Invoke-Topic "Panels ausrichten" @{ "Wo sollen die Panels anfangen?" = "Oben links"; "Wie viele Spalten sollen es sein?" = "Eine Spalte"; "Sollen alle Panels eingeklappt werden?" = "Ja"; "Soll das Raster erhalten bleiben?" = "Ja" })
+    Check-Until { $all = Read-Settings; $all.PanelGrid.Active -and $all.PanelGrid.Corner -eq "TopLeft" -and @($all.Windows | Where-Object { -not $_.IsHidden -and -not $_.IsCollapsed }).Count -eq 0 } "The panels are arranged and folded"
+    Start-Sleep -Milliseconds 800
+    $grid = @((Read-Settings).Windows | Where-Object { -not $_.IsHidden } | Sort-Object Top)
+    Check (@($grid.Left | Sort-Object -Unique).Count -eq 1 -and @($grid.Width | Sort-Object -Unique).Count -eq 1) "All panels lie in one column with the same width"
+    Save-Picture "Raster danach" -Screen
+
     [void](Invoke-Topic "Sprache wählen" @{ "Welche Sprache möchtest du?" = "English" })
     Check-Until { (Read-Settings).Language -eq "en" } "The language is saved"
     Click-Page "Set up something else"; Wait-Title "What can I help you with?"; Click-Page "Choose the language"; Click-Page "Next"
@@ -584,7 +591,7 @@ function Test-Pages([int]$Width, [int]$Height, [int]$Percent) {
     Click-Page "Weiter"; Wait-Title "Geschafft!"; Save-Picture "Einfuehrung 3" -Screen
     Click-Page "Zur Übersicht"
     Click-Navigation "Assistent"; Wait-Title "Wobei soll ich dir helfen?"; Save-Picture "Themen"
-    foreach ($topic in "Alles einrichten", "Desktop-Symbole aufräumen", "Neues Panel anlegen", "Ein Panel anpassen", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Dateien vom Desktop sortieren", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen", "Hilfe und Fehler melden") {
+    foreach ($topic in "Alles einrichten", "Desktop-Symbole aufräumen", "Neues Panel anlegen", "Ein Panel anpassen", "Panels ausrichten", "Ordner als Tab hinzufügen", "Mit Dateien im Panel arbeiten", "Aussehen ändern", "Dateien vom Desktop sortieren", "Panels ein- und ausblenden", "Ein Panel entfernen", "Layout speichern oder laden", "Sicherung anlegen oder laden", "Tastenkürzel wählen", "Start und Updates", "Sprache wählen", "Hilfe und Fehler melden") {
         [void](Invoke-Topic $topic -LookOnly)
     }
     [void](Invoke-Topic "Sortierregel anlegen" @{ "Für welche Dateien gilt die Regel?" = "Bilder" } -LookOnly)

@@ -5,6 +5,7 @@ mod chrome;
 mod content;
 mod dashboard;
 mod design;
+mod desktop_clicks;
 mod dialog;
 mod drag_drop;
 mod empty_panel;
@@ -56,6 +57,7 @@ pub(crate) const CLASS: &str = "DesktopPlus.Rust.Window";
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const SAVE_TIMER: usize = 1;
 const DISPLAY_TIMER: usize = 17;
+const GRID_TIMER: usize = 19;
 const FOREGROUND_TIMER: usize = 2;
 const SMOKE_TIMER: usize = 3;
 const SORT_TIMER: usize = 4;
@@ -122,6 +124,9 @@ const HIDE_TAB: u16 = 251;
 const INTRODUCTION: u16 = 252;
 const ASSISTANT: u16 = 253;
 const GUIDE: u16 = 254;
+const ARRANGE: u16 = 255;
+const ARRANGE_NOW: u16 = 256;
+const EARLIER_PLACES: u16 = 257;
 const HOVER_TIMER: usize = 5;
 const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;
@@ -140,7 +145,10 @@ enum Event {
     PreferenceCancelled(u16),
     Command(usize, u16),
     PanelVisibility(usize),
+    /// A click on the title that moved nothing, and whether Ctrl was held.
+    HeaderClick(usize, bool),
     HeaderDoubleClick(usize),
+    DesktopDoubleClick,
     Close(usize),
     Geometry(usize),
     Search(usize),
@@ -460,6 +468,119 @@ fn color(text: &str, fallback: u32) -> u32 {
     u32::from_str_radix(hex, 16)
         .map(|rgb| ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16))
         .unwrap_or(fallback)
+}
+fn control_held() -> bool {
+    unsafe { GetKeyState(VK_CONTROL as i32) < 0 }
+}
+thread_local! {
+    /// Where the title was pressed, until the button is released.
+    static CAPTION_PRESS: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
+}
+/// Whether the title was only clicked: the pointer is where it was pressed.
+fn click_only() -> bool {
+    CAPTION_PRESS.get().is_some_and(|(x, y)| unsafe {
+        let mut pointer = POINT::default();
+        GetCursorPos(&mut pointer);
+        (pointer.x - x).abs() <= GetSystemMetrics(SM_CXDRAG)
+            && (pointer.y - y).abs() <= GetSystemMetrics(SM_CYDRAG)
+    })
+}
+/// Lets Windows move the panel and returns once the button is released. If the pointer
+/// stayed in place, this was a click. The button for moving a panel sends the same
+/// message, but a click on it does nothing.
+fn caption_press(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let point = POINT {
+        x: (lparam & 0xffff) as i16 as i32,
+        y: ((lparam >> 16) & 0xffff) as i16 as i32,
+    };
+    let control = control_held();
+    let title = unsafe { WindowFromPoint(point) } == hwnd;
+    CAPTION_PRESS.set(Some((point.x, point.y)));
+    let result = unsafe { DefWindowProcW(hwnd, WM_NCLBUTTONDOWN, wparam, lparam) };
+    let clicked = title && click_only();
+    CAPTION_PRESS.set(None);
+    if clicked {
+        emit(Event::HeaderClick(hwnd as usize, control));
+    }
+    result
+}
+thread_local! {
+    /// With an active grid the grid decides where a dragged panel goes.
+    static SNAPPING: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// From the corner of the panel to the pointer that drags it.
+    static GRABBED: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, 0)) };
+}
+fn begin_move(hwnd: HWND) {
+    let mut pointer = POINT::default();
+    let mut area = RECT::default();
+    unsafe {
+        GetCursorPos(&mut pointer);
+        GetWindowRect(hwnd, &mut area);
+    }
+    GRABBED.set((pointer.x - area.left, pointer.y - area.top));
+}
+/// Lets a dragged panel snap to the screen and to other panels. With Alt it moves
+/// freely. The place follows from the pointer, so a snapped panel comes loose again.
+fn snap_panel(hwnd: HWND, area: &mut RECT) {
+    if !SNAPPING.get() {
+        return;
+    }
+    unsafe extern "system" fn collect(hwnd: HWND, found: LPARAM) -> i32 {
+        unsafe {
+            if chrome::panel(hwnd) && IsWindowVisible(hwnd) != 0 {
+                (&mut *(found as *mut Vec<HWND>)).push(hwnd);
+            }
+        }
+        1
+    }
+    unsafe {
+        let mut pointer = POINT::default();
+        GetCursorPos(&mut pointer);
+        let (x, y) = GRABBED.get();
+        let (left, top) = (pointer.x - x, pointer.y - y);
+        let free = (
+            left,
+            top,
+            left + area.right - area.left,
+            top + area.bottom - area.top,
+        );
+        let mut monitor = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..std::mem::zeroed()
+        };
+        let known = GetMonitorInfoW(
+            MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST),
+            &mut monitor,
+        ) != 0;
+        let place = if !known || GetAsyncKeyState(VK_MENU as i32) < 0 {
+            free
+        } else {
+            let mut panels: Vec<HWND> = Vec::new();
+            EnumThreadWindows(
+                windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+                Some(collect),
+                &raw mut panels as isize,
+            );
+            let others: Vec<_> = panels
+                .into_iter()
+                .filter(|panel| *panel != hwnd)
+                .map(|panel| {
+                    let mut area = RECT::default();
+                    GetWindowRect(panel, &mut area);
+                    let area = motion::destination(panel).unwrap_or(area);
+                    (area.left, area.top, area.right, area.bottom)
+                })
+                .collect();
+            let work = monitor.rcWork;
+            crate::snap::snap(
+                free,
+                (work.left, work.top, work.right, work.bottom),
+                &others,
+                chrome::scale(hwnd, 12),
+            )
+        };
+        (area.left, area.top, area.right, area.bottom) = place;
+    }
 }
 fn message(owner: HWND, text: &str) {
     unsafe {
@@ -1315,12 +1436,27 @@ unsafe extern "system" fn window_proc(
             emit(Event::HeaderDoubleClick(hwnd as usize));
             return 0;
         }
+        WM_NCLBUTTONDOWN if chrome::panel(hwnd) && wparam == HTCAPTION as usize => {
+            return caption_press(hwnd, wparam, lparam);
+        }
+        // A fixed panel has no caption, so a click there arrives here.
+        WM_LBUTTONDOWN
+            if chrome::panel(hwnd)
+                && ((lparam >> 16) as i16 as i32)
+                    < chrome::scale(hwnd, chrome::header_height(hwnd)) =>
+        {
+            emit(Event::HeaderClick(hwnd as usize, control_held()));
+        }
         WM_PAINT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, None);
             return 0;
         }
         WM_PRINTCLIENT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, Some(wparam as HDC));
+            return 0;
+        }
+        desktop_clicks::DOUBLE_CLICK => {
+            emit(Event::DesktopDoubleClick);
             return 0;
         }
         backdrop::READY => {
@@ -1418,10 +1554,17 @@ unsafe extern "system" fn window_proc(
         WM_ENTERSIZEMOVE => {
             motion::cancel_resize(hwnd);
             icon_grid::begin_resize(hwnd);
+            begin_move(hwnd);
+        }
+        WM_MOVING if chrome::panel(hwnd) => {
+            snap_panel(hwnd, unsafe { &mut *(lparam as *mut RECT) });
+            return 1;
         }
         WM_EXITSIZEMOVE => {
             icon_grid::end_resize(hwnd);
-            emit(Event::Geometry(hwnd as usize));
+            if !click_only() {
+                emit(Event::Geometry(hwnd as usize));
+            }
             return 0;
         }
         WM_DPICHANGED => {
