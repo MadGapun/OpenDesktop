@@ -62,8 +62,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.104 | Assistent | Neues Thema „Desktop-Symbole aufräumen“: verteilt die Symbole nach Vorschlag auf Panels wie „Programme“ und „Spiele“ | Das ging nur durch Ziehen, und der Assistent erklärte es nicht | ja, noch ohne Zweig |
 | 2.3.104 | Desktop | Windows fragt für mehrere Symbole aller Benutzer nur einmal nach Erlaubnis | Es fragte für jedes einzeln | ja, noch ohne Zweig |
 | 2.3.105 | Sortieren | Panels und Ordner der mitgelieferten Regeln heißen in der gewählten Sprache. Schon benutzte Namen bleiben | Auf Deutsch entstanden Panels wie „Images“ | ja, noch ohne Zweig |
-| 2.3.106 | Darstellung | Farbpalette, Designvorlage oder anderes Panel mit der Maus wählen beendet das Programm nicht mehr | Das Programm schloss sich dabei manchmal ohne Meldung | ja, noch ohne Zweig |
-| 2.3.106 | Darstellung | Auswahllisten bleiben beim ersten Klick offen | Sie schlossen sich sofort und brauchten einen zweiten Klick | ja, noch ohne Zweig |
+| 2.3.106 | Darstellung | Farbpalette, Designvorlage oder anderes Panel mit der Maus wählen beendet das Programm nicht mehr | Das Programm schloss sich dabei manchmal ohne Meldung | ja, `fix/design-studio-choices` |
+| 2.3.106 | Darstellung | Auswahllisten bleiben beim ersten Klick offen | Sie schlossen sich sofort und brauchten einen zweiten Klick | ja, `fix/design-studio-choices` |
 | 2.3.107 | Panels | Ein eingeklapptes Panel mit „Bei Mausberührung aufklappen“ öffnet sich auch, wenn man etwas vom Desktop oder aus einem anderen Programm darüber zieht | Es blieb zu, das Symbol landete daneben | ja, noch ohne Zweig |
 | 2.3.107 | Panels | Der erste Doppelklick auf den Kopf schließt ein Panel, das beim Einschalten von „Bei Mausberührung aufklappen“ schon offen war | Der erste Doppelklick blieb ohne Wirkung | ja, noch ohne Zweig |
 | 2.3.107 | Panels | „Höhe an Inhalt anpassen“ zeigt in der Listenansicht alle Zeilen | Das Panel wurde zu niedrig | ja, noch ohne Zweig |
@@ -73,6 +73,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.107 | Darstellung | Die Felder erscheinen nach einer Auswahl erst, wenn alle an ihrem Platz sind | Man sah kurz ein halb aufgebautes Formular | ja, noch ohne Zweig |
 | 2.3.107 | Tastenkürzel | Die Tasten heißen wie in der gewählten Sprache, gespeichert wird wie im Original | Auf Deutsch stand dort „Ctrl“ | ja, noch ohne Zweig |
 | 2.3.107 | Sortieren | „Dateinamen testen“ hat den Knopf „Testen“ und ein Beispiel in der gewählten Sprache. Sicherungen davor heißen „Vor dem Sortieren“ | Der Knopf hieß „Speichern“, das Beispiel war englisch, die Sicherung hieß „Vor Auto-Sort“ | ja, noch ohne Zweig |
+| 2.3.108 | Speichern | Einstellungen werden neben der Anzeige gespeichert | Eine ausgelastete Festplatte hielt alle Fenster an, gemessen bis zu 6,5 Sekunden | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 
@@ -82,6 +83,7 @@ Alles andere wird bedient wie im Original.
 |---|---|---|
 | `fix/updater-after-rename` | Der Updater akzeptiert Downloads auch unter dem Namen OpenDesktop | noch nicht eingereicht |
 | `fix/keep-first-sort-backup` | Der Stand vor dem ersten Sortieren wird nie gelöscht | noch nicht eingereicht |
+| `fix/design-studio-choices` | Das Design-Studio beendet das Programm nicht mehr, Auswahllisten bleiben beim ersten Klick offen | noch nicht eingereicht |
 
 ## Gut zu wissen
 
@@ -97,4 +99,4 @@ Alles andere wird bedient wie im Original.
 
 ---
 
-**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. Since 2.3.101 it leads new users to their first panel, offers an optional assistant, sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. Since 2.3.102 it can go back to an earlier version, stores sorted files where you choose, keeps panel positions for each monitor setup, and has a help page with problem reports. Since 2.3.103 icons leave the desktop when dragged into a panel, and panels can have background pictures. Since 2.3.104 the assistant sorts desktop icons into panels. Since 2.3.105 the panels of the included sort rules have names in the selected language. Since 2.3.106 choosing a palette no longer closes the program, and lists under Appearance stay open at the first click. Since 2.3.107 collapsed panels that expand on hover also open while something is dragged over them, and glass keeps its color without the transparency effects of Windows. Everything else works as before. Both editions share the same settings.
+**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. Since 2.3.101 it leads new users to their first panel, offers an optional assistant, sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. Since 2.3.102 it can go back to an earlier version, stores sorted files where you choose, keeps panel positions for each monitor setup, and has a help page with problem reports. Since 2.3.103 icons leave the desktop when dragged into a panel, and panels can have background pictures. Since 2.3.104 the assistant sorts desktop icons into panels. Since 2.3.105 the panels of the included sort rules have names in the selected language. Since 2.3.106 choosing a palette no longer closes the program, and lists under Appearance stay open at the first click. Since 2.3.107 collapsed panels that expand on hover also open while something is dragged over them, and glass keeps its color without the transparency effects of Windows. Since 2.3.108 the settings are saved without holding up the windows. Everything else works as before. Both editions share the same settings.

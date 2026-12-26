@@ -45,12 +45,19 @@ jobs:
           $version = ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq desktopplus).version
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      # The programs that people really update from. Add each release.
+      # The programs that people really update from.
       - name: Download the earlier releases for the update check
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force files/candidate, files/original-230, files/original-220 | Out-Null
-          foreach ($version in "2.3.100", "2.3.101", "2.3.102", "2.3.103", "2.3.104", "2.3.105", "2.3.106") {
+          $tags = gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '.[] | select(.draft == false) | .tag_name'
+          if ($LASTEXITCODE -ne 0) { throw "The releases could not be listed" }
+          $earlier = $tags | ForEach-Object { $_.TrimStart("v") } | Where-Object { [version]$_ -ge [version]"2.3.100" -and [version]$_ -lt [version]"${{ steps.version.outputs.version }}" }
+          if (@($earlier).Count -lt 7) { throw "Earlier releases are missing: $earlier" }
+          Write-Host "Earlier releases: $earlier"
+          foreach ($version in $earlier) {
             Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/DesktopPlus-$version-win-x64-portable.zip" -OutFile earlier.zip
             Expand-Archive earlier.zip "earlier-$version"
             New-Item -ItemType Directory -Force "files/older/$version" | Out-Null
