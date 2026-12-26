@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.107] - 2026-12-26
+
+Small things that stood out while going through the whole program.
+
+### Changed
+
+- A collapsed panel that expands under the pointer also opens while you drag something from the desktop or from another program over it. (#97)
+- Without the transparency effects of Windows, frosted glass keeps the color of the panel instead of turning black or gray. The page **Glass** under **Appearance** says so. (#97)
+- A folder that cannot be opened, for example on a drive that is not connected, says so in your language. Before, the panel said that the folder is empty. (#97)
+- Keyboard shortcuts are shown with the key names of your language, for example **Strg** instead of **Ctrl** in German. (#97)
+
+### Fixed
+
+- **Fit height to contents** shows every row in the list view. (#97)
+- The first double-click on the header closes a panel that was already open when **Expand on hover** was switched on or when the program started. (#97)
+- The fields under **Appearance** no longer appear half finished after you choose a palette, a preset or another panel. (#97)
+- New panels are drawn at once instead of staying black for a moment, and **Loading…** is translated. (#97)
+- **Test a filename** has a button that says **Test** instead of **Save**, and an example in your language. (#97)
+- Backups before sorting have the same name in German as the rest of the program. (#97)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
+
 ## [2.3.106] - 2026-12-26
 
 Choosing a palette under Appearance no longer closes the program.
