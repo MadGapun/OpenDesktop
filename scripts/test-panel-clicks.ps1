@@ -174,7 +174,7 @@ Drag "Beta" 8 400; Check-Place "Beta" 0 400 "it snaps to the edge of the screen"
 Stop-App
 
 Write-Host "Making room"
-$script:lowerPlace = 500, 248; Start-App -Fresh; Leave
+$script:lowerPlace = 500, 248; $script:foldOnDesktop = $true; Start-App -Fresh; Leave
 $alpha = Get-Area "Alpha"; Move-Pointer ($alpha.Left + 60) ($alpha.Top + 20); Check-State $true $false "unfolds under the pointer"
 Check-Place "Beta" 500 248 "and covers the panel below"
 Leave; Wait-NextPair; Click-Title "Alpha"; Leave; Check-State $true $false "a click keeps it open"
