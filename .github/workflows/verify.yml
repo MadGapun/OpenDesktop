@@ -129,6 +129,8 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Real use
+        env:
+          DP_STRESS: ${{ inputs.published && '0' || (strategy.job-index % 4 == 3 && '1' || '0') }}
         if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') && matrix.suite != 'Guides' }}
         shell: pwsh
         run: |

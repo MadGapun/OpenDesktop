@@ -416,6 +416,7 @@ pub fn run(
             if !(msg.hwnd == main || IsChild(main, msg.hwnd) != 0)
                 || IsDialogMessageW(main, &msg) == 0
             {
+                let _span = crate::diag::span(format!("dispatch {:#x}", msg.message), 150);
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -424,7 +425,10 @@ pub fn run(
                 let Some(event) = event else {
                     break;
                 };
-                if let Err(error) = app.event(event) {
+                let span = crate::diag::span(describe(&event), 150);
+                let result = app.event(event);
+                drop(span);
+                if let Err(error) = result {
                     app.status(&crate::locale::text(&error));
                     if app.smoke.is_some() {
                         app.smoke_errors.push(error.clone());
@@ -437,9 +441,18 @@ pub fn run(
                     break;
                 }
             }
-            app.outputs();
-            app.return_dropped_items();
-            app.update_results();
+            {
+                let _s = crate::diag::span("outputs", 150);
+                app.outputs();
+            }
+            {
+                let _s = crate::diag::span("return_dropped", 150);
+                app.return_dropped_items();
+            }
+            {
+                let _s = crate::diag::span("update_results", 150);
+                app.update_results();
+            }
         }
         app.capture_geometry();
         if app.smoke.is_none() {
@@ -461,6 +474,21 @@ pub fn run(
     }
 }
 
+fn describe(event: &Event) -> String {
+    match event {
+        Event::Command(_, id) => format!("event Command {id}"),
+        Event::Timer(id) => format!("event Timer {id}"),
+        Event::Tab(..) => "event Tab".into(),
+        Event::Search(_) => "event Search".into(),
+        Event::Geometry(_) => "event Geometry".into(),
+        Event::Image(..) => "event Image".into(),
+        Event::Metadata(..) => "event Metadata".into(),
+        Event::Columns(_) => "event Columns".into(),
+        Event::DrivesChanged => "event DrivesChanged".into(),
+        Event::DisplaysChanged => "event DisplaysChanged".into(),
+        _ => "event other".into(),
+    }
+}
 impl App {
     fn status(&self, value: &str) {
         set_text(control(self.main, STATUS), value);

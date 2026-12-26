@@ -160,14 +160,28 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
         fs::create_dir_all(parent)?;
     }
     let temp = path.with_extension(format!("{}.tmp", crate::model::new_id()));
+    let _whole = crate::diag::span(
+        format!(
+            "atomic_write {}",
+            path.file_name().unwrap_or_default().to_string_lossy()
+        ),
+        100,
+    );
     let result = (|| {
+        let step = crate::diag::span("create+write", 50);
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&temp)?;
         file.write_all(bytes)?;
+        drop(step);
+        let step = crate::diag::span("sync_all", 50);
         file.sync_all()?;
+        drop(step);
+        let step = crate::diag::span("close", 50);
         drop(file);
+        drop(step);
+        let _step = crate::diag::span("move", 50);
         let from: Vec<_> = temp.as_os_str().encode_wide().chain(Some(0)).collect();
         let to: Vec<_> = path.as_os_str().encode_wide().chain(Some(0)).collect();
         // A backup tool or virus scanner may hold the file for a moment.
@@ -186,6 +200,9 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
                 Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
             );
             attempts -= 1;
+            crate::diag::log(format!(
+                "  blocked move, error {error}, attempts left {attempts}"
+            ));
             if !blocked || attempts == 0 {
                 return Err(error);
             }

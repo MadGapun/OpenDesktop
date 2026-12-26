@@ -1552,9 +1552,16 @@ switch ($Suite) {
                 if (Test-Path $debugger) { & $debugger -pv -p $app.Id -y "$(Split-Path -Parent $app.Path);srv*C:\symbols*https://msdl.microsoft.com/download/symbols" -lines -c "~*kn 60;qd" 2>&1 | Out-Host }
                 $recovered = $false
                 foreach ($try in 1..12) { if ([DPLife]::Responds($main)) { $recovered = $true; break } }
+                if (Test-Path $slow) { Write-Host "SLOW LOG"; Get-Content $slow | Out-Host; Write-Host "SLOW END" }
                 throw "DesktopPlus stopped responding in round $Round, went on by itself: $recovered, after $([Math]::Round($answer.Elapsed.TotalSeconds)) s"
             }
             if ($answer.ElapsedMilliseconds -gt 500) { Write-Host "  Slow answer in round ${Round}: $($answer.ElapsedMilliseconds) ms" }
+        }
+        $slow = Join-Path ([IO.Path]::GetTempPath()) "dp-slow.txt"
+        $stress = @()
+        if ($env:DP_STRESS -eq "1") {
+            $code = '$b = New-Object byte[] (8MB); (New-Object Random).NextBytes($b); $f = Join-Path $env:TEMP ("stress-" + $PID); while ($true) { $s = New-Object IO.FileStream($f, "Create", "Write", "None", 4096, "WriteThrough"); foreach ($i in 1..40) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Dispose() }'
+            $stress = 1..4 | ForEach-Object { Start-Process pwsh -ArgumentList "-NoProfile", "-EncodedCommand", ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -PassThru -WindowStyle Hidden }
         }
         foreach ($round in 1..25) { Exercise $round }
         Start-Sleep -Seconds 10
@@ -1565,6 +1572,8 @@ switch ($Suite) {
             $round++; Exercise $round
             if ($timer.Elapsed.TotalMinutes -ge $next) { Write-Host "  Minute ${next}, round ${round}: $(Sample | ConvertTo-Json -Compress)"; $next++ }
         }
+        $stress | Stop-Process -Force
+        Write-Host "SLOW LOG"; if (Test-Path $slow) { Get-Content $slow | Select-Object -First 3000 | Out-Host }; Write-Host "SLOW END"
         Start-Sleep -Seconds 15
         $end = Sample
         $cpu = $app.TotalProcessorTime.TotalMilliseconds; Start-Sleep -Seconds 10; $app.Refresh()

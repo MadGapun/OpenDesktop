@@ -1271,6 +1271,7 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    let _span = crate::diag::span(format!("window {message:#x} w={wparam:#x}"), 150);
     if message != 0 && TASKBAR_CREATED.with(|registered| registered.get() == message) {
         if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1 {
             emit(Event::TaskbarCreated);
