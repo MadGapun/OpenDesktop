@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "desktopplus"
-version = "2.3.105"
+version = "2.3.106"
 dependencies = [
  "desktopplus-core",
  "embed-resource",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "desktopplus-core"
-version = "2.3.105"
+version = "2.3.106"
 
 [[package]]
 name = "digest"

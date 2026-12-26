@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.106] - 2026-12-26
+
+Choosing a palette under Appearance no longer closes the program.
+
+### Fixed
+
+- Choosing a color palette, a design preset or another panel under **Appearance** with the mouse could close the program without a message. Changes that were not saved were lost. (#96)
+- Lists under **Appearance** stay open at the first click. They closed at once and needed a second click. (#96)
+
+### Known issues
+
+- In rare cases the window pauses for a few seconds under constant heavy use. This was seen in long tests, also with 2.3.101. The cause is not known yet. (#79)
+
 ## [2.3.105] - 2026-12-25
 
 Panels created by the included sort rules have names in your language.

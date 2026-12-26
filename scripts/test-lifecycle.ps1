@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -76,6 +76,9 @@ public static class DPLife {
     }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [StructLayout(LayoutKind.Sequential)] struct Combo { public int Size; public Rect Item, Button; public int State; public IntPtr Window, Edit, List; }
+    [DllImport("user32.dll")] static extern bool GetComboBoxInfo(IntPtr window, ref Combo info);
+    public static IntPtr ListOf(IntPtr window) { var info = new Combo(); info.Size = Marshal.SizeOf(info); GetComboBoxInfo(window, ref info); return info.List; }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);
@@ -662,8 +665,10 @@ switch ($Suite) {
         [void][DPLife]::PostMessage([DPLife]::GetDlgItem($script:list, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
         function Get-Box([int]$Id) { ([DPLife]::Windows($Id).GetEnumerator() | Where-Object { $_.Key -like "#32770|*" } | Select-Object -First 1).Value }
         Wait-For { Get-Box $app.Id } "question before the change"
+        # The window exists a moment before its text.
+        Wait-For { [DPLife]::Texts((Get-Box $app.Id)) -like "*Automatische Updates werden dabei ausgeschaltet*" } "question that names the change to automatic updates"
         $box = Get-Box $app.Id
-        Check ([DPLife]::Texts($box) -like "*Automatische Updates werden dabei ausgeschaltet*") "the question names the change to automatic updates"
+        Check $true "the question names the change to automatic updates"
         [void][DPLife]::PostMessage($box, 0x111, [IntPtr]6, [IntPtr]::Zero)
         $result = Join-Path $updates "last-result.txt"
         Wait-For { Test-Path -LiteralPath $result } "installation of the older version" 120
@@ -1003,6 +1008,96 @@ switch ($Suite) {
         Hide-Main; Save-Screen "restarted"
         Check (Stretched "Auswahl") "the picture is still there after a restart without the original"
         Check ((Corner "Farbe" "bottom right").Name -eq $color.Name) "other panels keep their color"
+        Stop-App $app
+    }
+    "Appearance" {
+        # Real clicks on the lists of the design studio. The other suites set lists by message and cannot see
+        # whether a list stays open or whether the program survives the click.
+        Reset-Data
+        (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+        $folder = Join-Path $work "Dateien"; New-Item -ItemType Directory -Path $folder | Out-Null; New-Sample (Join-Path $folder "Datei.txt")
+        $left = 1200
+        $panels = foreach ($name in "Eins", "Zwei") { @{ PanelTitle = $name; FolderPath = $folder; DefaultFolderPath = $folder; Left = $left; Top = 700; Width = 300; Height = 250 }; $left += 320 }
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = @($panels); Presets = @(@{ Name = "Wald"; Settings = @{ BackgroundColor = "#183029" } }, @{ Name = "Meer"; Settings = @{ BackgroundColor = "#102A3A" } }) }
+        $app = Start-App $Executable
+        $main = Get-Named $app.Id "DesktopPlus"
+        Send-Command $app 205; Send-Command $app 229
+        $script:design = [IntPtr]::Zero
+        Wait-For { $script:design = [DPLife]::ChildOfClass($main, "DesktopPlus.Rust.DesignStudio"); $script:design -ne [IntPtr]::Zero } "design studio"
+        $design = $script:design
+        [void][DPLife]::SetWindowPos($main, [IntPtr](-1), 40, 20, 1100, 1000, 0x40); Start-Sleep -Seconds 1
+        function Alive { if ($app.HasExited) { throw "DesktopPlus ended with code 0x$($app.ExitCode.ToString('X8'))" } }
+        function Body { [DPLife]::GetDlgItem($design, 801) }
+        function Show-Page([int]$Page) { [void][DPLife]::PostMessage($design, 0x111, [IntPtr](700 + $Page), [IntPtr]::Zero); Start-Sleep -Milliseconds 500 }
+        function Click([int]$X, [int]$Y) { [DPLife]::Move($X, $Y); Start-Sleep -Milliseconds 40; [DPLife]::Button($true); Start-Sleep -Milliseconds 40; [DPLife]::Button($false) }
+        function Is-Open($Combo) { [DPLife]::Send($Combo, 0x157, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]::Zero }
+        function Click-List($Combo) {
+            $rect = [DPLife]::Bounds($Combo); $x = [int](($rect.Left + $rect.Right) / 2); $y = [int](($rect.Top + $rect.Bottom) / 2)
+            if ([DPLife]::At($x, $y) -ne $main) { throw "Another window covers the list: $([DPLife]::Describe([DPLife]::At($x, $y)))" }
+            Click $x $y; Start-Sleep -Milliseconds 250; Alive
+        }
+        $script:again = 0
+        function Click-Entry($Combo, [int]$Index) {
+            Click-List $Combo
+            if (-not (Is-Open $Combo)) { $script:again++; Click-List $Combo }
+            if (-not (Is-Open $Combo)) { throw "The list did not open" }
+            $list = [DPLife]::ListOf($Combo); $rect = [DPLife]::Bounds($list)
+            $height = [int][DPLife]::Send($list, 0x1A1, [IntPtr]::Zero, [IntPtr]::Zero)
+            $row = $Index - [int][DPLife]::Send($list, 0x18E, [IntPtr]::Zero, [IntPtr]::Zero)
+            Click ([int](($rect.Left + $rect.Right) / 2)) ($rect.Top + 1 + $height * $row + [int]($height / 2))
+            # Replacing the fields takes up to half a second here. The answer comes when they are in place.
+            Start-Sleep -Milliseconds 150; [void][DPLife]::Responds($design); Alive
+        }
+
+        # Every list in view stays open at its first click. Each one takes the focus from the one before.
+        Show-Page 2; Click-List ([DPLife]::GetDlgItem($design, 810)); [DPLife]::Key(0x1B, $true); [DPLife]::Key(0x1B, $false); Start-Sleep -Milliseconds 200
+        $closed = @(); $clicked = 0
+        foreach ($page in 0..4) {
+            Show-Page $page; $area = [DPLife]::Bounds((Body))
+            foreach ($id in @(811) + 1000..1040) {
+                $combo = [DPLife]::GetDlgItem((Body), $id)
+                if ($combo -eq [IntPtr]::Zero -or -not [DPLife]::IsWindowVisible($combo) -or [DPLife]::Describe($combo) -notlike "ComboBox|*") { continue }
+                $rect = [DPLife]::Bounds($combo); if ($rect.Top -lt $area.Top -or $rect.Bottom -gt $area.Bottom) { continue }
+                Click-List $combo; $clicked++
+                if (Is-Open $combo) { [DPLife]::Key(0x1B, $true); [DPLife]::Key(0x1B, $false); Start-Sleep -Milliseconds 150 } else { $closed += "page $page, list $id" }
+            }
+        }
+        Write-Host "  First clicks: $clicked, closed at once: $($closed.Count) $($closed -join '; ')"
+
+        # The background color of the palettes Midnight and Daylight.
+        function Has-Color([string]$Color) { foreach ($id in 1000..1040) { $field = [DPLife]::GetDlgItem((Body), $id); if ($field -ne [IntPtr]::Zero -and [DPLife]::Value($field) -eq $Color) { return $true } }; return $false }
+        Show-Page 2
+        foreach ($round in 1..50) {
+            $index = 1 + $round % 2; $color = @("#11151F", "#F3F5F9")[$index - 1]
+            Click-Entry ([DPLife]::GetDlgItem((Body), 811)) $index
+            Wait-For { Alive; Has-Color $color } "colors of palette $index in round $round" 5
+        }
+        Check $true "choosing a palette with the mouse works 50 times in a row"
+        foreach ($round in 1..20) {
+            $index = @(1, 2, 0)[$round % 3]
+            Click-Entry ([DPLife]::GetDlgItem($design, 810)) $index
+            Wait-For { Alive; [int][DPLife]::Send([DPLife]::GetDlgItem($design, 810), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -eq $index } "panel $index in round $round" 5
+        }
+        Check $true "changing the panel with the mouse works 20 times in a row"
+        Click-Entry ([DPLife]::GetDlgItem($design, 810)) 1; Start-Sleep -Milliseconds 300
+        foreach ($round in 1..20) {
+            $preset = [DPLife]::GetDlgCtrlID([DPLife]::Child((Body), "Design-Vorlage")) - 1000
+            $index = 1 + $round % 2
+            Click-Entry ([DPLife]::GetDlgItem((Body), $preset)) $index
+            Wait-For { Alive; [int][DPLife]::Send([DPLife]::GetDlgItem((Body), $preset), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -eq $index } "preset $index in round $round" 5
+        }
+        Check $true "choosing a preset with the mouse works 20 times in a row"
+        Write-Host "  Lists that needed a second click: $script:again"
+
+        # Checked here, so that the log also shows whether the program survives choosing an entry.
+        Check ($clicked -ge 8 -and -not $closed.Count) "every list in view stays open at the first click"
+
+        # What was chosen arrives in the settings.
+        Click-Entry ([DPLife]::GetDlgItem($design, 810)) 0; Start-Sleep -Milliseconds 300
+        Click-Entry ([DPLife]::GetDlgItem((Body), 811)) 2; Start-Sleep -Milliseconds 300
+        [void][DPLife]::PostMessage([DPLife]::GetDlgItem($design, 1), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { [IO.File]::ReadAllText($settingsFile) -like "*#F3F5F9*" } "saved colors"
+        Check $true "the chosen palette is saved"
         Stop-App $app
     }
     "Robust" {

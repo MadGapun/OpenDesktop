@@ -7,6 +7,9 @@ impl Studio {
         settings
             .windows
             .push(crate::model::Panel::folder(&std::env::temp_dir()));
+        settings
+            .presets
+            .push(serde_json::json!({ "Name": "Forest", "Settings": {} }));
         Self(create(null_mut(), &settings, None, false).unwrap())
     }
     fn field(&self, key: &str) -> HWND {
@@ -15,6 +18,15 @@ impl Studio {
             .find(|i| data.draft.editor.key(*i) == key)
             .unwrap();
         control(control(self.0, BODY), 1000 + i as i32)
+    }
+    /// Handles the messages that wait for the studio.
+    fn settle(&self) {
+        unsafe {
+            let mut message = MSG::default();
+            while PeekMessageW(&mut message, self.0, 0, 0, PM_REMOVE) != 0 {
+                DispatchMessageW(&message);
+            }
+        }
     }
 }
 impl Drop for Studio {
@@ -49,6 +61,7 @@ fn native_fields_preview_save_and_inheritance_use_the_same_values() {
         SendMessageW(control(studio.0, SCOPE), CB_SETCURSEL, 1, 0);
         command(studio.0, SCOPE as usize | ((CBN_SELCHANGE as usize) << 16));
     }
+    studio.settle();
     assert_eq!(text(studio.field("background")), "");
     assert_eq!(
         with_palette(control(studio.0, PREVIEW), |p| p.background),
@@ -151,9 +164,86 @@ fn customize_panel(studio: &Studio) {
         SendMessageW(control(studio.0, SCOPE), CB_SETCURSEL, 1, 0);
         command(studio.0, SCOPE as usize | ((CBN_SELCHANGE as usize) << 16));
     }
+    studio.settle();
+}
+/// Opens the list of a choice and clicks an entry, as with the mouse.
+fn click_entry(choice: HWND, index: usize) {
+    unsafe {
+        SendMessageW(choice, CB_SHOWDROPDOWN, 1, 0);
+        let mut info = COMBOBOXINFO {
+            cbSize: std::mem::size_of::<COMBOBOXINFO>() as u32,
+            ..Default::default()
+        };
+        assert_ne!(GetComboBoxInfo(choice, &mut info), 0);
+        let mut entry = RECT::default();
+        SendMessageW(
+            info.hwndList,
+            LB_GETITEMRECT,
+            index,
+            (&mut entry as *mut RECT) as isize,
+        );
+        let x = (entry.left + entry.right) / 2;
+        let y = (entry.top + entry.bottom) / 2;
+        let point = (y as isize) << 16 | x as isize;
+        SendMessageW(info.hwndList, WM_MOUSEMOVE, 0, point);
+        SendMessageW(info.hwndList, WM_LBUTTONDOWN, 1, point);
+        SendMessageW(info.hwndList, WM_LBUTTONUP, 0, point);
+    }
 }
 fn visible(hwnd: HWND) -> bool {
     unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_VISIBLE != 0 }
+}
+
+#[test]
+fn a_choice_that_replaces_the_fields_outlives_its_own_message() {
+    let studio = Studio::new();
+    command(studio.0, 702);
+    for round in 0..50 {
+        let index = round % PALETTES.len();
+        let choice = control(control(studio.0, BODY), PRESET);
+        click_entry(choice, index + 1);
+        // Windows still works with the choice while it reports the selection.
+        assert_ne!(unsafe { IsWindow(choice) }, 0);
+        studio.settle();
+        assert_eq!(unsafe { IsWindow(choice) }, 0);
+        assert_eq!(text(studio.field("background")), PALETTES[index].1[0]);
+    }
+    for index in [1, 0, 1] {
+        let choice = control(studio.0, SCOPE);
+        click_entry(choice, index);
+        assert_ne!(unsafe { IsWindow(choice) }, 0);
+        studio.settle();
+        assert_eq!(
+            unsafe { (*state(studio.0)).draft.scope },
+            index.checked_sub(1)
+        );
+    }
+    let choice = studio.field("preset");
+    click_entry(choice, 1);
+    assert_ne!(unsafe { IsWindow(choice) }, 0);
+    studio.settle();
+    assert_eq!(unsafe { IsWindow(choice) }, 0);
+    assert_eq!(
+        unsafe { SendMessageW(studio.field("preset"), CB_GETCURSEL, 0, 0) },
+        1
+    );
+}
+
+#[test]
+fn the_list_of_a_choice_stays_open_when_its_field_gets_the_focus() {
+    let studio = Studio::new();
+    let body = control(studio.0, BODY);
+    for (page, field) in [(0, "style"), (1, "glass"), (4, "search")] {
+        command(studio.0, 700 + page);
+        let choice = studio.field(field);
+        unsafe {
+            SendMessageW(choice, CB_SHOWDROPDOWN, 1, 0);
+            assert_ne!(SendMessageW(choice, CB_GETDROPPEDSTATE, 0, 0), 0, "{field}");
+            SendMessageW(body, form::REVEAL_FOCUS, choice as usize, 0);
+            assert_ne!(SendMessageW(choice, CB_GETDROPPEDSTATE, 0, 0), 0, "{field}");
+            SendMessageW(choice, CB_SHOWDROPDOWN, 0, 0);
+        }
+    }
 }
 
 #[test]
@@ -322,6 +412,7 @@ fn render_design_studio() {
         SendMessageW(control(studio.0, SCOPE), CB_SETCURSEL, 1, 0);
         command(studio.0, SCOPE as usize | ((CBN_SELCHANGE as usize) << 16));
     }
+    studio.settle();
     command(studio.0, 702);
     capture(studio.0, &destination.join("panel.bmp"));
     if let Some(picture) = std::env::var_os("DESKTOPPLUS_DESIGN_PICTURE") {
