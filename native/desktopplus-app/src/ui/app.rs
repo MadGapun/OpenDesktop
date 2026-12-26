@@ -9,6 +9,7 @@ mod from_desktop;
 mod help;
 mod languages;
 mod preferences;
+mod pushing;
 mod rules;
 mod tabs;
 mod updates;
@@ -52,6 +53,8 @@ struct PanelWindow {
     /// Where an open panel was folded, and the bounds it got when it opened. It
     /// returns there unless it was moved in between.
     folded_place: Option<(RECT, RECT)>,
+    /// Set while it makes room for an open panel above it.
+    pushed: Option<pushing::Pushed>,
     /// When the panel unfolded last. The latest one lies in front of the others.
     unfolded: Option<Instant>,
     /// Opened with a click. It stays in front while the pointer crosses others.
@@ -617,6 +620,7 @@ impl App {
                 descending: false,
                 hover_restore: None,
                 folded_place: None,
+                pushed: None,
                 unfolded: None,
                 held: false,
                 clicked: None,
@@ -1048,6 +1052,7 @@ impl App {
         for panel in &mut self.settings.windows {
             panel.synchronize();
         }
+        self.push_panels();
         self.update_main();
         unsafe {
             SetTimer(self.main, SAVE_TIMER, 500, None);
@@ -1065,7 +1070,7 @@ impl App {
         if !self.displays_settled() {
             return;
         }
-        for (hwnd, window) in &self.windows {
+        for (hwnd, window) in &mut self.windows {
             if window.hover_restore.is_some() {
                 continue;
             }
@@ -1082,8 +1087,12 @@ impl App {
                 continue;
             }
             rect = motion::destination(*hwnd as _).unwrap_or(rect);
-            panel.left = rect.left as f64;
-            panel.top = rect.top as f64;
+            // A pushed panel keeps its own place, unless it was moved away.
+            let corner = (rect.left, rect.top);
+            window.pushed = window.pushed.filter(|pushed| pushed.shown == corner);
+            let (left, top) = window.pushed.map_or(corner, |pushed| pushed.own);
+            panel.left = left as f64;
+            panel.top = top as f64;
             panel.width = (rect.right - rect.left) as f64;
             panel.height = (rect.bottom - rect.top) as f64;
             if !panel.is_collapsed {
@@ -1909,6 +1918,7 @@ impl App {
                 self.set_foreground(held);
             }
             Event::Hotkey(_) => {}
+            Event::Timer(PUSH_TIMER) => self.push_panels(),
             Event::Timer(SAVE_TIMER) => {
                 self.capture_geometry();
                 // Otherwise the timer asks again until the earlier save is done.

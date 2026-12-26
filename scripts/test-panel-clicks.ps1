@@ -84,10 +84,11 @@ $settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
 [void](New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile))
 $script:foldOnDesktop = $true
 $script:movement = "titlebar"
+$script:beta = 840, 200
 function Start-App([switch]$Fresh) {
     if ($Fresh) {
-        $panel = { param($Id, $Title, $Left) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = 200; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true; MovementMode = $script:movement } }
-        $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500), (& $panel "b" "Beta" 840)) }
+        $panel = { param($Id, $Title, $Left, $Top) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = $Top; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true; MovementMode = $script:movement } }
+        $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500 200), (& $panel "b" "Beta" $script:beta[0] $script:beta[1])) }
         [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 6))
     }
     $script:app = Start-Process -FilePath $Executable -ArgumentList "--startup" -PassThru
@@ -171,6 +172,28 @@ Drag "Beta" 507 ($header + 6) -Alt; Check-Place "Beta" 507 ($header + 6) "with A
 Click-Title "Beta"; Leave
 Drag "Beta" 8 400; Check-Place "Beta" 0 400 "it snaps to the edge of the screen"
 Stop-App
+
+Write-Host "Making room"
+$script:beta = 500, 248; Start-App -Fresh; Leave
+$alpha = Get-Area "Alpha"; Move-Pointer ($alpha.Left + 60) ($alpha.Top + 20); Check-State $true $false "unfolds under the pointer"
+Check-Place "Beta" 500 248 "and covers the panel below"
+Leave; Wait-NextPair; Click-Title "Alpha"; Leave; Check-State $true $false "a click keeps it open"
+Check-Place "Beta" 500 500 "and pushes the panel below down"
+Wait-NextPair; Click-Title "Beta"; Leave; Wait-NextPair; Check-State $false $true "a click on the pushed panel opens that one"
+Check-Place "Beta" 500 248 "and it returns to its own place"
+Wait-NextPair; [Pointer]::keybd_event(0x11, 0, 0, $none); Click-Title "Alpha"; [Pointer]::keybd_event(0x11, 0, 2, $none)
+Leave; Check-State $true $true "with Ctrl both stay open"
+Check-Place "Beta" 500 500 "and lie below each other"
+Double-ClickDesktop; Check-State $false $false "a double-click on the empty desktop folds both"
+Check-Place "Beta" 500 248 "and brings the lower one back"
+Wait-NextPair; Click-Title "Alpha"; Leave
+Stop-App; Start-App; Leave; Check-State $false $false "folded after the restart"
+Check-Place "Alpha" 500 200 "the upper one is in its own place"; Check-Place "Beta" 500 248 "the lower one, too"
+Wait-NextPair; Click-Title "Alpha"; Leave
+Drag "Beta" 1000 500; Check-Place "Beta" 1000 500 "a pushed panel can be dragged away"
+Wait-NextPair; Click-Title "Alpha"; Leave; Check-Place "Beta" 1000 500 "and stays there"
+Stop-App
+$script:beta = 840, 200
 
 Write-Host "Fixed panels"
 $script:movement = "locked"; Start-App -Fresh; Leave

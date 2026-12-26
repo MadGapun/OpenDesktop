@@ -11,6 +11,7 @@ mod locale;
 mod metadata;
 mod model;
 mod picture;
+mod push;
 mod settle;
 mod shell;
 mod snap;
