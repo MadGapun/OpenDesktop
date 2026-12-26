@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.108] - 2026-12-26
+
+### Fixed
+
+- The windows no longer pause while your settings are saved. On a busy disk, or while a backup tool or virus scanner held the file, that could take seconds. This was the known issue of the earlier versions. (#79, #98)
+
 ## [2.3.107] - 2026-12-26
 
 Small things that stood out while going through the whole program.
