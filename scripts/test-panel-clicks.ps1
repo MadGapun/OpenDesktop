@@ -3,7 +3,6 @@
 param([Parameter(Mandatory = $true)][string]$Executable)
 $ErrorActionPreference = "Stop"
 if ($env:GITHUB_ACTIONS -ne "true") { throw "This script changes user data and only runs on GitHub runners." }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 
 Add-Type -TypeDefinition @'
@@ -44,6 +43,9 @@ public static class Pointer {
             return found == IntPtr.Zero; }, IntPtr.Zero);
         return found;
     }
+    [DllImport("user32.dll", EntryPoint="SendMessageW")] static extern IntPtr Send(IntPtr window, uint message, IntPtr w, IntPtr l);
+    public static int SelectedIcons() { return (int)Send(DesktopIcons(), 0x1032, IntPtr.Zero, IntPtr.Zero); }
+    public static int Icons() { return (int)Send(DesktopIcons(), 0x1004, IntPtr.Zero, IntPtr.Zero); }
     public static string ClassAt(int x, int y) { return Class(GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2)); }
 }
 '@
@@ -81,9 +83,10 @@ function Wait-NextPair { Start-Sleep -Milliseconds 800 }
 $settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
 [void](New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile))
 $script:foldOnDesktop = $true
+$script:movement = "titlebar"
 function Start-App([switch]$Fresh) {
     if ($Fresh) {
-        $panel = { param($Id, $Title, $Left) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = 200; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true } }
+        $panel = { param($Id, $Title, $Left) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = 200; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true; MovementMode = $script:movement } }
         $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500), (& $panel "b" "Beta" 840)) }
         [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 6))
     }
@@ -119,15 +122,19 @@ Leave; Check-State $true $true "with Ctrl both stay open"
 Write-Host "Clicks on the desktop"
 Wait-NextPair; Click-At 1200 800; Check-State $true $true "one click changes nothing"
 Wait-NextPair; Click-At 1200 800; Start-Sleep -Milliseconds 100; Click-At 1500 900; Check-State $true $true "two clicks in different places change nothing"
-$icons = [Windows.Automation.AutomationElement]::FromHandle([Pointer]::DesktopIcons())
-$icon = $icons.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), "Testordner"))
+# An icon is where a click selects something.
+$icon = $null
+foreach ($y in 45, 145, 245) { if (-not $icon) { Wait-NextPair; Click-At 45 $y; Start-Sleep -Milliseconds 300; if ([Pointer]::SelectedIcons() -eq 1) { $icon = $y } } }
+Check ($null -ne $icon) "an icon on the desktop was found [$([Pointer]::Icons()) icons]"
 if ($icon) {
-    $r = $icon.Current.BoundingRectangle
-    Wait-NextPair; Click-At ([int]($r.X + $r.Width / 2)) ([int]($r.Y + 25)) 2; Start-Sleep -Seconds 3
+    Wait-NextPair; Click-At 45 $icon 2; Start-Sleep -Seconds 3
     Check-State $true $true "a double-click on an icon changes nothing"
     foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { $window.Quit() }
+    Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
-} else { Check $false "the icon on the desktop was found" }
+    Wait-NextPair; Click-At 1200 800; Start-Sleep -Milliseconds 300
+    Check ([Pointer]::SelectedIcons() -eq 0) "a click on the empty desktop selects nothing"
+}
 Double-ClickDesktop; Check-State $false $false "a double-click on the empty desktop folds both"
 Wait-NextPair; Click-Title "Alpha"; Leave; Double-ClickDesktop; Check-State $false $false "it works a second time"
 
@@ -163,6 +170,14 @@ Click-Title "Beta"; Leave
 Drag "Beta" 507 ($header + 6) -Alt; Check-Place "Beta" 507 ($header + 6) "with Alt it stays free"
 Click-Title "Beta"; Leave
 Drag "Beta" 8 400; Check-Place "Beta" 0 400 "it snaps to the edge of the screen"
+Stop-App
+
+Write-Host "Fixed panels"
+$script:movement = "locked"; Start-App -Fresh; Leave
+Drag "Alpha" 700 500; Check-Place "Alpha" 500 200 "a fixed panel stays in its place"
+Check-State $false $false "dragging it is not a click"
+Click-Title "Alpha"; Leave; Check-State $true $false "a click keeps it open"
+Wait-NextPair; Click-Title "Beta"; Leave; Check-State $false $true "another title takes its place"
 Check (-not $script:app.HasExited) "the program is still running"
 Stop-App
 

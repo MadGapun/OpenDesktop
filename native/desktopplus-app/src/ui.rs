@@ -475,15 +475,20 @@ fn control_held() -> bool {
 thread_local! {
     /// Where the title was pressed, until the button is released.
     static CAPTION_PRESS: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
+    /// The same for a fixed panel, which Windows does not move.
+    static FIXED_PRESS: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
 }
 /// Whether the title was only clicked: the pointer is where it was pressed.
 fn click_only() -> bool {
-    CAPTION_PRESS.get().is_some_and(|(x, y)| unsafe {
+    CAPTION_PRESS.get().is_some_and(pointer_stayed)
+}
+fn pointer_stayed((x, y): (i32, i32)) -> bool {
+    unsafe {
         let mut pointer = POINT::default();
         GetCursorPos(&mut pointer);
         (pointer.x - x).abs() <= GetSystemMetrics(SM_CXDRAG)
             && (pointer.y - y).abs() <= GetSystemMetrics(SM_CYDRAG)
-    })
+    }
 }
 /// Lets Windows move the panel and returns once the button is released. If the pointer
 /// stayed in place, this was a click. The button for moving a panel sends the same
@@ -510,14 +515,19 @@ thread_local! {
     /// From the corner of the panel to the pointer that drags it.
     static GRABBED: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, 0)) };
 }
+/// Windows reports the move only after the pointer has left the place of the press, so
+/// that place counts. Otherwise the panel would lag behind by the first step.
 fn begin_move(hwnd: HWND) {
-    let mut pointer = POINT::default();
     let mut area = RECT::default();
     unsafe {
-        GetCursorPos(&mut pointer);
         GetWindowRect(hwnd, &mut area);
     }
-    GRABBED.set((pointer.x - area.left, pointer.y - area.top));
+    let (x, y) = CAPTION_PRESS.get().unwrap_or_else(|| {
+        let mut pointer = POINT::default();
+        unsafe { GetCursorPos(&mut pointer) };
+        (pointer.x, pointer.y)
+    });
+    GRABBED.set((x - area.left, y - area.top));
 }
 /// Lets a dragged panel snap to the screen and to other panels. With Alt it moves
 /// freely. The place follows from the pointer, so a snapped panel comes loose again.
@@ -1445,7 +1455,14 @@ unsafe extern "system" fn window_proc(
                 && ((lparam >> 16) as i16 as i32)
                     < chrome::scale(hwnd, chrome::header_height(hwnd)) =>
         {
-            emit(Event::HeaderClick(hwnd as usize, control_held()));
+            let mut pointer = POINT::default();
+            unsafe { GetCursorPos(&mut pointer) };
+            FIXED_PRESS.set(Some((pointer.x, pointer.y)));
+        }
+        WM_LBUTTONUP if chrome::panel(hwnd) => {
+            if FIXED_PRESS.take().is_some_and(pointer_stayed) {
+                emit(Event::HeaderClick(hwnd as usize, control_held()));
+            }
         }
         WM_PAINT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, None);
