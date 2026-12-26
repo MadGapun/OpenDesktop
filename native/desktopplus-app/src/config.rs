@@ -157,6 +157,7 @@ fn windows_language(id: u16) -> &'static str {
 
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
+        let _s = crate::diag::span("create_dir_all", 50);
         fs::create_dir_all(parent)?;
     }
     let temp = path.with_extension(format!("{}.tmp", crate::model::new_id()));

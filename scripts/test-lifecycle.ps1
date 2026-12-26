@@ -1175,6 +1175,21 @@ switch ($Suite) {
             if (@($saved.Windows).Count -ne 1 -or $saved.Windows[0].PanelTitle -ne "Panel") { throw "Settings damaged in round $round" }
         }
         Check $true "15 hard terminations while saving: settings are always valid"
+        # A backup tool or virus scanner that holds the file must not stop the windows.
+        $app = Start-App $Executable
+        Wait-For { (Get-Named $app.Id "Panel") -ne [IntPtr]::Zero } "panel"; Start-Sleep -Seconds 1
+        $window = Get-Named $app.Id "Panel"; $slowest = 0
+        foreach ($round in 1..5) {
+            $lock = [IO.File]::Open($settingsFile, "Open", "Read", "None")
+            [void][DPLife]::SetWindowPos($window, [IntPtr]::Zero, (100 + 20 * $round), 200, 0, 0, 0x15); [void][DPLife]::PostMessage((Get-Named $app.Id "DesktopPlus"), 0x113, [IntPtr]1, [IntPtr]::Zero)
+            $held = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 50
+            while ($held.ElapsedMilliseconds -lt 600) { $answer = [Diagnostics.Stopwatch]::StartNew(); [void][DPLife]::Responds($window); $slowest = [Math]::Max($slowest, $answer.ElapsedMilliseconds); Start-Sleep -Milliseconds 10 }
+            $lock.Dispose(); Start-Sleep -Milliseconds 700
+        }
+        Write-Host "  Slowest answer while another program holds the settings: $slowest ms"
+        Check ($slowest -lt 250) "the windows answer while another program holds the settings"
+        Check ((Read-Settings).Windows[0].Left -eq 200) "the last change is saved once the file is free"
+        Stop-App $app
         # Damaged settings are replaced by the last good ones, never silently.
         $damaged = '{"Language":"de","Windows":[{"PanelTitle":"Wich'
         [IO.File]::WriteAllText($settingsFile, $damaged)
