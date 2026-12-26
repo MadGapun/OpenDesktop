@@ -95,7 +95,10 @@ impl App {
         let known = self.use_displays();
         for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
             self.restore_hover(hwnd);
-            self.windows.get_mut(&hwnd).unwrap().folded_place = None;
+            let window = self.windows.get_mut(&hwnd).unwrap();
+            window.folded_place = None;
+            // The saved place is its own one, not the place it was pushed to.
+            let known = known || window.pushed.take().is_some();
             let Some(index) = self.panel_index(hwnd) else {
                 continue;
             };

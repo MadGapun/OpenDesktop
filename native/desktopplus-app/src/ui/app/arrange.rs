@@ -262,6 +262,7 @@ impl App {
         for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
             self.restore_hover(hwnd);
         }
+        self.bring_back_pushed();
         self.capture_geometry();
         let mut grid = self.settings.grid.take().unwrap_or_default();
         // Arranging again must not replace the places from before by the grid.
@@ -306,6 +307,7 @@ impl App {
         if !self.displays_settled() {
             return Err("The monitors are just changing. Please try again in a moment.".into());
         }
+        self.bring_back_pushed();
         for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
             self.restore_hover(hwnd);
             let Some(index) = self.panel_index(hwnd) else {

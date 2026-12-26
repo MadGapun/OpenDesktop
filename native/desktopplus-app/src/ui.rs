@@ -58,6 +58,7 @@ const TRAY_MESSAGE: u32 = WM_APP + 1;
 const SAVE_TIMER: usize = 1;
 const DISPLAY_TIMER: usize = 17;
 const GRID_TIMER: usize = 19;
+const PUSH_TIMER: usize = 20;
 const FOREGROUND_TIMER: usize = 2;
 const SMOKE_TIMER: usize = 3;
 const SORT_TIMER: usize = 4;

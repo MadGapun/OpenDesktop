@@ -272,7 +272,7 @@ fn placeholders(text: &str) -> Vec<&str> {
     found.sort_unstable();
     found
 }
-/// Reads a language file of the original program or of a version before 2.3.109.
+/// Reads a language file of the original program or of a version before 2.3.110.
 fn read_original(path: &Path, value: &Value) -> Result<Language, String> {
     let resources = value
         .get("resources")
