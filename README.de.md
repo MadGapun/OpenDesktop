@@ -23,6 +23,8 @@
 - **Tabs** bringen mehrere Ordner in einem Panel unter.
 - **Die Suche** findet auch, was in Unterordnern liegt.
 - **Einklappen** auf die Titelleiste, oder alle Panels mit `Strg + Alt + H` ausblenden.
+- **Ausrichten** stellt alle Panels mit einem Klick in ein Raster, und beim Ziehen rasten sie an Kanten ein.
+- **Jede Sprache:** Deutsch, Englisch und Lettisch sind dabei. Weitere kannst du mit einer Sprachdatei selbst übersetzen.
 - **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
 - **Eine kurze Einführung** bringt dich beim ersten Start zu deinem ersten Panel.
 - **Der Assistent** richtet alles für dich ein. Er erklärt, stellt ein paar Fragen und ändert nichts, bevor du zustimmst. Er verteilt auch deine Desktop-Symbole auf Panels. Ohne KI, ohne Internet.

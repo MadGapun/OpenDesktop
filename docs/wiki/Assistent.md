@@ -26,6 +26,7 @@ Danach siehst du eine Liste, was er getan hat.
 |---|---|
 | Alles einrichten: Ordner, Ansicht, Farben, Aufräumen, Start mit Windows | [Dein erstes Panel](https://github.com/MadGapun/OpenDesktop/wiki/Erste-Schritte) |
 | Neues Panel anlegen, ein- und ausblenden, entfernen | [Panels](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
+| Panels ausrichten: alle in einem Raster | [Panels](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
 | Ein Panel anpassen | [Panel-Einstellungen](https://github.com/MadGapun/OpenDesktop/wiki/Panel-Einstellungen) |
 | Ordner als Tab hinzufügen | [Tabs](https://github.com/MadGapun/OpenDesktop/wiki/Tabs) |
 | Mit Dateien im Panel arbeiten, nur erklärt | [Mit Dateien arbeiten](https://github.com/MadGapun/OpenDesktop/wiki/Dateien) |

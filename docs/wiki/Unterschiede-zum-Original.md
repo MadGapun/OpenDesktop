@@ -6,7 +6,9 @@ Für dich als Nutzer sind diese Punkte anders:
 
 - **Leichter Einstieg:** Beim ersten Start führt dich das Programm zu deinem ersten Panel. Der [[Assistent]] richtet weitere Funktionen mit dir ein.
 - **Aufgeräumter Desktop:** Was du vom Desktop in ein Panel ziehst, [[verschwindet vom Desktop|Desktop-aufräumen]].
-- **Sprache:** Das Programm startet in der Sprache von Windows. Mehr Texte sind übersetzt.
+- **Ordnung:** Alle Panels lassen sich in einem [[Raster ausrichten|Panels]], und gezogene Panels rasten an Kanten ein.
+- **Offen halten:** Ein Panel, das sich unter der Maus öffnet, bleibt nach einem Klick auf die Kopfzeile offen und vorne.
+- **Sprache:** Das Programm startet in der Sprache von Windows. Mehr Texte sind übersetzt, und du kannst eine [[eigene Sprache|Eigene-Sprache]] hinzufügen.
 - **Mehr Sicherheit beim Sortieren:** Ordner, die ein Panel zeigt, und unfertige Downloads bleiben auf dem Desktop. Der Stand von vor dem ersten Sortieren und selbst angelegte [[Backups]] bleiben immer erhalten.
 - **Layouts** lassen sich löschen, und die **Suche** mit `Strg + F` bleibt offen.
 - **Symbole:** Internet-Verknüpfungen zeigen zuverlässig ihr eigenes Symbol.

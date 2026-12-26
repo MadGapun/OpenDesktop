@@ -19,6 +19,7 @@ Lieber zuschauen? **[Der Film](https://youtu.be/P9LntD-c9Lc)** zeigt in 23 Minut
 | | |
 |---|---|
 | Panels anlegen, verschieben, einklappen, entfernen | [Panels anlegen und anordnen](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
+| alle Panels ordentlich in Spalten stellen | [Panels im Raster ausrichten](https://github.com/MadGapun/OpenDesktop/wiki/Panels) |
 | Dateien öffnen, umbenennen, kopieren, löschen | [Mit Dateien arbeiten](https://github.com/MadGapun/OpenDesktop/wiki/Dateien) |
 | eine Datei finden | [Suchen](https://github.com/MadGapun/OpenDesktop/wiki/Suchen) |
 | Liste, Symbole oder Fotos sehen | [Ansicht ändern](https://github.com/MadGapun/OpenDesktop/wiki/Ansicht) |
@@ -30,6 +31,7 @@ Lieber zuschauen? **[Der Film](https://youtu.be/P9LntD-c9Lc)** zeigt in 23 Minut
 | zwischen Anordnungen wechseln | [Layouts](https://github.com/MadGapun/OpenDesktop/wiki/Layouts) |
 | etwas rückgängig machen | [Backups](https://github.com/MadGapun/OpenDesktop/wiki/Backups) |
 | Autostart, Sprache, Beenden | [Allgemein](https://github.com/MadGapun/OpenDesktop/wiki/Allgemein) |
+| das Programm in eine andere Sprache übersetzen | [Eigene Sprache](https://github.com/MadGapun/OpenDesktop/wiki/Eigene-Sprache) |
 | Tasten nachschlagen oder ändern | [Tastenkürzel](https://github.com/MadGapun/OpenDesktop/wiki/Tastenk%C3%BCrzel) |
 | Hilfe bekommen oder einen Fehler melden | [Hilfe und Impressum](https://github.com/MadGapun/OpenDesktop/wiki/Hilfe-und-Impressum) |
 | eine neue oder frühere Version | [Updates](https://github.com/MadGapun/OpenDesktop/wiki/Updates) |
