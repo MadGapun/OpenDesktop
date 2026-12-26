@@ -566,6 +566,7 @@ fn grid_presents_complete_frames_and_clears_old_columns() {
                 tab_count: 1,
                 kind: "Folder".into(),
                 loaded: true,
+                failed: false,
                 searching: false,
                 search_open: false,
                 options: Default::default(),

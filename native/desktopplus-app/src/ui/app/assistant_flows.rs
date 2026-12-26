@@ -151,11 +151,6 @@ fn yes_no(key: &'static str, label: &'static str, yes: &str, no: &str, default: 
         ..Question::default()
     }
 }
-fn shown_shortcut(value: &str) -> String {
-    value
-        .replace("Ctrl", &tr("Ctrl"))
-        .replace("Shift", &tr("Shift"))
-}
 
 fn folders(session: &Session, key: &'static str) -> Vec<Choice> {
     let mut choices: Vec<_> = introduction::places()

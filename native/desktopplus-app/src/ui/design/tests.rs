@@ -230,6 +230,47 @@ fn a_choice_that_replaces_the_fields_outlives_its_own_message() {
 }
 
 #[test]
+fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // Whether the fields had their places when they could be drawn again.
+    static PLACED: AtomicBool = AtomicBool::new(false);
+    unsafe extern "system" fn probe(
+        hwnd: HWND,
+        message: u32,
+        w: WPARAM,
+        l: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        if message == WM_SETREDRAW && w != 0 {
+            let at = |parent: HWND, id: i32| {
+                let mut bounds = RECT::default();
+                unsafe {
+                    GetWindowRect(control(parent, id), &mut bounds);
+                    MapWindowPoints(null_mut(), parent, (&raw mut bounds).cast(), 2);
+                }
+                (bounds.left, bounds.top)
+            };
+            // Every control starts in the upper left corner of its window.
+            let studio = unsafe { GetParent(hwnd) };
+            PLACED.store(
+                !visible(hwnd) && at(studio, SCOPE).1 > 0 && at(hwnd, 1000).1 > 0,
+                Ordering::Relaxed,
+            );
+        }
+        unsafe { DefSubclassProc(hwnd, message, w, l) }
+    }
+    let studio = Studio::new();
+    let body = control(studio.0, BODY);
+    assert!(visible(body));
+    unsafe { SetWindowSubclass(body, Some(probe), 100, 0) };
+    rebuild(studio.0);
+    unsafe { RemoveWindowSubclass(body, Some(probe), 100) };
+    assert!(PLACED.load(Ordering::Relaxed));
+    assert!(visible(body));
+}
+
+#[test]
 fn the_list_of_a_choice_stays_open_when_its_field_gets_the_focus() {
     let studio = Studio::new();
     let body = control(studio.0, BODY);

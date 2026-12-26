@@ -56,7 +56,7 @@ impl Fixture {
             sort: 0,
             descending: false,
             hover_restore: None,
-            hover_held_open: false,
+            hover_kept: None,
             hover_suppressed: false,
             fit_after_load: None,
             image_gate: Arc::new(AtomicU64::new(0)),
@@ -315,6 +315,30 @@ fn header_double_click_can_pin_before_the_first_hover_tick() {
     fixture.pointer(false);
     fixture.assert_height(400);
     assert!(!fixture.app.settings.windows[0].is_collapsed);
+}
+
+#[test]
+fn the_first_double_click_closes_a_panel_that_was_already_open() {
+    // Hover was switched on while the panel was open, or it was open at the start.
+    let mut fixture = Fixture::new(true, "both");
+    fixture.app.settings.windows[0].is_collapsed = false;
+    fixture.double_click(WM_NCLBUTTONDBLCLK);
+    assert!(fixture.app.settings.windows[0].is_collapsed);
+    fixture.assert_height(chrome::scale(fixture.hwnd as _, PANEL_HEADER_HEIGHT));
+    // Moving it while it is expanded keeps it open. Later it closes at once, too.
+    fixture.pointer(false);
+    fixture.pointer(true);
+    motion::cancel_resize(fixture.hwnd as _);
+    fixture.app.event(Event::Geometry(fixture.hwnd)).unwrap();
+    assert!(!fixture.app.settings.windows[0].is_collapsed);
+    fixture
+        .app
+        .windows
+        .get_mut(&fixture.hwnd)
+        .unwrap()
+        .hover_kept = Instant::now().checked_sub(std::time::Duration::from_secs(10));
+    fixture.double_click(WM_NCLBUTTONDBLCLK);
+    assert!(fixture.app.settings.windows[0].is_collapsed);
 }
 
 #[test]

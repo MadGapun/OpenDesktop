@@ -53,7 +53,39 @@ fn accent_blur(hwnd: HWND, enabled: bool) -> bool {
     }
 }
 
+/// Without transparency effects Windows draws black or gray in place of blurred
+/// glass. The person switches them off in the settings of Windows.
+pub fn unavailable(mode: GlassMode) -> bool {
+    matches!(mode, GlassMode::Frosted | GlassMode::Acrylic) && !transparency()
+}
+fn transparency() -> bool {
+    use windows_sys::Win32::System::Registry::*;
+    let mut value = 1u32;
+    let mut size = 4u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(),
+            wide("EnableTransparency").as_ptr(),
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&raw mut value).cast(),
+            &mut size,
+        )
+    };
+    status != 0 || value != 0
+}
+
 pub fn apply(hwnd: HWND, theme: &Theme) {
+    let plain = Theme {
+        glass_mode: GlassMode::Solid,
+        ..theme.clone()
+    };
+    let theme = if unavailable(theme.glass_mode) {
+        &plain
+    } else {
+        theme
+    };
     unsafe {
         let corners = if theme.rounded_corners {
             DWMWCP_ROUND

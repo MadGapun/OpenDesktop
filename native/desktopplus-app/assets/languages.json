@@ -426,7 +426,7 @@
     "Loc.GeneralCurrentVersion": "Installierte Version: {0}",
     "Loc.BackupsDelete": "Backup löschen",
     "Loc.TabDropPreview": "+ Neuer Tab",
-    "Loc.BackupsTypeAutoSort": "Vor Auto-Sort",
+    "Loc.BackupsTypeAutoSort": "Vor dem Sortieren",
     "Loc.BackupRestoreContainsApp": "Programmdateien der gesicherten Version",
     "Loc.ThemesTitle": "Preset-Auswahl",
     "Loc.PanelSettingsBackNavigationHeader": "Backbutton oben",

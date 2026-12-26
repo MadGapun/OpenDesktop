@@ -155,6 +155,7 @@ pub(super) fn prepare(parent: HWND, tab: &Tab) -> bool {
         // or synchronously repaint using the destination tab's image size.
         view.rows = Arc::default();
         view.loaded = false;
+        view.failed = false;
         true
     });
     if changed {

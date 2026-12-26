@@ -125,7 +125,7 @@ impl App {
             Action::Sort => self.sort_desktop()?,
             Action::Storage => self.choose_storage()?,
             Action::Test => {
-                if let Some(answer) = form::show(
+                if let Some(answer) = form::show_with(
                     self.main,
                     "Test a filename",
                     &crate::locale::text("Preview only. No files are moved."),
@@ -134,11 +134,12 @@ impl App {
                         fields: vec![
                             Input::Text(
                                 "Filename, for example invoice.pdf".into(),
-                                "invoice.pdf".into(),
+                                crate::locale::text("invoice.pdf"),
                             ),
                             Input::Check("This is a folder".into(), false),
                         ],
                     }],
+                    "Test",
                     &|values| {
                         if values[0].trim().is_empty() {
                             Err("Enter a filename to test.".into())

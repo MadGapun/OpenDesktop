@@ -1944,6 +1944,7 @@ fn empty(list: HWND, parent: HWND, dc: HDC) {
                 (
                     v.is_main,
                     v.loaded,
+                    v.failed,
                     v.searching,
                     v.photos,
                     v.kind.clone(),
@@ -1951,11 +1952,19 @@ fn empty(list: HWND, parent: HWND, dc: HDC) {
                 )
             })
     });
-    let Some((main, loaded, searching, photos, kind, parent_row)) = info else {
+    let Some((main, loaded, failed, searching, photos, kind, parent_row)) = info else {
         return;
     };
     let (title, hint, icon) = if !loaded {
         ("Loading…", "", "\u{e895}")
+    } else if failed && kind == "RecycleBin" {
+        ("The Recycle Bin is not available", "", "\u{e74d}")
+    } else if failed {
+        (
+            "This folder is not available",
+            "It appears here again as soon as Windows can open it.",
+            "\u{e783}",
+        )
     } else if searching {
         ("No results", "Try a different search term.", "\u{e721}")
     } else if main {

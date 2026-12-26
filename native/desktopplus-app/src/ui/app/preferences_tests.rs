@@ -152,6 +152,26 @@ fn tabs_keep_drafts_and_save_or_cancel_only_their_own_values() {
 }
 
 #[test]
+fn shortcuts_follow_the_language_on_the_page_but_not_in_the_settings() {
+    let mut workspace = Workspace::new();
+    workspace.0.settings.language = "de".into();
+    workspace.0.relabel();
+    workspace.0.open_preference(SHORTCUTS).unwrap();
+    assert_eq!(text(workspace.field(SHORTCUTS, 0)), "Strg + Alt + H");
+    set_text(workspace.field(SHORTCUTS, 0), "Strg + Alt + J");
+    workspace.click(SHORTCUTS, IDOK);
+    let shortcuts = &workspace.0.settings.global_shortcuts;
+    assert_eq!(shortcuts.hide_panels_hotkey, "Ctrl + Alt + J");
+    assert_eq!(shortcuts.foreground_panels_hotkey, "Ctrl + Alt + F");
+    // Changing the language also keeps what is not saved yet.
+    set_text(workspace.field(SHORTCUTS, 1), "Strg + Alt + K");
+    workspace.0.settings.language = "en".into();
+    workspace.0.relabel();
+    assert_eq!(text(workspace.field(SHORTCUTS, 0)), "Ctrl + Alt + J");
+    assert_eq!(text(workspace.field(SHORTCUTS, 1)), "Ctrl + Alt + K");
+}
+
+#[test]
 fn appearance_rejects_invalid_font_and_shortcuts_reject_invalid_keys() {
     let editor = layout_builder::Editor::new(&Settings::default(), None);
     let valid = editor.values();

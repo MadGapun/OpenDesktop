@@ -46,7 +46,8 @@ struct PanelWindow {
     sort: usize,
     descending: bool,
     hover_restore: Option<RECT>,
-    hover_held_open: bool,
+    /// When a click on the header turned a temporary expansion into an open panel.
+    hover_kept: Option<Instant>,
     hover_suppressed: bool,
     fit_after_load: Option<bool>,
     image_gate: Arc<AtomicU64>,
@@ -392,6 +393,7 @@ pub fn run(
         }
         app.configure();
         app.register_hotkeys();
+        drag_drop::open_panels_while_dragging(main);
         app.configure_updates();
         if !startup || app.settings.close_behavior == "Exit" {
             ShowWindow(main, SW_SHOW);
@@ -572,6 +574,7 @@ impl App {
                     tab_count: panel.tabs.as_ref().map_or(1, Vec::len),
                     kind: panel.active().panel_type.clone(),
                     loaded: false,
+                    failed: false,
                     searching: false,
                     search_open: false,
                     options: panel_options::Options::resolved(panel, &self.settings.appearance),
@@ -591,7 +594,7 @@ impl App {
                 sort: 0,
                 descending: false,
                 hover_restore: None,
-                hover_held_open: false,
+                hover_kept: None,
                 hover_suppressed: false,
                 fit_after_load: None,
                 image_gate: Arc::new(AtomicU64::new(0)),
@@ -629,6 +632,18 @@ impl App {
             }
         }
         self.refresh(hwnd as usize);
+        if !panel.hidden() && !self.hidden {
+            // Several panels can open in one go, for example after sorting. A new
+            // window stays black until it is drawn, so do not wait for the rest.
+            unsafe {
+                RedrawWindow(
+                    hwnd,
+                    null(),
+                    null_mut(),
+                    RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW,
+                );
+            }
+        }
         Ok(())
     }
     fn tabs(&self, hwnd: usize) {
@@ -939,7 +954,7 @@ impl App {
             sort: window.sort,
             descending: window.descending,
         });
-        set_text(control(hwnd as _, STATUS), "Loading…");
+        set_text(control(hwnd as _, STATUS), &crate::locale::text("Loading…"));
     }
     fn update_main(&self) {
         let rows = self
@@ -1301,6 +1316,7 @@ impl App {
                         if let Some(view) = views.borrow_mut().get_mut(&window) {
                             view.rows = rows;
                             view.loaded = true;
+                            view.failed = error.is_some();
                             view.searching = !self.windows[&window].query.is_empty();
                         }
                     });
@@ -1326,13 +1342,17 @@ impl App {
                         }
                     }
                     drop(update);
-                    let status = error.unwrap_or_else(|| {
-                        if preparing {
-                            crate::locale::text("Updating search…")
-                        } else {
-                            String::new()
-                        }
-                    });
+                    let status = match &error {
+                        // The worker does not know the selected language.
+                        Some(error) => match error.strip_prefix("Cannot open ") {
+                            Some(item) => {
+                                crate::locale::text("Cannot open {item}").replace("{item}", item)
+                            }
+                            None => error.clone(),
+                        },
+                        None if preparing => crate::locale::text("Updating search…"),
+                        None => String::new(),
+                    };
                     set_text(control(window as _, STATUS), &status);
                     if let Some(fit_width) = self
                         .windows
@@ -1692,6 +1712,11 @@ impl App {
                 self.apply_columns(hwnd);
             }
             Event::DisplaysChanged => self.displays_changing(),
+            Event::WindowsColors => {
+                for hwnd in self.windows.keys() {
+                    self.apply_panel_theme(*hwnd);
+                }
+            }
             Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
             Event::DrivesChanged => {
                 backdrop::retry();
@@ -1760,6 +1785,7 @@ impl App {
             Event::Geometry(hwnd) => {
                 if let Some(window) = self.windows.get_mut(&hwnd) {
                     if window.hover_restore.take().is_some() {
+                        window.hover_kept = Some(Instant::now());
                         if let Some(panel) = self
                             .settings
                             .windows
@@ -2452,9 +2478,6 @@ impl App {
                 }
             }
             COLLAPSE => {
-                if let Some(window) = self.windows.get_mut(&hwnd) {
-                    window.hover_held_open = false;
-                }
                 if self
                     .windows
                     .get(&hwnd)
@@ -2741,6 +2764,10 @@ impl App {
                 form::relabel(control(self.main, dashboard::form_id(*command)));
             }
         }
+        form::rewrite(
+            control(self.main, dashboard::form_id(SHORTCUTS)),
+            shown_shortcut,
+        );
         introduction::refresh(introduction::page(self.main));
         self.refresh_assistant();
         for hwnd in self.windows.keys() {
@@ -3148,6 +3175,34 @@ fn hotkey(value: &str) -> Option<(u32, u32)> {
         }
     }
     key.map(|key| (modifiers, key))
+}
+/// The spelling in the settings file. It does not depend on the language.
+fn saved_shortcut(value: &str) -> String {
+    if hotkey(value).is_none() {
+        return value.to_owned();
+    }
+    value
+        .split('+')
+        .map(|part| match part.trim().to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "strg" => "Ctrl".to_owned(),
+            "shift" | "umschalt" => "Shift".to_owned(),
+            "alt" => "Alt".to_owned(),
+            "win" | "windows" => "Win".to_owned(),
+            key => key.to_ascii_uppercase(),
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+/// The same shortcut with the names of the keys in the selected language.
+fn shown_shortcut(value: &str) -> String {
+    saved_shortcut(value)
+        .split(" + ")
+        .map(|key| match key {
+            "Ctrl" | "Shift" => crate::locale::text(key),
+            _ => key.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
 }
 fn hotkey_held(value: &str) -> bool {
     hotkey_held_with(value, |key| unsafe { GetAsyncKeyState(key as i32) } < 0)

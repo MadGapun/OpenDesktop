@@ -287,6 +287,7 @@ fn preview_panel_motion() {
                     tab_count: 2,
                     kind: "Folder".into(),
                     loaded: true,
+                    failed: false,
                     searching: false,
                     search_open: false,
                     options: panel_options::Options {

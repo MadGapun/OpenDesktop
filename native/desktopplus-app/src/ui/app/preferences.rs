@@ -174,14 +174,13 @@ impl App {
                     vec![
                         Input::Text(
                             "Show / hide panels".into(),
-                            self.settings.global_shortcuts.hide_panels_hotkey.clone(),
+                            shown_shortcut(&self.settings.global_shortcuts.hide_panels_hotkey),
                         ),
                         Input::Text(
                             "Bring panels forward temporarily".into(),
-                            self.settings
-                                .global_shortcuts
-                                .foreground_panels_hotkey
-                                .clone(),
+                            shown_shortcut(
+                                &self.settings.global_shortcuts.foreground_panels_hotkey,
+                            ),
                         ),
                     ],
                 ),
@@ -246,8 +245,9 @@ impl App {
                 self.relabel();
             }
             SHORTCUTS => {
-                self.settings.global_shortcuts.hide_panels_hotkey = values[0].clone();
-                self.settings.global_shortcuts.foreground_panels_hotkey = values[1].clone();
+                let shortcuts = &mut self.settings.global_shortcuts;
+                shortcuts.hide_panels_hotkey = saved_shortcut(&values[0]);
+                shortcuts.foreground_panels_hotkey = saved_shortcut(&values[1]);
                 self.register_hotkeys();
             }
             _ => return Ok(()),

@@ -300,41 +300,19 @@ fn rebuild(hwnd: HWND) {
     let data = unsafe { &mut *pointer };
     data.building = true;
     let body = control(hwnd, BODY);
+    // Creating the fields takes a moment. Until they are in place the old ones
+    // stay on the screen, not a form that is only half there.
+    let visible = unsafe { GetWindowLongPtrW(body, GWL_STYLE) as u32 & WS_VISIBLE != 0 };
     unsafe {
+        if visible {
+            SendMessageW(body, WM_SETREDRAW, 0, 0);
+        }
         let mut child = GetWindow(body, GW_CHILD);
         while !child.is_null() {
             let next = GetWindow(child, GW_HWNDNEXT);
             DestroyWindow(child);
             child = next;
         }
-        DestroyWindow(control(hwnd, SCOPE));
-        for i in 0..5 {
-            DestroyWindow(control(hwnd, 700 + i));
-        }
-    }
-    let mut scopes = vec![crate::locale::text("Global design")];
-    scopes.extend(
-        data.draft
-            .settings
-            .windows
-            .iter()
-            .map(|p| p.panel_title.clone()),
-    );
-    styled::choice(
-        hwnd,
-        "Customize",
-        SCOPE,
-        &scopes,
-        data.draft.scope.map_or(0, |i| i + 1),
-    );
-    unsafe {
-        EnableWindow(control(hwnd, SCOPE), i32::from(!data.fixed_scope));
-    }
-    for (i, title) in ["Layout", "Glass", "Colors", "Typography", "Buttons"]
-        .into_iter()
-        .enumerate()
-    {
-        button(hwnd, title, 700 + i as u16);
     }
     styled::choice(
         body,
@@ -424,9 +402,50 @@ fn rebuild(hwnd: HWND) {
             Input::Action(..) | Input::Note(..) => {}
         }
     }
+    unsafe {
+        DestroyWindow(control(hwnd, SCOPE));
+        for i in 0..5 {
+            DestroyWindow(control(hwnd, 700 + i));
+        }
+    }
+    let mut scopes = vec![crate::locale::text("Global design")];
+    scopes.extend(
+        data.draft
+            .settings
+            .windows
+            .iter()
+            .map(|p| p.panel_title.clone()),
+    );
+    styled::choice(
+        hwnd,
+        "Customize",
+        SCOPE,
+        &scopes,
+        data.draft.scope.map_or(0, |i| i + 1),
+    );
+    unsafe {
+        EnableWindow(control(hwnd, SCOPE), i32::from(!data.fixed_scope));
+    }
+    for (i, title) in ["Layout", "Glass", "Colors", "Typography", "Buttons"]
+        .into_iter()
+        .enumerate()
+    {
+        button(hwnd, title, 700 + i as u16);
+    }
     data.building = false;
     data.offset = 0;
     layout_editor(hwnd);
+    if visible {
+        unsafe {
+            SendMessageW(body, WM_SETREDRAW, 1, 0);
+            RedrawWindow(
+                body,
+                null(),
+                null_mut(),
+                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+            );
+        }
+    }
     update_preview(hwnd);
 }
 unsafe extern "system" fn slider_proc(
@@ -691,6 +710,8 @@ fn update_preview(hwnd: HWND) {
                 control(hwnd, FEEDBACK),
                 &crate::locale::text(if backdrop::failed(control(hwnd, PREVIEW)) {
                     "This picture cannot be shown. The panel uses its color."
+                } else if unsafe { (*pointer).page } == 1 && glass::unavailable(theme.glass_mode) {
+                    "Transparency effects are off in Windows, so this glass shows only its color."
                 } else if unsafe { (*pointer).dirty } {
                     "Unsaved changes · preview only"
                 } else {
@@ -841,6 +862,7 @@ fn command(hwnd: HWND, w: WPARAM) {
                 InvalidateRect(control(hwnd, id), null(), 0);
             }
         }
+        update_preview(hwnd);
     } else if (3000..4000).contains(&id) {
         let index = (id - 3000) as usize;
         let key = unsafe { (*pointer).draft.editor.key(index).to_owned() };
