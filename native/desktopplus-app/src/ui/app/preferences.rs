@@ -5,6 +5,7 @@ const OPEN_SETTINGS_FOLDER: u16 = 3;
 const IMPORT_LANGUAGE: u16 = 4;
 const CHECK_UPDATES: u16 = 5;
 const OTHER_VERSION: u16 = 6;
+const EXPORT_LANGUAGE: u16 = 7;
 
 #[cfg(test)]
 #[path = "preferences_tests.rs"]
@@ -14,6 +15,9 @@ fn validate(command: u16, values: &[String]) -> Result<(), String> {
     match command {
         SHORTCUTS if values.iter().any(|value| hotkey(value).is_none()) => {
             return Err("Use a shortcut such as Ctrl + Alt + H.".into());
+        }
+        ARRANGE => {
+            arrange::read(values, Grid::default())?;
         }
         _ => {}
     }
@@ -159,9 +163,14 @@ impl App {
                                 "Automatically install updates".into(),
                                 self.settings.auto_check_updates,
                             ),
+                            Input::Check(
+                                "Double-click on the empty desktop folds opened panels".into(),
+                                self.settings.fold_on_desktop_double_click,
+                            ),
                             Input::Action("Check for updates now".into(), CHECK_UPDATES),
                             Input::Action("Use another version…".into(), OTHER_VERSION),
-                            Input::Action("Import language JSON…".into(), IMPORT_LANGUAGE),
+                            Input::Action("Import language file…".into(), IMPORT_LANGUAGE),
+                            Input::Action("Export language file…".into(), EXPORT_LANGUAGE),
                             Input::Action("Open settings folder".into(), OPEN_SETTINGS_FOLDER),
                             Input::Action("Show introduction".into(), INTRODUCTION),
                             Input::Action("Open assistant".into(), ASSISTANT),
@@ -185,9 +194,18 @@ impl App {
                     ],
                 ),
                 HELP => ("Help and about", help::fields()),
+                ARRANGE => (
+                    "Arrange panels",
+                    arrange::fields(self.settings.grid.as_ref().unwrap_or(&Grid::default())),
+                ),
                 _ => return Ok(()),
             };
-            form::embed(self.main, command, title, fields, move |values| {
+            let accept = if command == ARRANGE {
+                "Arrange"
+            } else {
+                "Save"
+            };
+            form::embed(self.main, command, title, fields, accept, move |values| {
                 validate(command, values)
             })?;
         }
@@ -199,6 +217,10 @@ impl App {
                 self.updater.status.clone()
             };
             form::status(control(self.main, dashboard::form_id(GENERAL)), &status);
+        }
+        if command == ARRANGE {
+            let page = control(self.main, dashboard::form_id(ARRANGE));
+            form::status(page, self.grid_status());
         }
         Ok(())
     }
@@ -222,6 +244,9 @@ impl App {
         }
         let values = answer.values;
         validate(command, &values)?;
+        if command == ARRANGE {
+            return self.arrange_from_page(&values);
+        }
         match command {
             GENERAL => {
                 let startup = values[1] == "1";
@@ -242,6 +267,7 @@ impl App {
                     self.settings.auto_check_updates = auto_updates;
                     self.configure_updates();
                 }
+                self.settings.fold_on_desktop_double_click = values[4] == "1";
                 self.relabel();
             }
             SHORTCUTS => {
@@ -269,32 +295,10 @@ impl App {
             }
             IMPORT_LANGUAGE => {
                 if let Some(path) = shell::choose_path(self.main, false)? {
-                    let (code, name, translations) = crate::locale::read(&path)?;
-                    if matches!(code.as_str(), "en" | "de" | "lv") {
-                        return Err("Built-in language codes cannot be replaced.".into());
-                    }
-                    crate::config::atomic_write(&self.store.data.join("Languages").join(format!("{code}.json")), &serde_json::to_vec_pretty(&serde_json::json!({"code":code,"name":name,"translations":translations})).unwrap()).map_err(|e| e.to_string())?;
-                    self.settings.language = code;
-                    self.preference_languages =
-                        crate::locale::languages(&self.store.data.join("Languages"));
-                    let selected = self
-                        .preference_languages
-                        .iter()
-                        .position(|(code, _)| code == &self.settings.language)
-                        .unwrap_or(0);
-                    form::choices(
-                        control(self.main, dashboard::form_id(GENERAL)),
-                        0,
-                        self.preference_languages
-                            .iter()
-                            .map(|(_, name)| name.clone())
-                            .collect(),
-                        selected,
-                    );
-                    self.relabel();
-                    self.changed();
+                    self.import_language(&path)?;
                 }
             }
+            EXPORT_LANGUAGE => self.export_language()?,
             command => self.command(self.main as usize, command)?,
         }
         Ok(())

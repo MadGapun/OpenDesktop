@@ -56,8 +56,9 @@ impl App {
         if list.entries.is_empty() {
             let reason = match &list.error {
                 Some(error) => format!(
-                    "{} {error}",
-                    text("The versions could not be loaded from GitHub:")
+                    "{} {}",
+                    text("The versions could not be loaded from GitHub:"),
+                    text(error)
                 ),
                 None => text("There is no other version yet."),
             };
@@ -203,7 +204,11 @@ impl App {
             Ok(())
         })();
         if let Err(error) = outcome {
-            let status = format!("{} {error}", crate::locale::text("Update failed:"));
+            let status = format!(
+                "{} {}",
+                crate::locale::text("Update failed:"),
+                crate::locale::text(&error)
+            );
             self.update_status(&status);
             let _ =
                 crate::config::atomic_write(&root.join("last-check-error.txt"), status.as_bytes());

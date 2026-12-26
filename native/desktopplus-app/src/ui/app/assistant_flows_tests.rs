@@ -470,11 +470,44 @@ fn answers_can_be_changed_and_steps_taken_back() {
 }
 
 #[test]
+fn panels_are_arranged_with_the_chosen_grid() {
+    let (mut workspace, _) = furnished();
+    let lines = run(
+        &mut workspace,
+        Flow::Arrange,
+        &[
+            ("corner", &["BottomLeft"]),
+            ("columns", &["2"]),
+            ("fold", &["no"]),
+            ("keep", &["no"]),
+        ],
+    );
+    assert_eq!(lines, [tr("The panels are arranged.")]);
+    let settings = &workspace.0.settings;
+    let grid = settings.grid.as_ref().unwrap();
+    assert_eq!((grid.corner, grid.columns), (Corner::BottomLeft, 2));
+    assert!(!grid.fold && !grid.keep && !grid.active);
+    let panels = &settings.windows;
+    assert!(panels.iter().all(|panel| !panel.is_collapsed));
+    assert!(panels[0].left != panels[1].left && panels[0].top == panels[1].top);
+    // Another number than the offered ones stays selectable.
+    workspace.0.settings.grid.as_mut().unwrap().columns = 7;
+    let questions = questions(
+        Flow::Arrange,
+        &workspace.0.settings,
+        &[],
+        &Session::default(),
+    );
+    assert_eq!(questions[1].default, ["7"]);
+    assert_eq!(questions[1].choices.len(), 5);
+}
+
+#[test]
 fn flows_for_panels_are_only_offered_with_panels() {
     let settings = Settings::default();
     crate::locale::configure("en", Path::new("missing"));
     let offered = menu(&settings).choices.len();
-    assert_eq!(offered, FLOWS.len() - 4);
+    assert_eq!(offered, FLOWS.len() - 5);
 }
 
 #[test]

@@ -91,6 +91,7 @@ impl Windows {
             settings: Settings::default(),
             preference_languages: Vec::new(),
             updater: crate::update::Updater::default(),
+            desktop_clicks: desktop_clicks::Clicks::default(),
             windows: HashMap::new(),
             hidden: false,
             foreground: false,
@@ -121,7 +122,10 @@ impl Windows {
                     sort: 0,
                     descending: false,
                     hover_restore: None,
-                    hover_kept: None,
+                    folded_place: None,
+                    unfolded: None,
+                    held: false,
+                    clicked: None,
                     hover_suppressed: false,
                     fit_after_load: None,
                     image_gate: Arc::new(AtomicU64::new(0)),
@@ -654,4 +658,98 @@ fn a_saved_layout_can_be_deleted_after_a_question() {
         .map(|layout| layout.name.as_str())
         .collect();
     assert_eq!(names, ["Work"]);
+}
+
+#[test]
+fn the_panel_that_unfolded_last_lies_in_front_of_the_others() {
+    let mut fixture = Windows::new();
+    let (first, second, covering) = (fixture.visible, fixture.hidden, fixture.covering);
+    let app = &mut fixture.app;
+    let ahead = |a: HWND, b: HWND| unsafe {
+        let mut below = GetWindow(a, GW_HWNDNEXT);
+        while !below.is_null() && below != b {
+            below = GetWindow(below, GW_HWNDNEXT);
+        }
+        !below.is_null()
+    };
+    for panel in &mut app.settings.windows {
+        panel.is_hidden = false;
+        panel.is_collapsed = true;
+        panel_options::Options {
+            hover: true,
+            ..Default::default()
+        }
+        .write(panel);
+    }
+    app.sync_panel_visibility();
+    assert!(ahead(covering, first) && ahead(covering, second));
+    let hover = |app: &mut App, hwnd: HWND, inside| {
+        let mut bounds = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut bounds) };
+        app.hover_at(hwnd as usize, inside, bounds);
+    };
+    for (front, back) in [(first, second), (second, first), (first, second)] {
+        // Unfolding under the pointer is enough, nobody clicks.
+        hover(app, front, true);
+        assert!(ahead(front, back));
+        // Windows of other programs still cover the panels.
+        assert!(ahead(covering, front));
+        hover(app, front, false);
+        assert!(ahead(front, back));
+        // Neither the shortcut nor hiding other panels mixes up the order.
+        app.set_foreground(true);
+        assert!(ahead(front, back));
+        app.set_foreground(false);
+        assert!(ahead(front, back) && ahead(covering, front));
+        app.sync_panel_visibility();
+        assert!(ahead(front, back) && ahead(covering, front));
+    }
+    // A click on the title holds a panel open and in front of others that unfold
+    // while the pointer crosses them.
+    hover(app, first, true);
+    app.event(Event::HeaderClick(first as usize, false))
+        .unwrap();
+    hover(app, first, false);
+    assert!(!app.settings.windows[0].is_collapsed);
+    hover(app, second, true);
+    assert!(app.windows[&(second as usize)].hover_restore.is_some());
+    assert!(ahead(first, second) && ahead(covering, first));
+    app.set_foreground(true);
+    app.set_foreground(false);
+    assert!(ahead(first, second) && ahead(covering, first));
+    // Holding the other one as well brings that one to the front.
+    app.event(Event::HeaderClick(second as usize, true))
+        .unwrap();
+    assert!(ahead(second, first) && !app.settings.windows[1].is_collapsed);
+    // A double-click on the empty desktop folds both. Only now is it of interest.
+    let folded = |app: &App| -> Vec<bool> {
+        let panels = &app.settings.windows;
+        panels.iter().map(|panel| panel.is_collapsed).collect()
+    };
+    assert!(app.desktop_clicks.watching());
+    app.settings.fold_on_desktop_double_click = false;
+    app.changed();
+    assert!(!app.desktop_clicks.watching());
+    app.event(Event::DesktopDoubleClick).unwrap();
+    assert_eq!(folded(app), [false, false]);
+    app.settings.fold_on_desktop_double_click = true;
+    app.event(Event::DesktopDoubleClick).unwrap();
+    assert_eq!(folded(app), [true, true]);
+    assert!(!app.desktop_clicks.watching());
+    // Without Ctrl the click on another title folds the first panel.
+    app.event(Event::HeaderClick(first as usize, false))
+        .unwrap();
+    assert_eq!(folded(app), [false, true]);
+    app.event(Event::HeaderClick(second as usize, false))
+        .unwrap();
+    assert_eq!(folded(app), [true, false]);
+    // The next click folds it again.
+    app.event(Event::HeaderClick(second as usize, false))
+        .unwrap();
+    assert_eq!(folded(app), [true, true]);
+    // The same applies to a panel that is opened with its button or a double-click.
+    app.set_panel_collapsed(second as usize, false);
+    assert!(ahead(second, first) && ahead(covering, second));
+    app.set_panel_collapsed(first as usize, false);
+    assert!(ahead(first, second) && ahead(covering, first));
 }

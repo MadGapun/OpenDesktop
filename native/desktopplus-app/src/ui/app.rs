@@ -1,4 +1,5 @@
 use super::*;
+mod arrange;
 mod assistant_flows;
 mod behavior;
 mod displays;
@@ -6,6 +7,7 @@ mod files;
 mod first_panel;
 mod from_desktop;
 mod help;
+mod languages;
 mod preferences;
 mod rules;
 mod tabs;
@@ -14,6 +16,7 @@ use crate::{
     backup,
     config::Store,
     desktop_items,
+    grid::Grid,
     model::{Layout, Panel, Settings, Tab},
     worker::{Job, Output, Worker},
 };
@@ -46,8 +49,16 @@ struct PanelWindow {
     sort: usize,
     descending: bool,
     hover_restore: Option<RECT>,
+    /// Where an open panel was folded, and the bounds it got when it opened. It
+    /// returns there unless it was moved in between.
+    folded_place: Option<(RECT, RECT)>,
+    /// When the panel unfolded last. The latest one lies in front of the others.
+    unfolded: Option<Instant>,
+    /// Opened with a click. It stays in front while the pointer crosses others.
+    held: bool,
     /// When a click on the header turned a temporary expansion into an open panel.
-    hover_kept: Option<Instant>,
+    /// The last click on the title. The second one of a double-click adds nothing.
+    clicked: Option<Instant>,
     hover_suppressed: bool,
     fit_after_load: Option<bool>,
     image_gate: Arc<AtomicU64>,
@@ -59,6 +70,7 @@ struct App {
     settings: Settings,
     preference_languages: Vec<(String, String)>,
     updater: crate::update::Updater,
+    desktop_clicks: desktop_clicks::Clicks,
     windows: HashMap<usize, PanelWindow>,
     worker: Worker,
     hidden: bool,
@@ -205,10 +217,10 @@ pub fn restore_before_uninstall(
             let report = directory.join("last-restore.txt");
             crate::config::atomic_write(&report, skipped.join("\r\n").as_bytes())
                 .map_err(|e| e.to_string())?;
-            return Err(format!(
-                "Some files could not be restored. Review {} before uninstalling.",
-                report.display()
-            ));
+            return Err(crate::locale::text(
+                "Some files could not be restored. Look at {file} before uninstalling.",
+            )
+            .replace("{file}", &report.display().to_string()));
         }
         Ok(0)
     })();
@@ -256,6 +268,7 @@ pub fn run(
             return Ok(());
         }
         settings.normalize();
+        behavior::start_folded(&mut settings);
         crate::locale::configure(&settings.language, &store.data.join("Languages"));
         settings.name_sort_targets(&[]);
         PALETTE.with(|palette| *palette.borrow_mut() = Palette::new(&settings.appearance));
@@ -363,6 +376,7 @@ pub fn run(
             settings,
             preference_languages: Vec::new(),
             updater: crate::update::Updater::default(),
+            desktop_clicks: desktop_clicks::Clicks::default(),
             windows: HashMap::new(),
             worker,
             hidden: false,
@@ -395,6 +409,7 @@ pub fn run(
         app.register_hotkeys();
         drag_drop::open_panels_while_dragging(main);
         app.configure_updates();
+        app.update_snapping();
         if !startup || app.settings.close_behavior == "Exit" {
             ShowWindow(main, SW_SHOW);
             UpdateWindow(main);
@@ -439,6 +454,7 @@ pub fn run(
             app.update_results();
         }
         app.capture_geometry();
+        app.fold_for_next_start();
         saving::wait();
         if app.smoke.is_none() {
             let _ = app.store.save(&app.settings);
@@ -600,7 +616,10 @@ impl App {
                 sort: 0,
                 descending: false,
                 hover_restore: None,
-                hover_kept: None,
+                folded_place: None,
+                unfolded: None,
+                held: false,
+                clicked: None,
                 hover_suppressed: false,
                 fit_after_load: None,
                 image_gate: Arc::new(AtomicU64::new(0)),
@@ -1034,6 +1053,13 @@ impl App {
             SetTimer(self.main, SAVE_TIMER, 500, None);
         }
         saving::changed(&self.store, &self.settings);
+        self.grid_due();
+        self.watch_desktop();
+        self.update_snapping();
+    }
+    /// With an active grid a dropped panel takes a cell instead.
+    fn update_snapping(&self) {
+        SNAPPING.set(!self.settings.grid.as_ref().is_some_and(|grid| grid.active));
     }
     fn capture_geometry(&mut self) {
         if !self.displays_settled() {
@@ -1151,7 +1177,8 @@ impl App {
         self.changed();
     }
     fn sync_panel_visibility(&mut self) {
-        for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
+        // The first one sent to the bottom ends up in front of the others.
+        for hwnd in self.stacked().into_iter().rev() {
             let hidden = self.panel_hidden(&self.windows[&hwnd]);
             if hidden {
                 self.restore_hover(hwnd);
@@ -1196,11 +1223,15 @@ impl App {
         } else {
             self.take_foreground_restore(unsafe { GetForegroundWindow() } as usize)
         };
-        for (hwnd, window) in &self.windows {
-            let hidden = self.panel_hidden(window);
+        let mut stacked = self.stacked();
+        if !foreground {
+            stacked.reverse();
+        }
+        for hwnd in stacked {
+            let hidden = self.panel_hidden(&self.windows[&hwnd]);
             unsafe {
                 SetWindowPos(
-                    *hwnd as _,
+                    hwnd as _,
                     // NOTOPMOST still leaves panels above ordinary windows.
                     // Return them to the desktop layer when the chord is released.
                     if foreground && !hidden {
@@ -1722,6 +1753,7 @@ impl App {
                 }
             }
             Event::Timer(DISPLAY_TIMER) => self.arrange_displays(),
+            Event::Timer(GRID_TIMER) => self.keep_grid(),
             Event::DrivesChanged => {
                 backdrop::retry();
                 let _ = self.worker.sender.send(Job::CheckFolders);
@@ -1771,6 +1803,12 @@ impl App {
                     self.set_panel_visibility(&[index], self.hidden || panel.hidden());
                 }
             }
+            Event::HeaderClick(hwnd, more) => self.header_click(hwnd, more),
+            Event::DesktopDoubleClick => {
+                if self.settings.fold_on_desktop_double_click {
+                    self.fold_kept_open(None);
+                }
+            }
             Event::HeaderDoubleClick(hwnd) => self.header_double_click(hwnd)?,
             Event::Close(hwnd) if hwnd == self.main as usize => {
                 if self.settings.close_behavior.eq_ignore_ascii_case("Exit") {
@@ -1787,21 +1825,13 @@ impl App {
                 }
             }
             Event::Geometry(hwnd) => {
-                if let Some(window) = self.windows.get_mut(&hwnd) {
-                    if window.hover_restore.take().is_some() {
-                        window.hover_kept = Some(Instant::now());
-                        if let Some(panel) = self
-                            .settings
-                            .windows
-                            .iter_mut()
-                            .find(|p| p.panel_id == window.id)
-                        {
-                            panel.is_collapsed = false;
-                        }
-                    }
-                }
+                let moved = self.was_moved(hwnd);
+                self.hold_open(hwnd, moved);
                 if self.windows.contains_key(&hwnd) {
                     self.capture_geometry();
+                    if moved {
+                        self.dropped_in_grid(hwnd);
+                    }
                     self.changed();
                     self.observe_introduction(hwnd);
                 }
@@ -1948,6 +1978,7 @@ impl App {
                         &[
                             (OPEN, "Open DesktopPlus".into()),
                             (TOGGLE, "Show / hide panels".into()),
+                            (ARRANGE_NOW, "Arrange panels".into()),
                             (EXIT, "Exit".into()),
                         ],
                     ) {
@@ -2261,7 +2292,25 @@ impl App {
                 self.open_introduction()?;
                 introduction::focus(introduction::page(self.main));
             }
-            GENERAL | THEMES | SHORTCUTS | HELP => self.open_preference(command)?,
+            GENERAL | THEMES | SHORTCUTS | HELP | ARRANGE => self.open_preference(command)?,
+            ARRANGE_NOW => {
+                let left_out = self.arrange_panels()?;
+                self.status(&arrange::arranged(left_out));
+                form::status(
+                    control(self.main, dashboard::form_id(ARRANGE)),
+                    &arrange::arranged(left_out),
+                );
+            }
+            EARLIER_PLACES => {
+                let result = self.restore_places();
+                form::status(
+                    control(self.main, dashboard::form_id(ARRANGE)),
+                    result.as_ref().err().map_or(
+                        "The panels are back where they were before.",
+                        String::as_str,
+                    ),
+                );
+            }
             LAYOUT_BUILDER => {
                 if self.panel_index(hwnd).is_some() {
                     self.panel_layout_builder(hwnd)?;
@@ -2492,7 +2541,8 @@ impl App {
                     return Ok(());
                 }
                 if let Some(index) = self.panel_index(hwnd) {
-                    self.set_panel_collapsed(hwnd, !self.settings.windows[index].is_collapsed);
+                    let collapsed = !self.settings.windows[index].is_collapsed;
+                    self.set_panel_collapsed(hwnd, collapsed);
                 }
             }
             HIDE_PANEL => {
@@ -2580,7 +2630,8 @@ impl App {
                     file.file_name().unwrap_or_default().to_string_lossy()
                 ));
                 if target.exists() {
-                    return Err(format!("{} already exists.", target.display()));
+                    return Err(crate::locale::text("{file} already exists.")
+                        .replace("{file}", &target.display().to_string()));
                 }
                 shell::create_shortcut(&file, &target)?;
             }
@@ -2752,6 +2803,7 @@ impl App {
         );
         for (id, caption) in [(NEW_FOLDER, "+ Folder panel"), (NEW_LIST, "+ Pinned list")]
             .into_iter()
+            .chain([dashboard::ARRANGE_BUTTON])
             .chain(dashboard::NAVIGATION.iter().copied())
             .chain(dashboard::ACTIONS.iter().copied())
         {
@@ -2936,6 +2988,15 @@ impl App {
             name,
             panels: self.settings.windows.clone(),
             appearance: self.settings.appearance.clone(),
+            grid: self
+                .settings
+                .grid
+                .clone()
+                .filter(|grid| grid.active)
+                .map(|grid| Grid {
+                    before: Vec::new(),
+                    ..grid
+                }),
             ..Layout::default()
         };
         if let Some(existing) = self
@@ -2954,6 +3015,11 @@ impl App {
         self.backup("Before applying layout")?;
         self.settings.windows = layout.panels;
         self.settings.appearance = layout.appearance;
+        // The panels stay where the layout puts them. They are only kept in a
+        // grid if they were in it when the layout was saved.
+        self.settings.grid = layout
+            .grid
+            .or_else(|| self.settings.grid.take().map(Grid::stopped));
         self.reopen()
     }
     fn reopen(&mut self) -> Result<(), String> {
@@ -3060,11 +3126,11 @@ impl App {
                                 .map_err(|e| e.to_string())?;
                                 message(
                                     self.main,
-                                    &format!(
-                                        "{} file moves were skipped. Details: {}",
-                                        skipped.len(),
-                                        report.display()
-                                    ),
+                                    &crate::locale::text(
+                                        "{count} files could not be moved back. Details: {file}",
+                                    )
+                                    .replace("{count}", &skipped.len().to_string())
+                                    .replace("{file}", &report.display().to_string()),
                                 );
                             }
                             if sorting {

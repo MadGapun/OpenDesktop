@@ -1,4 +1,15 @@
 use super::*;
+
+/// Panels that expand under the pointer are only kept open until the program ends.
+pub(super) fn start_folded(settings: &mut Settings) {
+    for panel in &mut settings.windows {
+        if !panel.is_collapsed && panel_options::Options::read(panel).hover {
+            panel.is_collapsed = true;
+            panel.height = f64::from(PANEL_HEADER_HEIGHT);
+        }
+    }
+}
+
 impl App {
     pub(super) fn header_double_click(&mut self, hwnd: usize) -> Result<(), String> {
         let Some(index) = self.panel_index(hwnd) else {
@@ -11,18 +22,193 @@ impl App {
         if !options.hover {
             return self.command(hwnd, COLLAPSE);
         }
-        let window = self.windows.get_mut(&hwnd).unwrap();
-        // The first click of this double-click can already have kept a temporary
-        // expansion. The panel only looked open then, so it must not close now.
-        let kept = window.hover_kept.take().is_some_and(|at| {
+        // Its first click has already opened or folded the panel.
+        let clicked = self.windows[&hwnd].clicked.is_some_and(|at| {
             at.elapsed().as_millis() <= u128::from(unsafe { GetDoubleClickTime() })
         });
-        let collapsed = !self.settings.windows[index].is_collapsed && !kept;
-        // Promote the current expansion without restoring the collapsed bounds,
-        // including when the double-click arrives during the hover animation.
-        window.hover_restore = None;
-        self.set_panel_collapsed(hwnd, collapsed);
+        if !clicked {
+            self.header_click(hwnd, false);
+            self.windows.get_mut(&hwnd).unwrap().clicked = None;
+        }
         Ok(())
+    }
+    /// Panels that expand under the pointer: a click on the title opens the panel and
+    /// folds the others opened this way, the next click folds it. With Ctrl the others
+    /// stay open. If only the button may fold the panel, a click just keeps it open.
+    pub(super) fn header_click(&mut self, hwnd: usize, more: bool) {
+        let Some(index) = self.panel_index(hwnd) else {
+            return;
+        };
+        let options = panel_options::Options::read(&self.settings.windows[index]);
+        if !options.hover {
+            return;
+        }
+        self.windows.get_mut(&hwnd).unwrap().clicked = Some(Instant::now());
+        if self.settings.windows[index].is_collapsed {
+            if !self.hold_open(hwnd, false) {
+                self.set_panel_collapsed(hwnd, false);
+            }
+            if !more {
+                self.fold_kept_open(Some(hwnd));
+            }
+        } else if options.collapse != "button" {
+            self.set_panel_collapsed(hwnd, true);
+        }
+        self.changed();
+    }
+    /// The panels that expand under the pointer and were opened with a click.
+    fn kept_open(&self) -> Vec<usize> {
+        self.stacked()
+            .into_iter()
+            .filter(|hwnd| {
+                self.panel_index(*hwnd).is_some_and(|index| {
+                    let panel = &self.settings.windows[index];
+                    !panel.is_collapsed && panel_options::Options::read(panel).hover
+                })
+            })
+            .collect()
+    }
+    pub(super) fn fold_kept_open(&mut self, except: Option<usize>) {
+        for hwnd in self.kept_open() {
+            if Some(hwnd) != except {
+                self.set_panel_collapsed(hwnd, true);
+            }
+        }
+    }
+    /// Clicks on the desktop only matter while there is something to fold.
+    pub(super) fn watch_desktop(&mut self) {
+        let wanted = self.settings.fold_on_desktop_double_click && !self.kept_open().is_empty();
+        self.desktop_clicks.watch(self.main, wanted);
+    }
+    /// Panels opened with a click are folded at the next start, in their own place and
+    /// not where opening near the bottom has moved them.
+    pub(super) fn fold_for_next_start(&mut self) {
+        for hwnd in self.kept_open() {
+            let index = self.panel_index(hwnd).unwrap();
+            let panel = &mut self.settings.windows[index];
+            if let Some((folded, opened)) = self.windows[&hwnd].folded_place {
+                if (panel.left, panel.top) == (opened.left as f64, opened.top as f64) {
+                    panel.top = folded.top as f64;
+                }
+            }
+        }
+        start_folded(&mut self.settings);
+        self.settings.remember_places();
+    }
+    /// Whether the user has just put the panel somewhere else. A click on the title
+    /// or a new size also ends such an operation, but moves nothing.
+    pub(super) fn was_moved(&self, hwnd: usize) -> bool {
+        let (Some(window), Some(index)) = (self.windows.get(&hwnd), self.panel_index(hwnd)) else {
+            return false;
+        };
+        let panel = &self.settings.windows[index];
+        let before = match window.hover_restore {
+            Some(folded) => arrange::opened_bounds(folded, panel.expanded_height.max(220.0) as i32),
+            None => RECT {
+                left: panel.left as i32,
+                top: panel.top as i32,
+                right: (panel.left + panel.width) as i32,
+                bottom: (panel.top + panel.height) as i32,
+            },
+        };
+        let mut now = RECT::default();
+        unsafe {
+            GetWindowRect(hwnd as _, &mut now);
+            let size = |area: &RECT| (area.right - area.left, area.bottom - area.top);
+            (now.left, now.top) != (before.left, before.top)
+                // Another monitor can also change the size.
+                && (size(&now) == size(&before)
+                    || MonitorFromRect(&now, MONITOR_DEFAULTTONEAREST)
+                        != MonitorFromRect(&before, MONITOR_DEFAULTTONEAREST))
+        }
+    }
+    fn held(&self, hwnd: usize) -> bool {
+        self.windows[&hwnd].held
+            && self
+                .panel_index(hwnd)
+                .is_some_and(|index| !self.settings.windows[index].is_collapsed)
+    }
+    /// A click on the title keeps a panel open that has unfolded under the pointer.
+    /// Returns whether it was one.
+    pub(super) fn hold_open(&mut self, hwnd: usize, moved: bool) -> bool {
+        let Some(index) = self.panel_index(hwnd) else {
+            return false;
+        };
+        let window = self.windows.get_mut(&hwnd).unwrap();
+        let Some(folded) = window.hover_restore.take() else {
+            return false;
+        };
+        let mut opened = RECT::default();
+        unsafe {
+            GetWindowRect(hwnd as _, &mut opened);
+        }
+        let opened = motion::destination(hwnd as _).unwrap_or(opened);
+        window.folded_place = (!moved).then_some((folded, opened));
+        window.held = true;
+        self.settings.windows[index].is_collapsed = false;
+        self.bring_before_others(hwnd);
+        true
+    }
+    /// All panels from back to front: the one that unfolded last comes last, and
+    /// panels opened with a click are in front of all others.
+    pub(super) fn stacked(&self) -> Vec<usize> {
+        let mut stacked: Vec<_> = self.windows.keys().copied().collect();
+        stacked.sort_by_key(|hwnd| {
+            let unfolded = self.windows[hwnd].unfolded;
+            (self.held(*hwnd), unfolded, self.panel_index(*hwnd))
+        });
+        stacked
+    }
+    /// Puts an unfolding panel in front of the other panels, without a click and
+    /// without covering the windows of other programs. Only panels that were opened
+    /// with a click stay ahead of one that unfolds under the pointer.
+    fn bring_before_others(&mut self, hwnd: usize) {
+        self.windows.get_mut(&hwnd).unwrap().unfolded = Some(Instant::now());
+        let topmost = |window: HWND| unsafe {
+            GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
+        };
+        unsafe {
+            let next = |mut window: HWND| {
+                while !window.is_null()
+                    && !(self.windows.contains_key(&(window as usize))
+                        && IsWindowVisible(window) != 0)
+                {
+                    window = GetWindow(window, GW_HWNDNEXT);
+                }
+                window
+            };
+            let mut front = next(GetTopWindow(null_mut()));
+            let mut ahead = null_mut();
+            if !self.windows[&hwnd].held {
+                while !front.is_null() && front as usize != hwnd && self.held(front as usize) {
+                    ahead = front;
+                    front = next(GetWindow(front, GW_HWNDNEXT));
+                }
+            }
+            if front.is_null() || front as usize == hwnd || IsWindowVisible(hwnd as _) == 0 {
+                return;
+            }
+            // Take the place directly in front of the panel that is ahead now.
+            let above = GetWindow(front, GW_HWNDPREV);
+            let above = if !ahead.is_null() {
+                ahead
+            } else if topmost(front) {
+                HWND_TOPMOST
+            } else if above.is_null() || topmost(above) {
+                HWND_TOP
+            } else {
+                above
+            };
+            SetWindowPos(
+                hwnd as _,
+                above,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
     }
     fn stop_hover_tracking(&self, hwnd: usize) {
         unsafe {
@@ -40,8 +226,12 @@ impl App {
         };
         self.capture_geometry();
         self.stop_hover_tracking(hwnd);
+        self.windows.get_mut(&hwnd).unwrap().held = !collapsed;
+        if !collapsed {
+            self.bring_before_others(hwnd);
+        }
         let panel = &mut self.settings.windows[index];
-        panel.is_collapsed = collapsed;
+        let was_collapsed = std::mem::replace(&mut panel.is_collapsed, collapsed);
         let suppress = collapsed && panel_options::Options::read(panel).hover;
         self.windows.get_mut(&hwnd).unwrap().hover_suppressed = suppress;
         unsafe {
@@ -62,7 +252,27 @@ impl App {
                 &mut monitor,
             ) != 0
             {
-                bounds = resized_panel_bounds(bounds, height, monitor.rcWork);
+                let before = bounds;
+                let window = self.windows.get_mut(&hwnd).unwrap();
+                bounds = match window.folded_place.take() {
+                    // Near the bottom, opening has moved the panel up.
+                    Some((folded, opened))
+                        if collapsed && (opened.left, opened.top) == (before.left, before.top) =>
+                    {
+                        fit_panel_bounds(
+                            RECT {
+                                top: folded.top,
+                                bottom: folded.top + height,
+                                ..before
+                            },
+                            monitor.rcWork,
+                        )
+                    }
+                    _ => resized_panel_bounds(before, height, monitor.rcWork),
+                };
+                if was_collapsed && !collapsed {
+                    window.folded_place = Some((before, bounds));
+                }
             } else {
                 bounds.bottom = bounds.top + height;
             }
@@ -155,7 +365,6 @@ impl App {
         };
         if !panel_options::Options::read(&self.settings.windows[index]).hover {
             let window = self.windows.get_mut(&hwnd).unwrap();
-            window.hover_kept = None;
             window.hover_suppressed = false;
             self.restore_hover(hwnd);
             return;
@@ -188,6 +397,7 @@ impl App {
                         self.settings.windows[index].expanded_height.max(220.0) as i32,
                         monitor.rcWork,
                     );
+                    self.bring_before_others(hwnd);
                     motion::resize(hwnd as _, expanded, false);
                 }
             } else {

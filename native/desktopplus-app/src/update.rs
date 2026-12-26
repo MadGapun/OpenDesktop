@@ -290,7 +290,7 @@ fn extract_executable(package: Vec<u8>) -> Result<Vec<u8>, String> {
         .count()
         != 1
     {
-        return Err("Release must contain exactly one DesktopPlus.exe.".into());
+        return Err("Release must contain exactly one program file.".into());
     }
     let file = zip.by_name("DesktopPlus.exe").map_err(|e| e.to_string())?;
     if !file.is_file()

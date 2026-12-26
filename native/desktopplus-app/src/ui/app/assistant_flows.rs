@@ -2,7 +2,10 @@
 //! summary is confirmed. A new flow needs an entry in `Flow`, its questions in
 //! `questions` and its effect in `apply`.
 use super::*;
-use crate::model::{GlassMode, SortRule};
+use crate::{
+    grid::Corner,
+    model::{GlassMode, SortRule},
+};
 use assistant::{Action, Choice, Page};
 use std::{cell::RefCell, rc::Rc};
 
@@ -18,6 +21,7 @@ pub(super) enum Flow {
     Desktop,
     NewPanel,
     Panel,
+    Arrange,
     AddTab,
     Visibility,
     Remove,
@@ -45,6 +49,7 @@ const FLOWS: &[Entry] = &[
     Entry { flow: Flow::Desktop, id: "desktop", title: "Tidy up desktop icons", hint: "Group shortcuts in panels", icon: "\u{e8cb}" },
     Entry { flow: Flow::NewPanel, id: "new-panel", title: "Create a new panel", hint: "Folder, list or Recycle Bin", icon: "\u{e710}" },
     Entry { flow: Flow::Panel, id: "panel", title: "Adjust a panel", hint: "View, opening, folding, position", icon: "\u{e713}" },
+    Entry { flow: Flow::Arrange, id: "arrange", title: "Arrange panels", hint: "In columns with the same gap", icon: "\u{e80a}" },
     Entry { flow: Flow::AddTab, id: "tab", title: "Add a folder as a tab", hint: "Several folders in one panel", icon: "\u{e8a9}" },
     Entry { flow: Flow::Files, id: "files", title: "Work with files in a panel", hint: "Open, search, copy, delete", icon: "\u{e8a5}" },
     Entry { flow: Flow::Look, id: "look", title: "Change the look", hint: "Colors, glass and text size", icon: "\u{e790}" },
@@ -406,6 +411,87 @@ fn explanation(title: &str, hint: &str, rows: &[(&str, &str, &'static str)]) -> 
     }
 }
 
+fn arrange_questions(settings: &Settings) -> Vec<Question> {
+    let grid = settings.grid.clone().unwrap_or_default();
+    let corner = |corner: Corner, icon| Choice {
+        value: format!("{corner:?}"),
+        title: tr(corner.caption()),
+        icon,
+        ..Choice::default()
+    };
+    let mut columns = vec![
+        choice(
+            "0",
+            "As many as needed",
+            "A new column begins when one is full",
+            "\u{e80a}",
+        ),
+        choice("1", "One column", "All panels below each other", "\u{e8fd}"),
+        choice("2", "Two columns", "Spread evenly", "\u{e80a}"),
+        choice("3", "Three columns", "Spread evenly", "\u{e80a}"),
+    ];
+    let current = grid.columns.to_string();
+    if !columns.iter().any(|choice| choice.value == current) {
+        columns.push(Choice {
+            title: tr("{count} columns").replace("{count}", &current),
+            hint: tr("Your own number"),
+            icon: "\u{e80a}",
+            value: current.clone(),
+            ..Choice::default()
+        });
+    }
+    vec![
+        Question {
+            key: "corner",
+            label: "Starting corner",
+            title: tr("Where should the panels begin?"),
+            hint: tr("The grid is filled from this corner of each monitor."),
+            why: tr("Every panel stays on its monitor. Fixed panels are arranged, too."),
+            choices: Corner::ALL
+                .into_iter()
+                .map(|value| corner(value, "\u{e80a}"))
+                .collect(),
+            default: vec![format!("{:?}", grid.corner)],
+            ..Question::default()
+        },
+        Question {
+            key: "columns",
+            label: "Number of columns",
+            title: tr("How many columns should there be?"),
+            hint: tr("All panels get the same width and the same gap."),
+            why: tr("You choose the width, the gap and the order on the page Arrange panels."),
+            choices: columns,
+            default: vec![current],
+            ..Question::default()
+        },
+        Question {
+            title: tr("Should all panels be folded?"),
+            hint: tr("A folded panel shows only its title."),
+            why: tr("You can unfold every panel again with a double-click on its title."),
+            ..yes_no(
+                "fold",
+                "Folded",
+                "Only the titles are visible",
+                "Open panels keep their height",
+                grid.fold,
+            )
+        },
+        Question {
+            title: tr("Should the grid be kept?"),
+            hint: tr("New panels then join in by themselves."),
+            why: tr(
+                "If you drag a panel, it takes the nearest cell and the others follow. On the page Arrange panels you can bring back the places from before.",
+            ),
+            ..yes_no(
+                "keep",
+                "Keep the grid",
+                "The panels move up when something changes",
+                "They are arranged only this once",
+                grid.keep,
+            )
+        },
+    ]
+}
 /// The questions of a flow. Later ones may depend on earlier answers.
 fn questions(
     flow: Flow,
@@ -557,6 +643,7 @@ fn questions(
                 },
             ]
         }
+        Flow::Arrange => arrange_questions(settings),
         Flow::AddTab => {
             let choices = folders(session, "folder");
             vec![
@@ -985,7 +1072,9 @@ fn questions(
             label: "Language",
             title: tr("Which language do you want?"),
             hint: tr("The names of your panels stay as they are."),
-            why: tr("You can add further languages under General."),
+            why: tr(
+                "You can add further languages under General. Export a language file there, translate it and import it again.",
+            ),
             choices: languages
                 .iter()
                 .map(|(code, name)| Choice {
@@ -1013,7 +1102,11 @@ fn menu(settings: &Settings) -> Question {
                 panels
                     || !matches!(
                         entry.flow,
-                        Flow::Panel | Flow::AddTab | Flow::Visibility | Flow::Remove
+                        Flow::Panel
+                            | Flow::Arrange
+                            | Flow::AddTab
+                            | Flow::Visibility
+                            | Flow::Remove
                     )
             })
             .map(|entry| choice(entry.id, entry.title, entry.hint, entry.icon))
@@ -1381,6 +1474,20 @@ impl App {
                 }
             },
             Flow::Panel => self.adjust_panel(answers, &mut done)?,
+            Flow::Arrange => {
+                let mut grid = self.settings.grid.clone().unwrap_or_default();
+                grid.corner = Corner::ALL
+                    .into_iter()
+                    .find(|corner| format!("{corner:?}") == one("corner"))
+                    .unwrap_or_default();
+                grid.columns = one("columns").parse().unwrap_or(0);
+                grid.fold = one("fold") == "yes";
+                grid.keep = one("keep") == "yes";
+                self.settings.grid = Some(grid);
+                self.reset_page(ARRANGE);
+                let left_out = self.arrange_panels()?;
+                done.push(arrange::arranged(left_out));
+            }
             Flow::AddTab => {
                 let path = one("folder");
                 if let Some(index) = self.panel_position(&one("panel")) {
