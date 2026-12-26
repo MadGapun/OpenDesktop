@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Arrange panels** beside **Your panels** lines up all visible panels in a grid: same width, same gap, in as many columns as you like, starting from any corner. Panels can be folded at the same time. The grid is kept if you want: new panels join in, others move up, and a dragged panel takes the nearest cell. One click brings back the places from before. The command is also in the menu beside the clock, and the assistant has a topic for it. (#101)
+
+### Changed
+
+- A panel that moved up when it was opened near the bottom of the screen returns to its old place when it is folded. (#101)
+
 ## [2.3.108] - 2026-12-26
 
 ### Fixed

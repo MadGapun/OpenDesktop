@@ -15,6 +15,9 @@ fn validate(command: u16, values: &[String]) -> Result<(), String> {
         SHORTCUTS if values.iter().any(|value| hotkey(value).is_none()) => {
             return Err("Use a shortcut such as Ctrl + Alt + H.".into());
         }
+        ARRANGE => {
+            arrange::read(values, Grid::default())?;
+        }
         _ => {}
     }
     Ok(())
@@ -185,9 +188,18 @@ impl App {
                     ],
                 ),
                 HELP => ("Help and about", help::fields()),
+                ARRANGE => (
+                    "Arrange panels",
+                    arrange::fields(self.settings.grid.as_ref().unwrap_or(&Grid::default())),
+                ),
                 _ => return Ok(()),
             };
-            form::embed(self.main, command, title, fields, move |values| {
+            let accept = if command == ARRANGE {
+                "Arrange"
+            } else {
+                "Save"
+            };
+            form::embed(self.main, command, title, fields, accept, move |values| {
                 validate(command, values)
             })?;
         }
@@ -199,6 +211,10 @@ impl App {
                 self.updater.status.clone()
             };
             form::status(control(self.main, dashboard::form_id(GENERAL)), &status);
+        }
+        if command == ARRANGE {
+            let page = control(self.main, dashboard::form_id(ARRANGE));
+            form::status(page, self.grid_status());
         }
         Ok(())
     }
@@ -222,6 +238,9 @@ impl App {
         }
         let values = answer.values;
         validate(command, &values)?;
+        if command == ARRANGE {
+            return self.arrange_from_page(&values);
+        }
         match command {
             GENERAL => {
                 let startup = values[1] == "1";

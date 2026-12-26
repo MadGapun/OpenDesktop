@@ -1,6 +1,7 @@
 use serde_json::Value;
 use std::{cell::RefCell, collections::HashMap, path::Path, sync::OnceLock};
 
+mod arrange;
 mod guides;
 
 fn bundled() -> &'static Value {
@@ -1201,6 +1202,7 @@ pub fn configure(code: &str, directory: &Path) {
         ]
         .iter()
         .chain(guides::TEXTS)
+        .chain(arrange::TEXTS)
         {
             phrases.insert(
                 (*source).into(),

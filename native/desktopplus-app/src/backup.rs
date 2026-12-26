@@ -382,6 +382,10 @@ pub fn restored_settings(mut settings: Settings, current: Option<&Settings>) -> 
     if let Some(current) = current {
         // Files sorted since then are still found.
         settings.remember_storages(current);
+        // An earlier restore point knows no grid. Its places must stay as they are.
+        if settings.grid.is_none() {
+            settings.grid = current.grid.clone().map(crate::grid::Grid::stopped);
+        }
     }
     settings.desktop_auto_sort.auto_sort_enabled = false;
     settings

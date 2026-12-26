@@ -72,6 +72,7 @@ pub fn embed(
     command: u16,
     title: &'static str,
     fields: Vec<Input>,
+    accept: &'static str,
     validate: impl Fn(&[String]) -> Result<(), String> + 'static,
 ) -> Result<HWND, String> {
     let count = fields.len();
@@ -88,7 +89,7 @@ pub fn embed(
         embedded: Some(command),
         title: crate::locale::text(title),
         subtitle: embedded_subtitle(Some(command)),
-        accept: "Save",
+        accept,
     });
     unsafe {
         let instance = GetModuleHandleW(null());
@@ -204,7 +205,7 @@ pub fn relabel(hwnd: HWND) {
             },
         }
     }
-    set_text(control(hwnd, IDOK), &crate::locale::text("Save"));
+    set_text(control(hwnd, IDOK), &crate::locale::text(data.accept));
     set_text(control(hwnd, IDCANCEL), &crate::locale::text("Cancel"));
     status(hwnd, "");
     unsafe {

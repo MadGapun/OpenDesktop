@@ -121,6 +121,7 @@ impl Windows {
                     sort: 0,
                     descending: false,
                     hover_restore: None,
+                    folded_place: None,
                     hover_kept: None,
                     hover_suppressed: false,
                     fit_after_load: None,

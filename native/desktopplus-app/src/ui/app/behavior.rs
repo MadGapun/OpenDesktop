@@ -20,9 +20,42 @@ impl App {
         let collapsed = !self.settings.windows[index].is_collapsed && !kept;
         // Promote the current expansion without restoring the collapsed bounds,
         // including when the double-click arrives during the hover animation.
-        window.hover_restore = None;
+        let folded = window.hover_restore.take();
         self.set_panel_collapsed(hwnd, collapsed);
+        if let (Some(folded), Some((place, _))) = (
+            folded,
+            &mut self.windows.get_mut(&hwnd).unwrap().folded_place,
+        ) {
+            *place = folded;
+        }
         Ok(())
+    }
+    /// Whether the user has just put the panel somewhere else. A click on the title
+    /// or a new size also ends such an operation, but moves nothing.
+    pub(super) fn was_moved(&self, hwnd: usize) -> bool {
+        let (Some(window), Some(index)) = (self.windows.get(&hwnd), self.panel_index(hwnd)) else {
+            return false;
+        };
+        let panel = &self.settings.windows[index];
+        let before = match window.hover_restore {
+            Some(folded) => arrange::opened_bounds(folded, panel.expanded_height.max(220.0) as i32),
+            None => RECT {
+                left: panel.left as i32,
+                top: panel.top as i32,
+                right: (panel.left + panel.width) as i32,
+                bottom: (panel.top + panel.height) as i32,
+            },
+        };
+        let mut now = RECT::default();
+        unsafe {
+            GetWindowRect(hwnd as _, &mut now);
+            let size = |area: &RECT| (area.right - area.left, area.bottom - area.top);
+            (now.left, now.top) != (before.left, before.top)
+                // Another monitor can also change the size.
+                && (size(&now) == size(&before)
+                    || MonitorFromRect(&now, MONITOR_DEFAULTTONEAREST)
+                        != MonitorFromRect(&before, MONITOR_DEFAULTTONEAREST))
+        }
     }
     fn stop_hover_tracking(&self, hwnd: usize) {
         unsafe {
@@ -41,7 +74,7 @@ impl App {
         self.capture_geometry();
         self.stop_hover_tracking(hwnd);
         let panel = &mut self.settings.windows[index];
-        panel.is_collapsed = collapsed;
+        let was_collapsed = std::mem::replace(&mut panel.is_collapsed, collapsed);
         let suppress = collapsed && panel_options::Options::read(panel).hover;
         self.windows.get_mut(&hwnd).unwrap().hover_suppressed = suppress;
         unsafe {
@@ -62,7 +95,27 @@ impl App {
                 &mut monitor,
             ) != 0
             {
-                bounds = resized_panel_bounds(bounds, height, monitor.rcWork);
+                let before = bounds;
+                let window = self.windows.get_mut(&hwnd).unwrap();
+                bounds = match window.folded_place.take() {
+                    // Near the bottom, opening has moved the panel up.
+                    Some((folded, opened))
+                        if collapsed && (opened.left, opened.top) == (before.left, before.top) =>
+                    {
+                        fit_panel_bounds(
+                            RECT {
+                                top: folded.top,
+                                bottom: folded.top + height,
+                                ..before
+                            },
+                            monitor.rcWork,
+                        )
+                    }
+                    _ => resized_panel_bounds(before, height, monitor.rcWork),
+                };
+                if was_collapsed && !collapsed {
+                    window.folded_place = Some((before, bounds));
+                }
             } else {
                 bounds.bottom = bounds.top + height;
             }

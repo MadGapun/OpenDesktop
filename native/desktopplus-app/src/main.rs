@@ -5,6 +5,7 @@ mod backup;
 mod config;
 mod desktop_icons;
 mod desktop_items;
+mod grid;
 mod index;
 mod locale;
 mod metadata;
