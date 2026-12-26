@@ -144,6 +144,7 @@ enum Event {
     PreferenceCancelled(u16),
     Command(usize, u16),
     PanelVisibility(usize),
+    HeaderClick(usize),
     HeaderDoubleClick(usize),
     Close(usize),
     Geometry(usize),
@@ -1318,6 +1319,14 @@ unsafe extern "system" fn window_proc(
         {
             emit(Event::HeaderDoubleClick(hwnd as usize));
             return 0;
+        }
+        // A fixed panel has no caption, so a click there arrives here.
+        WM_LBUTTONDOWN
+            if chrome::panel(hwnd)
+                && ((lparam >> 16) as i16 as i32)
+                    < chrome::scale(hwnd, chrome::header_height(hwnd)) =>
+        {
+            emit(Event::HeaderClick(hwnd as usize));
         }
         WM_PAINT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, None);

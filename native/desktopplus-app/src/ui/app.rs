@@ -53,6 +53,8 @@ struct PanelWindow {
     folded_place: Option<(RECT, RECT)>,
     /// When the panel unfolded last. The latest one lies in front of the others.
     unfolded: Option<Instant>,
+    /// Opened with a click. It stays in front while the pointer crosses others.
+    held: bool,
     /// When a click on the header turned a temporary expansion into an open panel.
     hover_kept: Option<Instant>,
     hover_suppressed: bool,
@@ -609,6 +611,7 @@ impl App {
                 hover_restore: None,
                 folded_place: None,
                 unfolded: None,
+                held: false,
                 hover_kept: None,
                 hover_suppressed: false,
                 fit_after_load: None,
@@ -1787,6 +1790,11 @@ impl App {
                     self.set_panel_visibility(&[index], self.hidden || panel.hidden());
                 }
             }
+            Event::HeaderClick(hwnd) => {
+                if self.hold_open(hwnd, false) {
+                    self.changed();
+                }
+            }
             Event::HeaderDoubleClick(hwnd) => self.header_double_click(hwnd)?,
             Event::Close(hwnd) if hwnd == self.main as usize => {
                 if self.settings.close_behavior.eq_ignore_ascii_case("Exit") {
@@ -1804,24 +1812,7 @@ impl App {
             }
             Event::Geometry(hwnd) => {
                 let moved = self.was_moved(hwnd);
-                if let Some(window) = self.windows.get_mut(&hwnd) {
-                    if let Some(folded) = window.hover_restore.take() {
-                        let mut opened = RECT::default();
-                        unsafe {
-                            GetWindowRect(hwnd as _, &mut opened);
-                        }
-                        window.folded_place = (!moved).then_some((folded, opened));
-                        window.hover_kept = Some(Instant::now());
-                        if let Some(panel) = self
-                            .settings
-                            .windows
-                            .iter_mut()
-                            .find(|p| p.panel_id == window.id)
-                        {
-                            panel.is_collapsed = false;
-                        }
-                    }
-                }
+                self.hold_open(hwnd, moved);
                 if self.windows.contains_key(&hwnd) {
                     self.capture_geometry();
                     if moved {
@@ -2536,7 +2527,9 @@ impl App {
                     return Ok(());
                 }
                 if let Some(index) = self.panel_index(hwnd) {
-                    self.set_panel_collapsed(hwnd, !self.settings.windows[index].is_collapsed);
+                    let collapsed = !self.settings.windows[index].is_collapsed;
+                    self.windows.get_mut(&hwnd).unwrap().held = !collapsed;
+                    self.set_panel_collapsed(hwnd, collapsed);
                 }
             }
             HIDE_PANEL => {

@@ -123,6 +123,7 @@ impl Windows {
                     hover_restore: None,
                     folded_place: None,
                     unfolded: None,
+                    held: false,
                     hover_kept: None,
                     hover_suppressed: false,
                     fit_after_load: None,
@@ -702,6 +703,25 @@ fn the_panel_that_unfolded_last_lies_in_front_of_the_others() {
         app.sync_panel_visibility();
         assert!(ahead(front, back) && ahead(covering, front));
     }
+    // A click on the title holds a panel open and in front of others that unfold
+    // while the pointer crosses them.
+    hover(app, first, true);
+    app.event(Event::HeaderClick(first as usize)).unwrap();
+    hover(app, first, false);
+    assert!(!app.settings.windows[0].is_collapsed);
+    hover(app, second, true);
+    assert!(app.windows[&(second as usize)].hover_restore.is_some());
+    assert!(ahead(first, second) && ahead(covering, first));
+    app.set_foreground(true);
+    app.set_foreground(false);
+    assert!(ahead(first, second) && ahead(covering, first));
+    // Holding the other one as well brings that one to the front.
+    app.event(Event::HeaderClick(second as usize)).unwrap();
+    assert!(ahead(second, first) && !app.settings.windows[1].is_collapsed);
+    for hwnd in [first, second] {
+        app.command(hwnd as usize, COLLAPSE).unwrap();
+    }
+    assert!(app.settings.windows.iter().all(|panel| panel.is_collapsed));
     // The same applies to a panel that is opened with its button or a double-click.
     app.set_panel_collapsed(second as usize, false);
     assert!(ahead(second, first) && ahead(covering, second));

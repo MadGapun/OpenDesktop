@@ -58,6 +58,7 @@ impl Fixture {
             hover_restore: None,
             folded_place: None,
             unfolded: None,
+            held: false,
             hover_kept: None,
             hover_suppressed: false,
             fit_after_load: None,

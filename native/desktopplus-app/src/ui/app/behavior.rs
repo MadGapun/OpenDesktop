@@ -21,6 +21,7 @@ impl App {
         // Promote the current expansion without restoring the collapsed bounds,
         // including when the double-click arrives during the hover animation.
         let folded = window.hover_restore.take();
+        window.held = !collapsed;
         self.set_panel_collapsed(hwnd, collapsed);
         if let (Some(folded), Some((place, _))) = (
             folded,
@@ -57,32 +58,78 @@ impl App {
                         != MonitorFromRect(&before, MONITOR_DEFAULTTONEAREST))
         }
     }
-    /// All panels from back to front: the one that unfolded last comes last.
+    fn held(&self, hwnd: usize) -> bool {
+        self.windows[&hwnd].held
+            && self
+                .panel_index(hwnd)
+                .is_some_and(|index| !self.settings.windows[index].is_collapsed)
+    }
+    /// A click on the title keeps a panel open that has unfolded under the pointer.
+    /// Returns whether it was one.
+    pub(super) fn hold_open(&mut self, hwnd: usize, moved: bool) -> bool {
+        let Some(index) = self.panel_index(hwnd) else {
+            return false;
+        };
+        let window = self.windows.get_mut(&hwnd).unwrap();
+        let Some(folded) = window.hover_restore.take() else {
+            return false;
+        };
+        let mut opened = RECT::default();
+        unsafe {
+            GetWindowRect(hwnd as _, &mut opened);
+        }
+        let opened = motion::destination(hwnd as _).unwrap_or(opened);
+        window.folded_place = (!moved).then_some((folded, opened));
+        window.hover_kept = Some(Instant::now());
+        window.held = true;
+        self.settings.windows[index].is_collapsed = false;
+        self.bring_before_others(hwnd);
+        true
+    }
+    /// All panels from back to front: the one that unfolded last comes last, and
+    /// panels opened with a click are in front of all others.
     pub(super) fn stacked(&self) -> Vec<usize> {
         let mut stacked: Vec<_> = self.windows.keys().copied().collect();
-        stacked.sort_by_key(|hwnd| (self.windows[hwnd].unfolded, self.panel_index(*hwnd)));
+        stacked.sort_by_key(|hwnd| {
+            let unfolded = self.windows[hwnd].unfolded;
+            (self.held(*hwnd), unfolded, self.panel_index(*hwnd))
+        });
         stacked
     }
     /// Puts an unfolding panel in front of the other panels, without a click and
-    /// without covering the windows of other programs.
+    /// without covering the windows of other programs. Only panels that were opened
+    /// with a click stay ahead of one that unfolds under the pointer.
     fn bring_before_others(&mut self, hwnd: usize) {
         self.windows.get_mut(&hwnd).unwrap().unfolded = Some(Instant::now());
         let topmost = |window: HWND| unsafe {
             GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
         };
         unsafe {
-            let mut front = GetTopWindow(null_mut());
-            while !front.is_null()
-                && !(self.windows.contains_key(&(front as usize)) && IsWindowVisible(front) != 0)
-            {
-                front = GetWindow(front, GW_HWNDNEXT);
+            let next = |mut window: HWND| {
+                while !window.is_null()
+                    && !(self.windows.contains_key(&(window as usize))
+                        && IsWindowVisible(window) != 0)
+                {
+                    window = GetWindow(window, GW_HWNDNEXT);
+                }
+                window
+            };
+            let mut front = next(GetTopWindow(null_mut()));
+            let mut ahead = null_mut();
+            if !self.held(hwnd) {
+                while !front.is_null() && front as usize != hwnd && self.held(front as usize) {
+                    ahead = front;
+                    front = next(GetWindow(front, GW_HWNDNEXT));
+                }
             }
             if front.is_null() || front as usize == hwnd || IsWindowVisible(hwnd as _) == 0 {
                 return;
             }
             // Take the place directly in front of the panel that is ahead now.
             let above = GetWindow(front, GW_HWNDPREV);
-            let above = if topmost(front) {
+            let above = if !ahead.is_null() {
+                ahead
+            } else if topmost(front) {
                 HWND_TOPMOST
             } else if above.is_null() || topmost(above) {
                 HWND_TOP
