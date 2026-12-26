@@ -233,7 +233,7 @@ fn a_choice_that_replaces_the_fields_outlives_its_own_message() {
 fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
     use std::sync::Mutex;
     // What a drawn form would have shown: the form itself, and how far down the
-    // choice of the panel and a field are.
+    // choice of the panel and a field in view are.
     static SEEN: Mutex<Option<(bool, i32, i32)>> = Mutex::new(None);
     unsafe extern "system" fn probe(
         hwnd: HWND,
@@ -259,6 +259,7 @@ fn replaced_fields_appear_only_when_all_of_them_are_in_place() {
         unsafe { DefSubclassProc(hwnd, message, w, l) }
     }
     let studio = Studio::new();
+    command(studio.0, 700);
     let body = control(studio.0, BODY);
     assert!(visible(body));
     let field = unsafe { GetDlgCtrlID(studio.field("style")) };
