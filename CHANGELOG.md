@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.109] - 2026-12-26
+
+Keep your panels in order, work with one of them undisturbed, and use the program in any language.
+
 ### Added
 
 - **Arrange panels** beside **Your panels** lines up all visible panels in a grid: same width, same gap, in as many columns as you like, starting from any corner. Panels can be folded at the same time. The grid is kept if you want: new panels join in, others move up, and a dragged panel takes the nearest cell. One click brings back the places from before. The command is also in the menu beside the clock, and the assistant has a topic for it. (#101)
