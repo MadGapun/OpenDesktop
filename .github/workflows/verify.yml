@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides"]') }}
+        suite: ${{ fromJSON(inputs.suites || '["Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance", "Soak", "Interface", "Interface-Original", "Display", "Display-Original", "Guides", "Panels"]') }}
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Real use
-        if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') && matrix.suite != 'Guides' }}
+        if: ${{ !startsWith(matrix.suite, 'Interface') && !startsWith(matrix.suite, 'Display') && matrix.suite != 'Guides' && matrix.suite != 'Panels' }}
         shell: pwsh
         run: |
           $version = "${{ needs.build.outputs.version }}"
@@ -171,6 +171,11 @@ jobs:
         if: ${{ matrix.suite == 'Guides' }}
         shell: pwsh
         run: ./scripts/test-guides.ps1 -Executable files/candidate/DesktopPlus.exe -LogPictures:("${{ inputs.log_pictures }}" -eq "true")
+
+      - name: Clicks and dragging
+        if: ${{ matrix.suite == 'Panels' }}
+        shell: pwsh
+        run: ./scripts/test-panel-clicks.ps1 -Executable files/candidate/DesktopPlus.exe
 
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}
