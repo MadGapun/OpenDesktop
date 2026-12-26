@@ -57,7 +57,8 @@ struct PanelWindow {
     /// Opened with a click. It stays in front while the pointer crosses others.
     held: bool,
     /// When a click on the header turned a temporary expansion into an open panel.
-    hover_kept: Option<Instant>,
+    /// The last click on the title. The second one of a double-click adds nothing.
+    clicked: Option<Instant>,
     hover_suppressed: bool,
     fit_after_load: Option<bool>,
     image_gate: Arc<AtomicU64>,
@@ -69,6 +70,7 @@ struct App {
     settings: Settings,
     preference_languages: Vec<(String, String)>,
     updater: crate::update::Updater,
+    desktop_clicks: desktop_clicks::Clicks,
     windows: HashMap<usize, PanelWindow>,
     worker: Worker,
     hidden: bool,
@@ -266,6 +268,7 @@ pub fn run(
             return Ok(());
         }
         settings.normalize();
+        behavior::start_folded(&mut settings);
         crate::locale::configure(&settings.language, &store.data.join("Languages"));
         settings.name_sort_targets(&[]);
         PALETTE.with(|palette| *palette.borrow_mut() = Palette::new(&settings.appearance));
@@ -373,6 +376,7 @@ pub fn run(
             settings,
             preference_languages: Vec::new(),
             updater: crate::update::Updater::default(),
+            desktop_clicks: desktop_clicks::Clicks::default(),
             windows: HashMap::new(),
             worker,
             hidden: false,
@@ -449,6 +453,7 @@ pub fn run(
             app.update_results();
         }
         app.capture_geometry();
+        app.fold_for_next_start();
         saving::wait();
         if app.smoke.is_none() {
             let _ = app.store.save(&app.settings);
@@ -613,7 +618,7 @@ impl App {
                 folded_place: None,
                 unfolded: None,
                 held: false,
-                hover_kept: None,
+                clicked: None,
                 hover_suppressed: false,
                 fit_after_load: None,
                 image_gate: Arc::new(AtomicU64::new(0)),
@@ -1048,6 +1053,7 @@ impl App {
         }
         saving::changed(&self.store, &self.settings);
         self.grid_due();
+        self.watch_desktop();
     }
     fn capture_geometry(&mut self) {
         if !self.displays_settled() {
@@ -1791,9 +1797,10 @@ impl App {
                     self.set_panel_visibility(&[index], self.hidden || panel.hidden());
                 }
             }
-            Event::HeaderClick(hwnd) => {
-                if self.hold_open(hwnd, false) {
-                    self.changed();
+            Event::HeaderClick(hwnd, more) => self.header_click(hwnd, more),
+            Event::DesktopDoubleClick => {
+                if self.settings.fold_on_desktop_double_click {
+                    self.fold_kept_open(None);
                 }
             }
             Event::HeaderDoubleClick(hwnd) => self.header_double_click(hwnd)?,
@@ -2529,7 +2536,6 @@ impl App {
                 }
                 if let Some(index) = self.panel_index(hwnd) {
                     let collapsed = !self.settings.windows[index].is_collapsed;
-                    self.windows.get_mut(&hwnd).unwrap().held = !collapsed;
                     self.set_panel_collapsed(hwnd, collapsed);
                 }
             }

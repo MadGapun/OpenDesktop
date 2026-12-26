@@ -51,6 +51,7 @@ impl Workspace {
                 settings,
                 preference_languages: Vec::new(),
                 updater: crate::update::Updater::default(),
+                desktop_clicks: desktop_clicks::Clicks::default(),
                 windows: HashMap::new(),
                 worker,
                 hidden: false,

@@ -563,6 +563,8 @@ pub struct Settings {
     /// How panels are arranged, once this has been chosen.
     #[serde(rename = "PanelGrid", skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
+    /// A double-click on the empty desktop folds the panels opened with a click.
+    pub fold_on_desktop_double_click: bool,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -582,6 +584,7 @@ impl Default for Settings {
             sort_storage: Vec::new(),
             panel_places: Vec::new(),
             grid: None,
+            fold_on_desktop_double_click: true,
             extra: Map::new(),
         }
     }

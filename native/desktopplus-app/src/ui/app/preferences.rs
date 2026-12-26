@@ -163,6 +163,10 @@ impl App {
                                 "Automatically install updates".into(),
                                 self.settings.auto_check_updates,
                             ),
+                            Input::Check(
+                                "Double-click on the empty desktop folds opened panels".into(),
+                                self.settings.fold_on_desktop_double_click,
+                            ),
                             Input::Action("Check for updates now".into(), CHECK_UPDATES),
                             Input::Action("Use another version…".into(), OTHER_VERSION),
                             Input::Action("Import language file…".into(), IMPORT_LANGUAGE),
@@ -263,6 +267,7 @@ impl App {
                     self.settings.auto_check_updates = auto_updates;
                     self.configure_updates();
                 }
+                self.settings.fold_on_desktop_double_click = values[4] == "1";
                 self.relabel();
             }
             SHORTCUTS => {

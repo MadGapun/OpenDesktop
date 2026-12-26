@@ -119,14 +119,18 @@ fn new_pages_and_the_export_fit_the_smallest_window() {
         unsafe {
             GetClientRect(control(page, 801), &mut body);
         }
-        for (source, _) in [
+        for (source, control) in [
             ("Import language file…", 0),
             ("Export language file…", 0),
+            ("Double-click on the empty desktop folds opened panels", 60),
             ("Name of the language, for example Français", 0),
             ("Short code, for example fr or de-own", 0),
         ] {
             let caption = locale::text(source);
-            assert!(width(page, &caption) < body.right - 40, "{caption}");
+            assert!(
+                width(page, &caption) < body.right - 40 - control,
+                "{caption}"
+            );
         }
         for field in arrange::fields(&Grid::default()) {
             let (Input::Text(source, _)

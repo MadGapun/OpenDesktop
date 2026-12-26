@@ -1,4 +1,15 @@
 use super::*;
+
+/// Panels that expand under the pointer are only kept open until the program ends.
+pub(super) fn start_folded(settings: &mut Settings) {
+    for panel in &mut settings.windows {
+        if !panel.is_collapsed && panel_options::Options::read(panel).hover {
+            panel.is_collapsed = true;
+            panel.height = f64::from(PANEL_HEADER_HEIGHT);
+        }
+    }
+}
+
 impl App {
     pub(super) fn header_double_click(&mut self, hwnd: usize) -> Result<(), String> {
         let Some(index) = self.panel_index(hwnd) else {
@@ -11,25 +22,78 @@ impl App {
         if !options.hover {
             return self.command(hwnd, COLLAPSE);
         }
-        let window = self.windows.get_mut(&hwnd).unwrap();
-        // The first click of this double-click can already have kept a temporary
-        // expansion. The panel only looked open then, so it must not close now.
-        let kept = window.hover_kept.take().is_some_and(|at| {
+        // Its first click has already opened or folded the panel.
+        let clicked = self.windows[&hwnd].clicked.is_some_and(|at| {
             at.elapsed().as_millis() <= u128::from(unsafe { GetDoubleClickTime() })
         });
-        let collapsed = !self.settings.windows[index].is_collapsed && !kept;
-        // Promote the current expansion without restoring the collapsed bounds,
-        // including when the double-click arrives during the hover animation.
-        let folded = window.hover_restore.take();
-        window.held = !collapsed;
-        self.set_panel_collapsed(hwnd, collapsed);
-        if let (Some(folded), Some((place, _))) = (
-            folded,
-            &mut self.windows.get_mut(&hwnd).unwrap().folded_place,
-        ) {
-            *place = folded;
+        if !clicked {
+            self.header_click(hwnd, false);
+            self.windows.get_mut(&hwnd).unwrap().clicked = None;
         }
         Ok(())
+    }
+    /// Panels that expand under the pointer: a click on the title opens the panel and
+    /// folds the others opened this way, the next click folds it. With Ctrl the others
+    /// stay open. If only the button may fold the panel, a click just keeps it open.
+    pub(super) fn header_click(&mut self, hwnd: usize, more: bool) {
+        let Some(index) = self.panel_index(hwnd) else {
+            return;
+        };
+        let options = panel_options::Options::read(&self.settings.windows[index]);
+        if !options.hover {
+            return;
+        }
+        self.windows.get_mut(&hwnd).unwrap().clicked = Some(Instant::now());
+        if self.settings.windows[index].is_collapsed {
+            if !self.hold_open(hwnd, false) {
+                self.set_panel_collapsed(hwnd, false);
+            }
+            if !more {
+                self.fold_kept_open(Some(hwnd));
+            }
+        } else if options.collapse != "button" {
+            self.set_panel_collapsed(hwnd, true);
+        }
+        self.changed();
+    }
+    /// The panels that expand under the pointer and were opened with a click.
+    fn kept_open(&self) -> Vec<usize> {
+        self.stacked()
+            .into_iter()
+            .filter(|hwnd| {
+                self.panel_index(*hwnd).is_some_and(|index| {
+                    let panel = &self.settings.windows[index];
+                    !panel.is_collapsed && panel_options::Options::read(panel).hover
+                })
+            })
+            .collect()
+    }
+    pub(super) fn fold_kept_open(&mut self, except: Option<usize>) {
+        for hwnd in self.kept_open() {
+            if Some(hwnd) != except {
+                self.set_panel_collapsed(hwnd, true);
+            }
+        }
+    }
+    /// Clicks on the desktop only matter while there is something to fold.
+    pub(super) fn watch_desktop(&mut self) {
+        let wanted = self.settings.fold_on_desktop_double_click && !self.kept_open().is_empty();
+        self.desktop_clicks.watch(self.main, wanted);
+    }
+    /// Panels opened with a click are folded at the next start, in their own place and
+    /// not where opening near the bottom has moved them.
+    pub(super) fn fold_for_next_start(&mut self) {
+        for hwnd in self.kept_open() {
+            let index = self.panel_index(hwnd).unwrap();
+            let panel = &mut self.settings.windows[index];
+            if let Some((folded, opened)) = self.windows[&hwnd].folded_place {
+                if (panel.left, panel.top) == (opened.left as f64, opened.top as f64) {
+                    panel.top = folded.top as f64;
+                }
+            }
+        }
+        start_folded(&mut self.settings);
+        self.settings.remember_places();
     }
     /// Whether the user has just put the panel somewhere else. A click on the title
     /// or a new size also ends such an operation, but moves nothing.
@@ -80,7 +144,6 @@ impl App {
         }
         let opened = motion::destination(hwnd as _).unwrap_or(opened);
         window.folded_place = (!moved).then_some((folded, opened));
-        window.hover_kept = Some(Instant::now());
         window.held = true;
         self.settings.windows[index].is_collapsed = false;
         self.bring_before_others(hwnd);
@@ -116,7 +179,7 @@ impl App {
             };
             let mut front = next(GetTopWindow(null_mut()));
             let mut ahead = null_mut();
-            if !self.held(hwnd) {
+            if !self.windows[&hwnd].held {
                 while !front.is_null() && front as usize != hwnd && self.held(front as usize) {
                     ahead = front;
                     front = next(GetWindow(front, GW_HWNDNEXT));
@@ -163,6 +226,7 @@ impl App {
         };
         self.capture_geometry();
         self.stop_hover_tracking(hwnd);
+        self.windows.get_mut(&hwnd).unwrap().held = !collapsed;
         if !collapsed {
             self.bring_before_others(hwnd);
         }
@@ -301,7 +365,6 @@ impl App {
         };
         if !panel_options::Options::read(&self.settings.windows[index]).hover {
             let window = self.windows.get_mut(&hwnd).unwrap();
-            window.hover_kept = None;
             window.hover_suppressed = false;
             self.restore_hover(hwnd);
             return;

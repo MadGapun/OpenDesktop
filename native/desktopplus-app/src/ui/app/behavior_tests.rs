@@ -59,7 +59,7 @@ impl Fixture {
             folded_place: None,
             unfolded: None,
             held: false,
-            hover_kept: None,
+            clicked: None,
             hover_suppressed: false,
             fit_after_load: None,
             image_gate: Arc::new(AtomicU64::new(0)),
@@ -76,6 +76,7 @@ impl Fixture {
                 },
                 preference_languages: Vec::new(),
                 updater: crate::update::Updater::default(),
+                desktop_clicks: desktop_clicks::Clicks::default(),
                 windows: HashMap::from([(hwnd, window)]),
                 hidden: false,
                 foreground: false,
@@ -301,10 +302,12 @@ fn header_double_click_pins_hover_expansion_and_restores_hover_on_release() {
 fn first_caption_click_does_not_turn_double_click_into_a_collapse() {
     let mut fixture = Fixture::new(true, "both");
     fixture.pointer(true);
-    // Windows may finish a caption move loop for the first click, promoting
-    // hover expansion before the actual double-click message is delivered.
+    // The first click arrives before the actual double-click message.
     motion::cancel_resize(fixture.hwnd as _);
-    fixture.app.event(Event::Geometry(fixture.hwnd)).unwrap();
+    fixture
+        .app
+        .event(Event::HeaderClick(fixture.hwnd, false))
+        .unwrap();
     fixture.double_click(WM_NCLBUTTONDBLCLK);
     fixture.pointer(false);
     fixture.assert_height(400);
@@ -328,18 +331,17 @@ fn the_first_double_click_closes_a_panel_that_was_already_open() {
     fixture.double_click(WM_NCLBUTTONDBLCLK);
     assert!(fixture.app.settings.windows[0].is_collapsed);
     fixture.assert_height(chrome::scale(fixture.hwnd as _, PANEL_HEADER_HEIGHT));
-    // Moving it while it is expanded keeps it open. Later it closes at once, too.
+    // A click while it is expanded keeps it open. Later it closes at once, too.
     fixture.pointer(false);
     fixture.pointer(true);
     motion::cancel_resize(fixture.hwnd as _);
-    fixture.app.event(Event::Geometry(fixture.hwnd)).unwrap();
-    assert!(!fixture.app.settings.windows[0].is_collapsed);
     fixture
         .app
-        .windows
-        .get_mut(&fixture.hwnd)
-        .unwrap()
-        .hover_kept = Instant::now().checked_sub(std::time::Duration::from_secs(10));
+        .event(Event::HeaderClick(fixture.hwnd, false))
+        .unwrap();
+    assert!(!fixture.app.settings.windows[0].is_collapsed);
+    fixture.app.windows.get_mut(&fixture.hwnd).unwrap().clicked =
+        Instant::now().checked_sub(std::time::Duration::from_secs(10));
     fixture.double_click(WM_NCLBUTTONDBLCLK);
     assert!(fixture.app.settings.windows[0].is_collapsed);
 }
@@ -424,4 +426,58 @@ fn set_collapsed_for_test(hwnd: HWND, collapsed: bool) {
             view.collapsed = collapsed;
         }
     });
+}
+
+#[test]
+fn a_title_click_keeps_open_or_folds_depending_on_the_settings() {
+    // Without expanding under the pointer, a single click changes nothing.
+    let mut fixture = Fixture::new(false, "both");
+    fixture
+        .app
+        .event(Event::HeaderClick(fixture.hwnd, false))
+        .unwrap();
+    assert!(fixture.app.settings.windows[0].is_collapsed);
+    // If only the button folds the panel, a click just keeps it open.
+    let mut fixture = Fixture::new(true, "button");
+    fixture.pointer(true);
+    for _ in 0..2 {
+        fixture
+            .app
+            .event(Event::HeaderClick(fixture.hwnd, false))
+            .unwrap();
+        assert!(!fixture.app.settings.windows[0].is_collapsed);
+    }
+}
+#[test]
+fn kept_open_panels_start_folded_in_their_own_place() {
+    let mut fixture = Fixture::new(true, "both");
+    let mut work = RECT::default();
+    let mut start = RECT::default();
+    let header = chrome::scale(fixture.hwnd as _, PANEL_HEADER_HEIGHT);
+    unsafe {
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut work).cast(), 0);
+        // Opening so close to the bottom moves the panel up.
+        SetWindowPos(
+            fixture.hwnd as _,
+            null_mut(),
+            100,
+            work.bottom - header - 30,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        GetWindowRect(fixture.hwnd as _, &mut start);
+    }
+    fixture
+        .app
+        .event(Event::HeaderClick(fixture.hwnd, false))
+        .unwrap();
+    fixture.app.capture_geometry();
+    let panel = &fixture.app.settings.windows[0];
+    assert!(!panel.is_collapsed && panel.top < start.top as f64);
+    fixture.app.fold_for_next_start();
+    let panel = &fixture.app.settings.windows[0];
+    assert!(panel.is_collapsed);
+    assert_eq!((panel.left, panel.top), (100.0, start.top as f64));
+    assert_eq!(panel.expanded_height, 400.0);
 }

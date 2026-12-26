@@ -282,7 +282,7 @@ const NOT_SHOWN: &[&str] = &[
     // Folders, fields and values of files and of the registry.
     "Close", "Desktop", "Height", "Languages", "Native", "Parent", "Path", "Reason", "Release", "Rust",
     "Rust / Win32", "Sorted", "Top", "Updates", "Versions", "Width", "Windows", "Zoom",
-    "desktopplus organized", "DesktopPlus Startup", "Preferred DropEffect",
+    "desktopplus organized", "Progman", "DesktopPlus Startup", "Preferred DropEffect",
     "Starts DesktopPlus immediately when the user signs in.",
     "\\ea games\\", "\\epic games\\", "\\gog galaxy\\games\\", "\\gog games\\", "\\origin games\\",
     "\\riot games\\", "\\rockstar games\\", "\\ubisoft game launcher\\games\\",

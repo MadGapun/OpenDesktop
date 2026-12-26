@@ -5,6 +5,7 @@ mod chrome;
 mod content;
 mod dashboard;
 mod design;
+mod desktop_clicks;
 mod dialog;
 mod drag_drop;
 mod empty_panel;
@@ -144,8 +145,10 @@ enum Event {
     PreferenceCancelled(u16),
     Command(usize, u16),
     PanelVisibility(usize),
-    HeaderClick(usize),
+    /// A click on the title that moved nothing, and whether Ctrl was held.
+    HeaderClick(usize, bool),
     HeaderDoubleClick(usize),
+    DesktopDoubleClick,
     Close(usize),
     Geometry(usize),
     Search(usize),
@@ -465,6 +468,41 @@ fn color(text: &str, fallback: u32) -> u32 {
     u32::from_str_radix(hex, 16)
         .map(|rgb| ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16))
         .unwrap_or(fallback)
+}
+fn control_held() -> bool {
+    unsafe { GetKeyState(VK_CONTROL as i32) < 0 }
+}
+thread_local! {
+    /// Where the title was pressed, until the button is released.
+    static CAPTION_PRESS: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
+}
+/// Whether the title was only clicked: the pointer is where it was pressed.
+fn click_only() -> bool {
+    CAPTION_PRESS.get().is_some_and(|(x, y)| unsafe {
+        let mut pointer = POINT::default();
+        GetCursorPos(&mut pointer);
+        (pointer.x - x).abs() <= GetSystemMetrics(SM_CXDRAG)
+            && (pointer.y - y).abs() <= GetSystemMetrics(SM_CYDRAG)
+    })
+}
+/// Lets Windows move the panel and returns once the button is released. If the pointer
+/// stayed in place, this was a click. The button for moving a panel sends the same
+/// message, but a click on it does nothing.
+fn caption_press(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let point = POINT {
+        x: (lparam & 0xffff) as i16 as i32,
+        y: ((lparam >> 16) & 0xffff) as i16 as i32,
+    };
+    let control = control_held();
+    let title = unsafe { WindowFromPoint(point) } == hwnd;
+    CAPTION_PRESS.set(Some((point.x, point.y)));
+    let result = unsafe { DefWindowProcW(hwnd, WM_NCLBUTTONDOWN, wparam, lparam) };
+    let clicked = title && click_only();
+    CAPTION_PRESS.set(None);
+    if clicked {
+        emit(Event::HeaderClick(hwnd as usize, control));
+    }
+    result
 }
 fn message(owner: HWND, text: &str) {
     unsafe {
@@ -1320,13 +1358,16 @@ unsafe extern "system" fn window_proc(
             emit(Event::HeaderDoubleClick(hwnd as usize));
             return 0;
         }
+        WM_NCLBUTTONDOWN if chrome::panel(hwnd) && wparam == HTCAPTION as usize => {
+            return caption_press(hwnd, wparam, lparam);
+        }
         // A fixed panel has no caption, so a click there arrives here.
         WM_LBUTTONDOWN
             if chrome::panel(hwnd)
                 && ((lparam >> 16) as i16 as i32)
                     < chrome::scale(hwnd, chrome::header_height(hwnd)) =>
         {
-            emit(Event::HeaderClick(hwnd as usize));
+            emit(Event::HeaderClick(hwnd as usize, control_held()));
         }
         WM_PAINT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, None);
@@ -1334,6 +1375,10 @@ unsafe extern "system" fn window_proc(
         }
         WM_PRINTCLIENT if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != 0 => {
             chrome::frame(hwnd, Some(wparam as HDC));
+            return 0;
+        }
+        desktop_clicks::DOUBLE_CLICK => {
+            emit(Event::DesktopDoubleClick);
             return 0;
         }
         backdrop::READY => {
@@ -1434,7 +1479,9 @@ unsafe extern "system" fn window_proc(
         }
         WM_EXITSIZEMOVE => {
             icon_grid::end_resize(hwnd);
-            emit(Event::Geometry(hwnd as usize));
+            if !click_only() {
+                emit(Event::Geometry(hwnd as usize));
+            }
             return 0;
         }
         WM_DPICHANGED => {
