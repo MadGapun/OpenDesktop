@@ -10,7 +10,8 @@ Für dich als Nutzer sind diese Punkte anders:
 - **Offen halten:** Ein Panel, das sich unter der Maus öffnet, bleibt nach einem Klick auf die Kopfzeile offen und vorne.
 - **Sprache:** Das Programm startet in der Sprache von Windows. Mehr Texte sind übersetzt, und du kannst eine [[eigene Sprache|Eigene-Sprache]] hinzufügen.
 - **Mehr Sicherheit beim Sortieren:** Ordner, die ein Panel zeigt, und unfertige Downloads bleiben auf dem Desktop. Der Stand von vor dem ersten Sortieren und selbst angelegte [[Backups]] bleiben immer erhalten.
-- **Layouts** lassen sich löschen, und die **Suche** mit `Strg + F` bleibt offen.
+- **Layouts:** Du schaltest sie mit Tasten oder einem Symbol auf dem Desktop [[um|Layouts]], ohne das Programm zu öffnen. Löschen geht auch.
+- **Suche:** Sie bleibt nach `Strg + F` offen.
 - **Symbole:** Internet-Verknüpfungen zeigen zuverlässig ihr eigenes Symbol.
 - **Speichern:** Einstellungen gehen nicht verloren, wenn ein anderes Programm die Datei gerade kurz liest. Eine beschädigte Datei wird durch den letzten guten Stand ersetzt.
 - **Panelgröße:** Der zweite Doppelklick auf die Ecke passt immer die Höhe an.

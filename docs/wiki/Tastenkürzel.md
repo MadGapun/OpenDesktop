@@ -6,6 +6,7 @@
 |---|---|
 | `Strg + Alt + H` | alle Panels aus- und wieder einblenden |
 | `Strg + Alt + F` | Panels vor alle Fenster holen, solange du die Tasten hältst |
+| `Strg + Alt + L` | zum nächsten [Layout](https://github.com/MadGapun/OpenDesktop/wiki/Layouts) schalten, sobald du eines gespeichert hast |
 
 Im Hauptfenster und in jedem Panel öffnet `F1` die passende Anleitung.
 
@@ -16,6 +17,8 @@ Im Hauptfenster und in jedem Panel öffnet `F1` die passende Anleitung.
 3. Klicke auf **Speichern**.
 
 ![Tastenkürzel ändern](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/97-shortcuts.png)
+
+Die Felder für Layouts dürfen leer bleiben, dann gibt es dafür keine Tasten. Jedes Tastenkürzel kannst du nur einmal verwenden.
 
 Möglich sind `Strg`, `Umschalt`, `Alt` und `Win`. Dazu kommt ein Buchstabe von A bis Z, eine Ziffer oder `F1` bis `F24`.
 

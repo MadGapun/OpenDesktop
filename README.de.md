@@ -24,6 +24,7 @@
 - **Die Suche** findet auch, was in Unterordnern liegt.
 - **Einklappen** auf die Titelleiste, oder alle Panels mit `Strg + Alt + H` ausblenden.
 - **Ausrichten** stellt alle Panels mit einem Klick in ein Raster, und beim Ziehen rasten sie an Kanten ein.
+- **Layouts** merken sich, wie deine Panels angeordnet sind. Du schaltest mit `Strg + Alt + L` oder mit einem Symbol auf dem Desktop um.
 - **Jede Sprache:** Deutsch, Englisch und Lettisch sind dabei. Weitere kannst du mit einer Sprachdatei selbst übersetzen.
 - **Sortierregeln** räumen den Desktop auf, wenn du das möchtest.
 - **Eine kurze Einführung** bringt dich beim ersten Start zu deinem ersten Panel.
