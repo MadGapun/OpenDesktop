@@ -668,12 +668,10 @@ fn the_panel_that_unfolded_last_lies_in_front_of_the_others() {
     let mut fixture = Windows::new();
     let (first, second, covering) = (fixture.visible, fixture.hidden, fixture.covering);
     let app = &mut fixture.app;
-    let ahead = |a: HWND, b: HWND| unsafe {
-        let mut below = GetWindow(a, GW_HWNDNEXT);
-        while !below.is_null() && below != b {
-            below = GetWindow(below, GW_HWNDNEXT);
-        }
-        !below.is_null()
+    let ahead = |a: HWND, b: HWND| {
+        let order = behavior::all_windows();
+        let place = |window| order.iter().position(|other| *other == window).unwrap();
+        place(a) < place(b)
     };
     for panel in &mut app.settings.windows {
         panel.is_hidden = false;
