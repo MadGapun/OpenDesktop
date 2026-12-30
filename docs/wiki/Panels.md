@@ -55,6 +55,8 @@ Mit einem Klick stehen alle sichtbaren Panels gleich breit und mit gleichem Abst
 
 Bei **Raster beibehalten** ziehst du ein Panel einfach an eine andere Stelle. Es nimmt den nächsten Platz ein, die anderen rücken nach.
 
+Öffnest du ein Panel mit einem Klick, rutschen die unteren in seiner Spalte nach unten. Klappst du es ein, kehren sie auf ihren Platz zurück. Ist unten kein Platz mehr, werden sie überdeckt.
+
 Gefällt dir das Ergebnis nicht, klicke auf derselben Seite auf **Plätze von vorher zurückholen**.
 
 Gut zu wissen:
