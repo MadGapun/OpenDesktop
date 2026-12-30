@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::Layout;
 
 #[test]
 fn releasing_any_required_key_ends_the_foreground_chord() {
@@ -105,6 +106,7 @@ impl Windows {
             settling: Default::default(),
             displays_changing: false,
             kept_items: HashSet::new(),
+            layout_hotkeys: 0,
         };
         for (hwnd, is_hidden) in [(visible, false), (hidden, true)] {
             let mut panel = Panel {

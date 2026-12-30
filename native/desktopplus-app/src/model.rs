@@ -438,6 +438,12 @@ pub struct Layout {
     /// Only if the panels were kept in the grid when the layout was saved.
     #[serde(rename = "PanelGrid", skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
+    /// Switches to this layout from everywhere.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub hotkey: String,
+    /// The places of its panels for each arrangement of monitors.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub panel_places: Vec<Places>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -512,6 +518,8 @@ impl Default for AutoSort {
 pub struct Shortcuts {
     pub hide_panels_hotkey: String,
     pub foreground_panels_hotkey: String,
+    /// Empty if no keys switch to the next layout.
+    pub next_layout_hotkey: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -520,6 +528,7 @@ impl Default for Shortcuts {
         Self {
             hide_panels_hotkey: "Ctrl + Alt + H".into(),
             foreground_panels_hotkey: "Ctrl + Alt + F".into(),
+            next_layout_hotkey: "Ctrl + Alt + L".into(),
             extra: Map::new(),
         }
     }
@@ -546,6 +555,10 @@ pub struct Settings {
     pub windows: Vec<Panel>,
     pub appearance: Theme,
     pub layouts: Vec<Layout>,
+    /// The name of the layout that was saved or loaded last. Changes to the panels
+    /// belong to it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub active_layout: String,
     pub presets: Vec<Value>,
     pub language: String,
     pub start_with_windows: bool,
@@ -574,6 +587,7 @@ impl Default for Settings {
             windows: Vec::new(),
             appearance: Theme::default(),
             layouts: Vec::new(),
+            active_layout: String::new(),
             presets: Vec::new(),
             language: "en".into(),
             start_with_windows: false,

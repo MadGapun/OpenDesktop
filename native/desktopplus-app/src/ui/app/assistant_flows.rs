@@ -1597,9 +1597,9 @@ impl App {
             Flow::Files | Flow::Help => {}
             Flow::Layout => match one("layout").parse::<usize>() {
                 Ok(index) => {
-                    if let Some(layout) = self.settings.layouts.get(index).cloned() {
+                    if let Some(layout) = self.settings.layouts.get(index) {
                         done.push(tr("{name} was loaded.").replace("{name}", &layout.name));
-                        self.apply_layout(layout)?;
+                        self.load_layout(index)?;
                     }
                 }
                 Err(_) => {
@@ -1704,7 +1704,7 @@ impl App {
             .map(|(hwnd, _)| *hwnd)
     }
     /// Settings pages are built once. Drop one that would show old values.
-    fn reset_page(&self, command: u16) {
+    pub(super) fn reset_page(&self, command: u16) {
         unsafe {
             DestroyWindow(control(self.main, dashboard::form_id(command)));
         }

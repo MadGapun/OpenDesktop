@@ -381,7 +381,7 @@ pub fn dropped_paths(drop: HDROP) -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn create_shortcut(source: &Path, destination: &Path) -> Result<(), String> {
+pub fn create_shortcut(source: &Path, destination: &Path, arguments: &str) -> Result<(), String> {
     use windows::{
         Win32::System::Com::*,
         Win32::UI::Shell::*,
@@ -392,6 +392,10 @@ pub fn create_shortcut(source: &Path, destination: &Path) -> Result<(), String> 
             CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| e.to_string())?;
         link.SetPath(PCWSTR(wide(source).as_ptr()))
             .map_err(|e| e.to_string())?;
+        if !arguments.is_empty() {
+            link.SetArguments(PCWSTR(wide(arguments).as_ptr()))
+                .map_err(|e| e.to_string())?;
+        }
         if let Some(parent) = source.parent() {
             link.SetWorkingDirectory(PCWSTR(wide(parent).as_ptr()))
                 .map_err(|e| e.to_string())?;
@@ -400,6 +404,79 @@ pub fn create_shortcut(source: &Path, destination: &Path) -> Result<(), String> 
         file.Save(PCWSTR(wide(destination).as_ptr()), true)
             .map_err(|e| e.to_string())
     }
+}
+
+/// Marks the message of a second start that asks for a layout.
+const LAYOUT_REQUEST: usize = 0x4450_4C59;
+/// Asks the running program for a layout. False if it does not know such requests.
+pub fn request_layout(window: HWND, name: &str) -> bool {
+    let text: Vec<u16> = name.encode_utf16().collect();
+    let data = COPYDATASTRUCT {
+        dwData: LAYOUT_REQUEST,
+        cbData: (text.len() * 2) as u32,
+        lpData: text.as_ptr() as _,
+    };
+    let mut answer = 0;
+    unsafe {
+        SendMessageTimeoutW(
+            window,
+            WM_COPYDATA,
+            0,
+            &data as *const _ as isize,
+            SMTO_NORMAL,
+            10_000,
+            &mut answer,
+        ) != 0
+            && answer == 1
+    }
+}
+pub fn layout_request(data: &COPYDATASTRUCT) -> Option<String> {
+    if data.dwData != LAYOUT_REQUEST || data.cbData > 8192 || data.lpData.is_null() {
+        return None;
+    }
+    // The text of another process may start at any address.
+    let text: Vec<u16> = (0..data.cbData as usize / 2)
+        .map(|index| unsafe { data.lpData.cast::<u16>().add(index).read_unaligned() })
+        .collect();
+    Some(String::from_utf16_lossy(&text))
+}
+/// Writes an argument so that the started program reads exactly this text.
+pub fn quoted(argument: &str) -> String {
+    let mut result = String::from("\"");
+    let mut backslashes = 0;
+    for ch in argument.chars() {
+        if ch == '\\' {
+            backslashes += 1;
+            continue;
+        }
+        // Backslashes only have a meaning of their own before a quotation mark.
+        let count = if ch == '"' {
+            backslashes * 2 + 1
+        } else {
+            backslashes
+        };
+        result.extend(std::iter::repeat_n('\\', count));
+        backslashes = 0;
+        result.push(ch);
+    }
+    result.extend(std::iter::repeat_n('\\', backslashes * 2));
+    result.push('"');
+    result
+}
+/// Whether this is a shortcut that switches to a layout. It has to stay within
+/// reach, because the next layout may not show the panel it would move into.
+pub fn switches_layout(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("lnk"))
+        && shortcut_target(path).is_some_and(|target| {
+            target.arguments.contains("--layout ")
+                && std::env::current_exe().is_ok_and(|program| {
+                    Path::new(&target.path)
+                        .file_name()
+                        .zip(program.file_name())
+                        .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+                })
+        })
 }
 
 pub fn startup(enabled: bool) -> Result<(), String> {

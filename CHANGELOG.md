@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.111] - 2026-12-30
+
+Switch between layouts without opening the program.
+
+### Added
+
+- **Ctrl + Alt + L** switches to the next layout, from everywhere in Windows. The keys are only in use while there are saved layouts. Under **Keyboard shortcuts** you can change them, switch them off, and give each layout its own keys. (#109)
+- **Layouts** > **Shortcut on the desktop** puts an icon for a layout on your desktop. A double-click switches to the layout, even if the program is not running yet. Sorting leaves these icons on the desktop. (#109)
+- The menu **Layouts** marks the layout that is shown and names its keys. (#109)
+
+### Changed
+
+- Switching to another layout keeps what you changed in the present one. Before, changes were lost unless you saved the layout again. To go back to the last saved state, load the layout that is already shown. (#109)
+- Items that you dragged from the desktop into a panel stay with their layout. Before, they returned to the desktop when a layout without them was loaded. (#109)
+- Each layout remembers its places for every arrangement of monitors. (#109)
+- The page **Keyboard shortcuts** says if a shortcut is used twice or already taken by another program. (#109)
+
 ## [2.3.110] - 2026-12-26
 
 Keep your panels in order, work with one of them undisturbed, and use the program in any language.

@@ -178,6 +178,22 @@ impl App {
             let _ = self.worker.sender.send(Job::GiveBack(dropped));
         }
     }
+    /// Items of the saved layouts stay when another layout takes over.
+    pub(super) fn keep_layout_items(&mut self) {
+        let held = desktop_items::in_layouts(&self.settings);
+        self.kept_items = desktop_items::dropped(&self.kept_items, &held)
+            .into_iter()
+            .collect();
+    }
+    /// After a layout was replaced or deleted: `before` are the items it held.
+    pub(super) fn return_layout_items(&mut self, before: HashSet<PathBuf>) {
+        let mut now = desktop_items::listed(&self.settings);
+        now.extend(desktop_items::in_layouts(&self.settings));
+        let dropped = desktop_items::dropped(&before, &now);
+        if !dropped.is_empty() {
+            let _ = self.worker.sender.send(Job::GiveBack(dropped));
+        }
+    }
     pub(super) fn return_forgotten_items(&mut self) {
         self.kept_items = desktop_items::listed(&self.settings);
         // Other settings do not know what the usual ones show.

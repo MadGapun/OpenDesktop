@@ -175,6 +175,9 @@ pub fn run(
             let Some(rule) = resolve(&rules, &path, metadata.is_dir()) else {
                 continue;
             };
+            if shell::switches_layout(&path) {
+                continue;
+            }
             let target = rule.target_panel_name.trim();
             let Some(folder) = report.targets.get(target) else {
                 continue;
@@ -392,7 +395,7 @@ fn is_device(name: &str) -> bool {
             .or_else(|| name.strip_prefix("LPT"))
             .is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
 }
-fn sanitize(name: &str) -> String {
+pub fn sanitize(name: &str) -> String {
     let value: String = name
         .chars()
         .map(|ch| {

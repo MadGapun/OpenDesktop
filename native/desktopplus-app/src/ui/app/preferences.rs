@@ -13,8 +13,20 @@ pub(super) mod tests;
 
 fn validate(command: u16, values: &[String]) -> Result<(), String> {
     match command {
-        SHORTCUTS if values.iter().any(|value| hotkey(value).is_none()) => {
-            return Err("Use a shortcut such as Ctrl + Alt + H.".into());
+        SHORTCUTS => {
+            let mut used = HashSet::new();
+            for (index, value) in values.iter().enumerate() {
+                // Only the first two are always needed.
+                if index >= 2 && value.trim().is_empty() {
+                    continue;
+                }
+                let Some(keys) = hotkey(value) else {
+                    return Err("Use a shortcut such as Ctrl + Alt + H.".into());
+                };
+                if !used.insert(keys) {
+                    return Err("Each shortcut can only be used once.".into());
+                }
+            }
         }
         ARRANGE => {
             arrange::read(values, Grid::default())?;
@@ -191,7 +203,10 @@ impl App {
                                 &self.settings.global_shortcuts.foreground_panels_hotkey,
                             ),
                         ),
-                    ],
+                    ]
+                    .into_iter()
+                    .chain(layouts::shortcut_fields(&self.settings))
+                    .collect(),
                 ),
                 HELP => ("Help and about", help::fields()),
                 ARRANGE => (
@@ -274,7 +289,12 @@ impl App {
                 let shortcuts = &mut self.settings.global_shortcuts;
                 shortcuts.hide_panels_hotkey = saved_shortcut(&values[0]);
                 shortcuts.foreground_panels_hotkey = saved_shortcut(&values[1]);
-                self.register_hotkeys();
+                layouts::read_shortcuts(&mut self.settings, &values);
+                if let Some(problem) = self.register_hotkeys() {
+                    self.changed();
+                    form::status(control(self.main, dashboard::form_id(command)), &problem);
+                    return Ok(());
+                }
             }
             _ => return Ok(()),
         }

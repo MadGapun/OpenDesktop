@@ -2,7 +2,7 @@
 # They change the desktop, AppData and installed programs, so they only run on
 # disposable GitHub runners.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance")][string]$Suite,
+    [Parameter(Mandatory = $true)][ValidateSet("Sort", "History", "Install", "UpdateOriginal", "Update", "Versions", "Files", "Input", "Help", "Soak", "Robust", "Eject", "Storage", "Monitors", "Desktop", "Pictures", "Appearance", "Layouts")][string]$Suite,
     [string]$Executable = "",
     [string]$Installer = "",
     [string]$OriginalDirectory = "",
@@ -1526,6 +1526,90 @@ switch ($Suite) {
         [DPLife]::Move(600, 700)
         Wait-For { (Height) -lt 100 } "panel closes when the pointer leaves" 10
         Check $true "the panel closes again when the pointer leaves"
+        Stop-App $app
+    }
+    "Layouts" {
+        # Switching layouts without the main window: real key presses and real shortcuts on the desktop.
+        Reset-Data
+        (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+        $kept = Join-Path $storage ".DesktopItems"; New-Item -ItemType Directory -Force -Path $kept | Out-Null
+        $item = Join-Path $kept "Behalten.txt"; New-Sample $item; $itemHash = (Get-FileHash -LiteralPath $item).Hash
+        function New-Panel([string]$Title, [int]$Left) { @{ PanelId = [Guid]::NewGuid().ToString(); PanelTitle = $Title; FolderPath = $work; DefaultFolderPath = $work; Left = $Left; Top = 40; Width = 300; Height = 300 } }
+        $office = @((New-Panel "Akten" 40), @{ PanelId = [Guid]::NewGuid().ToString(); PanelTitle = "Werkzeug"; PanelType = "List"; PinnedItems = @($item); Left = 360; Top = 40; Width = 300; Height = 300 })
+        $private = @(New-Panel "Fotos" 700)
+        Write-Settings @{ Language = "de"; CloseBehavior = "Minimize"; Windows = $office; ActiveLayout = "Arbeit"; Layouts = @(@{ Name = "Arbeit"; Panels = $office }, @{ Name = "Zu Hause"; Panels = $private; Hotkey = "Ctrl + Alt + 2" }) }
+        $app = Start-App $Executable
+        $main = Get-Named $app.Id "DesktopPlus"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { -not [DPLife]::IsWindowVisible($main) } "closed main window"
+        function Shown([string[]]$Titles) {
+            foreach ($title in "Akten", "Werkzeug", "Fotos") {
+                $panel = Get-Named $app.Id $title
+                if (($panel -ne [IntPtr]::Zero -and [DPLife]::IsWindowVisible($panel)) -ne ($Titles -contains $title)) { return $false }
+            }
+            return $true
+        }
+        function Press-Keys([byte[]]$Keys) {
+            foreach ($key in $Keys) { [DPLife]::Key($key, $true); Start-Sleep -Milliseconds 40 }
+            [Array]::Reverse($Keys)
+            foreach ($key in $Keys) { [DPLife]::Key($key, $false); Start-Sleep -Milliseconds 40 }
+        }
+        Wait-For { Shown "Akten", "Werkzeug" } "first layout"
+        Press-Keys 0x11, 0x12, 0x4C
+        Wait-For { Shown "Fotos" } "next layout"
+        Check (-not [DPLife]::IsWindowVisible($main)) "Ctrl+Alt+L shows the next layout, the main window stays closed"
+        Start-Sleep -Seconds 2
+        Check ((Get-FileHash -LiteralPath $item).Hash -eq $itemHash -and -not (Test-Path -LiteralPath (Join-Path $desktop "Behalten.txt"))) "an item of the other layout does not appear on the desktop"
+        # A change belongs to the layout in which it was made.
+        [void][DPLife]::SetWindowPos((Get-Named $app.Id "Fotos"), [IntPtr]::Zero, 900, 300, 0, 0, 0x15)
+        Start-Sleep -Seconds 1
+        Press-Keys 0x11, 0x12, 0x4C
+        Wait-For { Shown "Akten", "Werkzeug" } "first layout again"
+        Press-Keys 0x11, 0x12, 0x32
+        Wait-For { Shown "Fotos" } "layout with its own keys"
+        $place = [DPLife]::Bounds((Get-Named $app.Id "Fotos"))
+        Check ($place.Left -eq 900 -and $place.Top -eq 300) "the layout's own keys show it with the moved panel ($($place.Left),$($place.Top))"
+        Press-Keys 0x11, 0x12, 0x32; Start-Sleep -Seconds 1
+        Check (Shown "Fotos") "the same keys again change nothing"
+        Check (@(Get-ChildItem -LiteralPath $backups -Filter *.json -ErrorAction SilentlyContinue).Count -eq 0) "switching pushes out no backups"
+
+        # The menu puts the shortcut on the desktop: the entry above the last one, then the first layout.
+        Send-Command $app 226
+        Wait-For { [DPLife]::Menu($app.Id) -ne [IntPtr]::Zero } "menu for layouts"
+        Start-Sleep -Milliseconds 400
+        foreach ($key in 0x26, 0x26, 0x0D) { Press-Keys $key; Start-Sleep -Milliseconds 100 }
+        Start-Sleep -Milliseconds 700
+        Wait-For { [DPLife]::Menu($app.Id) -ne [IntPtr]::Zero } "list of layouts"
+        foreach ($key in 0x28, 0x0D) { Press-Keys $key; Start-Sleep -Milliseconds 100 }
+        $link = Join-Path $desktop "Layout Arbeit.lnk"
+        Wait-For { Test-Path -LiteralPath $link } "shortcut on the desktop"
+        $shell = New-Object -ComObject WScript.Shell
+        $target = $shell.CreateShortcut($link)
+        Check ($target.TargetPath -eq $Executable -and $target.Arguments -eq '--layout "Arbeit"') "the menu puts a shortcut for the layout on the desktop ($($target.Arguments))"
+        [void][DPLife]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For { -not [DPLife]::IsWindowVisible($main) } "main window closed again"
+        Invoke-Item -LiteralPath $link
+        Wait-For { Shown "Akten", "Werkzeug" } "layout of the shortcut"
+        Start-Sleep -Seconds 1
+        Check (-not [DPLife]::IsWindowVisible($main) -and @(Get-Process DesktopPlus).Count -eq 1) "opening the shortcut switches the running program, no window opens"
+        $second = $shell.CreateShortcut((Join-Path $desktop "Layout Zu Hause.lnk")); $second.TargetPath = $Executable; $second.Arguments = '--layout "Zu Hause"'; $second.Save()
+        Stop-App $app
+        Invoke-Item -LiteralPath (Join-Path $desktop "Layout Zu Hause.lnk")
+        Wait-For { @(Get-Process DesktopPlus -ErrorAction SilentlyContinue).Count -eq 1 } "program started by the shortcut"
+        $app = Get-Process DesktopPlus; [void]$app.Handle
+        Wait-For { Shown "Fotos" } "layout after the start"
+        Check (-not [DPLife]::IsWindowVisible((Get-Named $app.Id "DesktopPlus"))) "without the program running, the shortcut starts it with the layout and without a window"
+        Check ((Get-FileHash -LiteralPath $item).Hash -eq $itemHash) "the item is still kept after a restart in the other layout"
+        Stop-App $app
+        # Automatic sorting would take them out of reach.
+        $settings = Read-Settings
+        Check ($settings.ActiveLayout -eq "Zu Hause" -and @($settings.Layouts).Count -eq 2) "the settings name the layout that is shown"
+        $other = $shell.CreateShortcut((Join-Path $desktop "Anderes.lnk")); $other.TargetPath = "$env:WINDIR\System32\notepad.exe"; $other.Save()
+        $app = Start-App $Executable
+        Send-Command $app 233
+        Wait-For { -not (Test-Path -LiteralPath (Join-Path $desktop "Anderes.lnk")) } "sorted shortcut" 60
+        Start-Sleep -Seconds 1
+        Check (Test-Path -LiteralPath $link) "sorting leaves the shortcut of a layout on the desktop"
         Stop-App $app
     }
     "Soak" {
