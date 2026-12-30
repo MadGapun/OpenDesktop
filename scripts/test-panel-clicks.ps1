@@ -85,10 +85,12 @@ $settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
 $script:foldOnDesktop = $true
 $script:movement = "titlebar"
 $script:lowerPlace = 840, 200
+$script:grid = $null
 function Start-App([switch]$Fresh) {
     if ($Fresh) {
         $panel = { param($Id, $Title, $Left, $Top) @{ PanelId = $Id; PanelTitle = $Title; PanelType = "List"; Left = $Left; Top = $Top; Width = 300; Height = 48; ExpandedHeight = 300; IsCollapsed = $true; ExpandOnHover = $true; MovementMode = $script:movement } }
         $settings = @{ Language = "de"; CloseBehavior = "Minimize"; FoldOnDesktopDoubleClick = $script:foldOnDesktop; Windows = @((& $panel "a" "Alpha" 500 200), (& $panel "b" "Beta" $script:lowerPlace[0] $script:lowerPlace[1])) }
+        if ($script:grid) { $settings.PanelGrid = $script:grid }
         [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 6))
     }
     $script:app = Start-Process -FilePath $Executable -ArgumentList "--startup" -PassThru
@@ -194,6 +196,23 @@ Drag "Beta" 1000 500; Check-Place "Beta" 1000 500 "a pushed panel can be dragged
 Wait-NextPair; Click-Title "Alpha"; Leave; Check-Place "Beta" 1000 500 "and stays there"
 Stop-App
 $script:lowerPlace = 840, 200
+
+Write-Host "Making room in a grid"
+$script:grid = @{ Fold = $true; Gap = 8; PanelWidth = 300; Columns = 1; Corner = "TopLeft"; Keep = $true; Active = $true; Order = @("a", "b") }
+Start-App -Fresh; Click-Title "Alpha"; Leave; Wait-NextPair; Click-Title "Alpha"; Leave; Wait-NextPair
+Check-State $false $false "both are folded"
+Check-Place "Alpha" 8 8 "the upper one is in its cell"; Check-Place "Beta" 8 64 "the lower one, too"
+Click-Title "Alpha"; Leave; Start-Sleep -Seconds 2; Check-State $true $false "a click keeps it open"
+Check-Place "Beta" 8 316 "and pushes the panel below down, where the grid leaves it"
+Wait-NextPair; Click-Title "Beta"; Leave; Wait-NextPair; Check-State $false $true "a click on the pushed panel opens that one"
+Check-Place "Beta" 8 64 "and it returns to its cell"
+Wait-NextPair; Click-Title "Beta"; Leave; Wait-NextPair; Click-Title "Alpha"; Leave
+Drag "Beta" 14 12; Start-Sleep -Seconds 1
+Check-Place "Beta" 8 8 "a pushed panel can be dragged to the first cell"
+Wait-NextPair; Double-ClickDesktop; Start-Sleep -Seconds 1; Check-State $false $false "a double-click on the empty desktop folds both"
+Check-Place "Alpha" 8 64 "and both are in their cells"
+Stop-App
+$script:grid = $null
 
 Write-Host "Fixed panels"
 $script:movement = "locked"; Start-App -Fresh; Leave
