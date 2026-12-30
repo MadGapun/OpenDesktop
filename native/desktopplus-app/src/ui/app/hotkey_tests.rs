@@ -652,7 +652,14 @@ fn a_saved_layout_can_be_deleted_after_a_question() {
     unsafe {
         SetTimer(windows.app.main, 9901, 200, Some(answer));
     }
-    windows.app.layouts().unwrap();
+    // Windows closes a menu when another window is activated, and other tests open
+    // windows at the same time. Then it is opened again, as people do it.
+    for _ in 0..10 {
+        windows.app.layouts().unwrap();
+        if windows.app.settings.layouts.len() < 2 {
+            break;
+        }
+    }
     let names: Vec<_> = windows
         .app
         .settings
