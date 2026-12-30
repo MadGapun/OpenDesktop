@@ -47,6 +47,7 @@ use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
     System::{
+        DataExchange::COPYDATASTRUCT,
         LibraryLoader::*,
         SystemServices::{MK_CONTROL, SS_CENTERIMAGE, SS_PATHELLIPSIS},
     },
@@ -161,6 +162,8 @@ enum Event {
     Context(usize, POINT),
     Drop(usize, Vec<PathBuf>, bool, bool, Option<PathBuf>),
     Hotkey(i32),
+    /// A shortcut on the desktop asks for the layout with this name.
+    Layout(String),
     Timer(usize),
     Tray(u32),
     Drag(usize),
@@ -1706,6 +1709,14 @@ unsafe extern "system" fn window_proc(
             VIEWS.with(|views| {
                 views.borrow_mut().remove(&(hwnd as usize));
             });
+            return 0;
+        }
+        WM_COPYDATA if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == 1 && lparam != 0 => {
+            let data = unsafe { &*(lparam as *const COPYDATASTRUCT) };
+            if let Some(name) = shell::layout_request(data) {
+                emit(Event::Layout(name));
+                return 1;
+            }
             return 0;
         }
         WM_HOTKEY => {

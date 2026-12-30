@@ -89,6 +89,7 @@ fn start() -> Result<(), String> {
     let mut uninstall = false;
     let mut language = None;
     let mut folders = Vec::new();
+    let mut layout = None;
     while let Some(argument) = args.next() {
         match argument.to_str() {
             Some("--settings") => {
@@ -104,6 +105,14 @@ fn start() -> Result<(), String> {
             Some("--open") => folders.push(std::path::PathBuf::from(
                 args.next().ok_or("--open requires a folder")?,
             )),
+            Some("--layout") => {
+                layout = Some(
+                    args.next()
+                        .ok_or("--layout requires a name")?
+                        .to_string_lossy()
+                        .into_owned(),
+                )
+            }
             Some("--startup") => startup = true,
             Some("--restore-before-uninstall") => uninstall = true,
             Some(value) if value.starts_with("--language=") => {
@@ -115,7 +124,7 @@ fn start() -> Result<(), String> {
             }
             Some("--help") => {
                 println!(
-                    "DesktopPlus [--settings FILE] [--open FOLDER] [--startup] [--smoke-test REPORT]\nDesktopPlus --configure-startup enable|disable"
+                    "DesktopPlus [--settings FILE] [--open FOLDER] [--layout NAME] [--startup] [--smoke-test REPORT]\nDesktopPlus --configure-startup enable|disable"
                 );
                 return Ok(());
             }
@@ -158,5 +167,5 @@ fn start() -> Result<(), String> {
         }
         settings.windows.push(model::Panel::folder(&folder));
     }
-    ui::run(store, settings, startup, smoke)
+    ui::run(store, settings, startup, smoke, layout)
 }

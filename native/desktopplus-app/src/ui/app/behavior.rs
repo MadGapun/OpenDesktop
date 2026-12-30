@@ -10,6 +10,23 @@ pub(super) fn start_folded(settings: &mut Settings) {
     }
 }
 
+/// All windows from front to back. Asking for one neighbor after the other would
+/// end too early when a program closes a window in the meantime.
+pub(super) fn all_windows() -> Vec<HWND> {
+    unsafe extern "system" fn add(
+        window: HWND,
+        list: windows_sys::Win32::Foundation::LPARAM,
+    ) -> windows_sys::core::BOOL {
+        unsafe { &mut *(list as *mut Vec<HWND>) }.push(window);
+        1
+    }
+    let mut list: Vec<HWND> = Vec::new();
+    unsafe {
+        EnumWindows(Some(add), &mut list as *mut Vec<HWND> as _);
+    }
+    list
+}
+
 impl App {
     pub(super) fn header_double_click(&mut self, hwnd: usize) -> Result<(), String> {
         let Some(index) = self.panel_index(hwnd) else {
@@ -177,47 +194,42 @@ impl App {
         let topmost = |window: HWND| unsafe {
             GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
         };
-        unsafe {
-            let next = |mut window: HWND| {
-                while !window.is_null()
-                    && !(self.windows.contains_key(&(window as usize))
-                        && IsWindowVisible(window) != 0)
-                {
-                    window = GetWindow(window, GW_HWNDNEXT);
-                }
-                window
-            };
-            let mut front = next(GetTopWindow(null_mut()));
+        // Another program may close the window that was found as the neighbor.
+        for _ in 0..3 {
+            let order = all_windows();
+            let mut panels = order.iter().enumerate().filter(|(_, window)| {
+                self.windows.contains_key(&(**window as usize))
+                    && unsafe { IsWindowVisible(**window) } != 0
+            });
+            let mut front = panels.next();
             let mut ahead = null_mut();
             if !self.windows[&hwnd].held {
-                while !front.is_null() && front as usize != hwnd && self.held(front as usize) {
-                    ahead = front;
-                    front = next(GetWindow(front, GW_HWNDNEXT));
+                while let Some((_, window)) = front
+                    .filter(|(_, window)| **window as usize != hwnd && self.held(**window as usize))
+                {
+                    ahead = *window;
+                    front = panels.next();
                 }
             }
-            if front.is_null() || front as usize == hwnd || IsWindowVisible(hwnd as _) == 0 {
+            let Some((position, front)) = front else {
+                return;
+            };
+            if *front as usize == hwnd || unsafe { IsWindowVisible(hwnd as _) } == 0 {
                 return;
             }
             // Take the place directly in front of the panel that is ahead now.
-            let above = GetWindow(front, GW_HWNDPREV);
+            let above = position.checked_sub(1).map(|index| order[index]);
             let above = if !ahead.is_null() {
                 ahead
-            } else if topmost(front) {
+            } else if topmost(*front) {
                 HWND_TOPMOST
-            } else if above.is_null() || topmost(above) {
-                HWND_TOP
             } else {
-                above
+                above.filter(|above| !topmost(*above)).unwrap_or(HWND_TOP)
             };
-            SetWindowPos(
-                hwnd as _,
-                above,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            if unsafe { SetWindowPos(hwnd as _, above, 0, 0, 0, 0, flags) } != 0 {
+                return;
+            }
         }
     }
     fn stop_hover_tracking(&self, hwnd: usize) {

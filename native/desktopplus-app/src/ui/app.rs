@@ -8,6 +8,7 @@ mod first_panel;
 mod from_desktop;
 mod help;
 mod languages;
+mod layouts;
 mod preferences;
 mod pushing;
 mod rules;
@@ -18,7 +19,7 @@ use crate::{
     config::Store,
     desktop_items,
     grid::Grid,
-    model::{Layout, Panel, Settings, Tab},
+    model::{Panel, Settings, Tab},
     worker::{Job, Output, Worker},
 };
 use dialog::Field;
@@ -89,6 +90,8 @@ struct App {
     displays_changing: bool,
     /// Items from the desktop that the lists showed last.
     kept_items: HashSet<PathBuf>,
+    /// How many shortcuts of layouts are registered.
+    layout_hotkeys: i32,
 }
 
 fn fit_panel_bounds(mut bounds: RECT, work: RECT) -> RECT {
@@ -238,6 +241,7 @@ pub fn run(
     mut settings: Settings,
     startup: bool,
     smoke: Option<PathBuf>,
+    layout: Option<String>,
 ) -> Result<(), String> {
     unsafe {
         if OleInitialize(null()) < 0 {
@@ -262,7 +266,13 @@ pub fn run(
                     .into_iter()
                     .map(|title| FindWindowW(wide(CLASS).as_ptr(), wide(title).as_ptr()))
                     .find(|window| !window.is_null());
-                if let Some(existing) = existing {
+                // The original program does not answer, so its window is shown.
+                let done = existing.is_some_and(|window| {
+                    layout
+                        .as_ref()
+                        .is_some_and(|name| layouts::ask_for(window, name))
+                });
+                if let Some(existing) = existing.filter(|_| !done) {
                     ShowWindow(existing, SW_SHOW);
                     SetForegroundWindow(existing);
                 }
@@ -394,6 +404,7 @@ pub fn run(
             settling: Default::default(),
             displays_changing: false,
             kept_items: HashSet::new(),
+            layout_hotkeys: 0,
         };
         app.return_forgotten_items();
         app.use_displays();
@@ -413,7 +424,11 @@ pub fn run(
         drag_drop::open_panels_while_dragging(main);
         app.configure_updates();
         app.update_snapping();
-        if !startup || app.settings.close_behavior == "Exit" {
+        let quiet = startup || layout.is_some();
+        if let Some(name) = layout {
+            emit(Event::Layout(name));
+        }
+        if !quiet || app.settings.close_behavior == "Exit" {
             ShowWindow(main, SW_SHOW);
             UpdateWindow(main);
         }
@@ -464,8 +479,7 @@ pub fn run(
             saving::done();
             Shell_NotifyIconW(NIM_DELETE, &app.tray);
         }
-        UnregisterHotKey(main, 1);
-        UnregisterHotKey(main, 2);
+        app.unregister_hotkeys();
         for window in app.windows.keys() {
             DestroyWindow(*window as HWND);
         }
@@ -1302,32 +1316,46 @@ impl App {
             }
         }
     }
-    fn register_hotkeys(&mut self) {
-        self.set_foreground(false);
-        if self.smoke.is_some() {
-            return;
-        }
-        unsafe {
-            UnregisterHotKey(self.main, 1);
-            UnregisterHotKey(self.main, 2);
-        }
-        for (id, value) in [
-            (1, &self.settings.global_shortcuts.hide_panels_hotkey),
-            (2, &self.settings.global_shortcuts.foreground_panels_hotkey),
-        ] {
-            if let Some((modifiers, key)) = hotkey(value) {
-                if unsafe { RegisterHotKey(self.main, id, modifiers | MOD_NOREPEAT, key) } == 0 {
-                    self.status(
-                        &crate::locale::text("Shortcut already in use: {value}")
-                            .replace("{value}", value),
-                    );
-                }
-            } else {
-                self.status(
-                    &crate::locale::text("Invalid shortcut: {value}").replace("{value}", value),
-                );
+    fn unregister_hotkeys(&mut self) {
+        let layouts = layouts::FIRST_HOTKEY..layouts::FIRST_HOTKEY + self.layout_hotkeys;
+        for id in (1..=layouts::NEXT_HOTKEY).chain(layouts) {
+            unsafe {
+                UnregisterHotKey(self.main, id);
             }
         }
+        self.layout_hotkeys = 0;
+    }
+    /// Returns what is wrong with the last shortcut that could not be registered.
+    fn register_hotkeys(&mut self) -> Option<String> {
+        self.set_foreground(false);
+        if self.smoke.is_some() {
+            return None;
+        }
+        self.unregister_hotkeys();
+        let shortcuts = &self.settings.global_shortcuts;
+        let mut all = vec![
+            (1, shortcuts.hide_panels_hotkey.clone()),
+            (2, shortcuts.foreground_panels_hotkey.clone()),
+        ];
+        all.extend(layouts::hotkeys(&self.settings));
+        self.layout_hotkeys = self.settings.layouts.len() as i32;
+        let mut problem = None;
+        for (id, value) in all {
+            let text = match hotkey(&value) {
+                Some((modifiers, key)) => {
+                    let modifiers = modifiers | MOD_NOREPEAT;
+                    if unsafe { RegisterHotKey(self.main, id, modifiers, key) } != 0 {
+                        continue;
+                    }
+                    "Shortcut already in use: {value}"
+                }
+                None => "Invalid shortcut: {value}",
+            };
+            let text = crate::locale::text(text).replace("{value}", &shown_shortcut(&value));
+            self.status(&text);
+            problem = Some(text);
+        }
+        problem
     }
     fn outputs(&mut self) {
         self.pictures_kept();
@@ -1917,7 +1945,13 @@ impl App {
                 }
                 self.set_foreground(held);
             }
-            Event::Hotkey(_) => {}
+            Event::Hotkey(layouts::NEXT_HOTKEY) => self.next_layout()?,
+            Event::Hotkey(id) => {
+                if let Ok(index) = usize::try_from(id - layouts::FIRST_HOTKEY) {
+                    self.switch_layout(index)?;
+                }
+            }
+            Event::Layout(name) => self.switch_to_named(&name)?,
             Event::Timer(PUSH_TIMER) => self.push_panels(),
             Event::Timer(SAVE_TIMER) => {
                 self.capture_geometry();
@@ -2643,7 +2677,7 @@ impl App {
                     return Err(crate::locale::text("{file} already exists.")
                         .replace("{file}", &target.display().to_string()));
                 }
-                shell::create_shortcut(&file, &target)?;
+                shell::create_shortcut(&file, &target, "")?;
             }
             self.refresh(hwnd);
         } else {
@@ -2934,104 +2968,6 @@ impl App {
             self.apply_panel_theme(*hwnd);
         }
     }
-    fn layouts(&mut self) -> Result<(), String> {
-        let mut items = vec![(1, "Save current layout…".into())];
-        items.extend(
-            self.settings
-                .layouts
-                .iter()
-                .enumerate()
-                .map(|(i, layout)| (1000 + i as u16, layout.name.clone())),
-        );
-        if !self.settings.layouts.is_empty() {
-            items.push((2, "Delete a layout…".into()));
-        }
-        if let Some(choice) = popup(self.main, None, &items) {
-            if choice == 2 {
-                self.delete_layout();
-            } else if choice == 1 {
-                if let Some(values) = dialog::edit(
-                    self.main,
-                    "Save layout",
-                    vec![Field::Text(
-                        "Layout name".into(),
-                        crate::locale::text("My layout"),
-                    )],
-                ) {
-                    self.save_layout(values[0].clone());
-                }
-            } else if let Some(layout) =
-                self.settings.layouts.get((choice - 1000) as usize).cloned()
-            {
-                self.apply_layout(layout)?;
-            }
-        }
-        Ok(())
-    }
-    fn delete_layout(&mut self) {
-        let items: Vec<_> = self
-            .settings
-            .layouts
-            .iter()
-            .enumerate()
-            .map(|(i, layout)| (1000 + i as u16, layout.name.clone()))
-            .collect();
-        let Some(index) = popup(self.main, None, &items).map(|choice| (choice - 1000) as usize)
-        else {
-            return;
-        };
-        let Some(name) = self.settings.layouts.get(index).map(|layout| &layout.name) else {
-            return;
-        };
-        let question = crate::locale::text(
-            "Delete the saved layout \"{name}\"? Your panels and files stay as they are.",
-        )
-        .replace("{name}", name);
-        if confirm(self.main, &question) {
-            self.settings.layouts.remove(index);
-            self.changed();
-        }
-    }
-    fn save_layout(&mut self, name: String) {
-        self.capture_geometry();
-        let layout = Layout {
-            name,
-            panels: self.settings.windows.clone(),
-            appearance: self.settings.appearance.clone(),
-            grid: self
-                .settings
-                .grid
-                .clone()
-                .filter(|grid| grid.active)
-                .map(|grid| Grid {
-                    before: Vec::new(),
-                    ..grid
-                }),
-            ..Layout::default()
-        };
-        if let Some(existing) = self
-            .settings
-            .layouts
-            .iter_mut()
-            .find(|existing| existing.name.eq_ignore_ascii_case(&layout.name))
-        {
-            *existing = layout;
-        } else {
-            self.settings.layouts.push(layout);
-        }
-        self.changed();
-    }
-    fn apply_layout(&mut self, layout: Layout) -> Result<(), String> {
-        self.backup("Before applying layout")?;
-        self.settings.windows = layout.panels;
-        self.settings.appearance = layout.appearance;
-        // The panels stay where the layout puts them. They are only kept in a
-        // grid if they were in it when the layout was saved.
-        self.settings.grid = layout
-            .grid
-            .or_else(|| self.settings.grid.take().map(Grid::stopped));
-        self.reopen()
-    }
     fn reopen(&mut self) -> Result<(), String> {
         for (hwnd, window) in self.windows.drain() {
             window.gate.fetch_add(1, Ordering::Relaxed);
@@ -3127,6 +3063,7 @@ impl App {
                             self.settings =
                                 backup::restored_settings(restore.settings, Some(&self.settings));
                             self.reopen()?;
+                            self.register_hotkeys();
                             if !skipped.is_empty() {
                                 let report = self.store.data.join("Backups/last-restore.txt");
                                 crate::config::atomic_write(

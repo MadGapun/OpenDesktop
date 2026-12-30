@@ -293,7 +293,7 @@ const NOT_SHOWN: &[&str] = &[
     "Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n",
     // Names that are the same in every language: the program, languages, keys, fonts.
     "DesktopPlus M", "English", "Deutsch", "Alt", "Win", "Explorer",
-    "Ctrl + Alt + D", "Ctrl + Alt + F", "Ctrl + Alt + H", "Ctrl + Alt + P", "Ctrl + Alt + V",
+    "Ctrl + Alt + D", "Ctrl + Alt + F", "Ctrl + Alt + H", "Ctrl + Alt + L", "Ctrl + Alt + P", "Ctrl + Alt + V",
     "Ctrl + Alt + W", "Ctrl + Shift + F9", "Ctrl + Shift + F10",
     "Segoe UI", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe MDL2 Assets",
     // Pages of the German wiki.
@@ -305,7 +305,7 @@ const NOT_SHOWN: &[&str] = &[
     "Cannot initialize Windows drag and drop.", "Cannot initialize Windows recovery.",
     "--apply-update does not accept additional arguments", "--apply-update requires a job file",
     "--configure-startup does not accept additional arguments",
-    "--configure-startup requires enable or disable", "--open requires a folder",
+    "--configure-startup requires enable or disable", "--open requires a folder", "--layout requires a name", "--layout ",
     "--settings requires a file path", "--smoke-test requires a report path",
     "Smoke tests require an isolated --settings path.", "Cannot open ", "Folder watcher ended.",
     "Invalid search index", "No destination", "No picture arrived",

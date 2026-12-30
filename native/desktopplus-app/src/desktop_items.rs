@@ -73,8 +73,20 @@ fn lists(panels: &[Panel]) -> impl Iterator<Item = &Tab> {
 }
 /// The kept items that the current panels show.
 pub fn listed(settings: &Settings) -> HashSet<PathBuf> {
+    kept_in(settings, &settings.windows)
+}
+/// The kept items of the saved layouts. They stay where they are while another
+/// layout is shown, so that switching does not fill the desktop.
+pub fn in_layouts(settings: &Settings) -> HashSet<PathBuf> {
+    settings
+        .layouts
+        .iter()
+        .flat_map(|layout| kept_in(settings, &layout.panels))
+        .collect()
+}
+fn kept_in(settings: &Settings, panels: &[Panel]) -> HashSet<PathBuf> {
     let folders = folders(settings);
-    lists(&settings.windows)
+    lists(panels)
         .flat_map(|tab| &tab.pinned_items)
         .map(PathBuf::from)
         .filter(|path| {
@@ -112,7 +124,9 @@ fn stored(settings: &Settings) -> HashSet<PathBuf> {
 /// Kept items without a list, for example because the program ended before the
 /// settings were saved or an earlier version removed the entry.
 pub fn unlisted(settings: &Settings) -> Vec<PathBuf> {
-    dropped(&stored(settings), &listed(settings))
+    let mut used = listed(settings);
+    used.extend(in_layouts(settings));
+    dropped(&stored(settings), &used)
 }
 
 /// Lets every list and layout follow moved items, without adding entries twice.

@@ -87,7 +87,11 @@ fn only_an_empty_workspace_is_introduced() {
         .push(Panel::folder(Path::new("C:\\")));
     assert!(!workspace.0.introduction_due());
     workspace.0.settings.windows.clear();
-    workspace.0.settings.layouts.push(Layout::default());
+    workspace
+        .0
+        .settings
+        .layouts
+        .push(crate::model::Layout::default());
     assert!(!workspace.0.introduction_due());
 }
 

@@ -56,6 +56,7 @@ fn read(settings: &Settings, desktop: &Path) -> Vec<Icon> {
                 )
                 || metadata.is_dir()
                     && (shared || shown.iter().any(|folder| sort::contains(&path, folder)))
+                || shell::switches_layout(&path)
             {
                 return None;
             }
