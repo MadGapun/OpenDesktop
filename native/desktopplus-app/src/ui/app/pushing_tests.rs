@@ -339,29 +339,141 @@ fn a_change_of_the_monitors_starts_from_the_own_places() {
     assert_eq!(chain.saved(), own);
 }
 
-#[test]
-fn a_kept_grid_decides_and_arranging_starts_from_the_own_places() {
-    let mut chain = Chain::new(false);
-    let own = chain.own();
-    chain.open(0, true);
-    chain.app().settings.grid = Some(Grid {
-        keep: true,
-        ..Grid::default()
-    });
+/// Arranges the chain in one column, with the default gap.
+fn arrange(chain: &mut Chain, grid: Grid) -> Vec<i32> {
+    chain.app().settings.grid = Some(Grid { columns: 1, ..grid });
     assert_eq!(chain.app().arrange_panels(), Ok(0));
+    look(chain);
+    let cells = chain.tops();
+    assert!(cells[1] > cells[0] + chain.title, "there is a gap");
+    cells
+}
+/// What the grid does shortly after every change.
+fn look(chain: &mut Chain) {
+    chain.app().event(Event::Timer(GRID_TIMER)).unwrap();
+}
+
+#[test]
+fn panels_in_a_kept_grid_make_room_and_return_to_their_cells() {
+    let mut chain = Chain::new(false);
+    let (own, growth) = (chain.own(), chain.growth());
+    chain.open(0, true);
+    let cells = arrange(&mut chain, Grid::default());
+    // Arranging starts from the own places.
     let before = &chain.app().settings.grid.as_ref().unwrap().before;
     let before: Vec<_> = before.iter().map(|place| place.top as i32).collect();
     assert_eq!(before, own);
     assert!(chain.app().windows.values().all(|w| w.pushed.is_none()));
-    let cells = chain.tops();
-    chain.app().event(Event::Timer(GRID_TIMER)).unwrap();
+
     chain.open(0, true);
-    assert_eq!(chain.tops()[1..], cells[1..]);
+    let pushed = [cells[0], cells[1] + growth, cells[2] + growth];
+    assert_eq!(chain.tops(), pushed);
+    // The grid leaves them there, however often it looks, and saves the cells.
+    for _ in 0..3 {
+        look(&mut chain);
+        assert_eq!(chain.tops(), pushed);
+        assert_eq!(chain.saved(), cells);
+        chain.app().changed();
+    }
+    // The same for a pushed panel that is open itself.
+    chain.open(1, true);
+    look(&mut chain);
+    let both = [cells[0], cells[1] + growth, cells[2] + 2 * growth];
+    assert_eq!(chain.tops(), both);
+    assert_eq!(chain.saved(), cells);
+    chain.open(0, false);
+    look(&mut chain);
+    assert_eq!(chain.tops(), [cells[0], cells[1], cells[2] + growth]);
+    chain.open(1, false);
+    look(&mut chain);
+    assert_eq!(chain.tops(), cells);
+
+    chain.open(0, true);
     // Without the grid the panels are where they were, and make room again.
     chain.app().restore_places().unwrap();
-    let growth = chain.growth();
     assert_eq!(chain.tops(), [own[0], own[1] + growth, own[2] + growth]);
     assert_eq!(chain.saved(), own);
+}
+
+#[test]
+fn a_kept_grid_closes_ranks_while_panels_are_pushed() {
+    let mut chain = Chain::new(false);
+    let growth = chain.growth();
+    let cells = arrange(&mut chain, Grid::default());
+    chain.open(0, true);
+    look(&mut chain);
+    // The third panel takes the cell of the hidden one and still makes room.
+    chain.app().settings.windows[1].is_hidden = true;
+    chain.app().changed();
+    look(&mut chain);
+    assert_eq!(chain.area(2).top, cells[1] + growth);
+    chain.app().settings.windows[1].is_hidden = false;
+    chain.app().changed();
+    look(&mut chain);
+    let pushed = [cells[0], cells[1] + growth, cells[2] + growth];
+    assert_eq!(chain.tops(), pushed);
+    // Dropped on the open panel, the last one comes directly below its title.
+    for hwnd in chain.panels.clone() {
+        motion::cancel_resize(hwnd as _);
+    }
+    let left = chain.area(0).left;
+    chain.move_to(2, left + 5, cells[0] + OPEN - 30);
+    look(&mut chain);
+    assert_eq!(chain.tops(), [pushed[0], pushed[2], pushed[1]]);
+    // Dropped on a pushed one, it takes the place that is seen there.
+    for hwnd in chain.panels.clone() {
+        motion::cancel_resize(hwnd as _);
+    }
+    chain.move_to(2, left + 5, pushed[2] + 4);
+    look(&mut chain);
+    assert_eq!(chain.tops(), pushed);
+    chain.open(0, false);
+    look(&mut chain);
+    assert_eq!(chain.tops(), cells);
+}
+
+#[test]
+fn arranged_panels_make_room_also_without_keeping_the_grid() {
+    let mut chain = Chain::new(false);
+    let growth = chain.growth();
+    let cells = arrange(
+        &mut chain,
+        Grid {
+            keep: false,
+            ..Grid::default()
+        },
+    );
+    chain.open(0, true);
+    assert_eq!(
+        chain.tops(),
+        [cells[0], cells[1] + growth, cells[2] + growth]
+    );
+    assert_eq!(chain.saved(), cells);
+    chain.open(0, false);
+    assert_eq!(chain.tops(), cells);
+}
+
+#[test]
+fn a_grid_with_open_panels_makes_room_on_its_own() {
+    let mut chain = Chain::new(false);
+    let growth = chain.growth();
+    let cells = arrange(
+        &mut chain,
+        Grid {
+            fold: false,
+            ..Grid::default()
+        },
+    );
+    chain.open(0, true);
+    look(&mut chain);
+    // Moved once, not twice: these are the cells now.
+    let moved = [cells[0], cells[1] + growth, cells[2] + growth];
+    assert_eq!(chain.tops(), moved);
+    assert_eq!(chain.saved(), moved);
+    assert!(chain.app().windows.values().all(|w| w.pushed.is_none()));
+    chain.open(0, false);
+    look(&mut chain);
+    assert_eq!(chain.tops(), cells);
 }
 
 #[test]

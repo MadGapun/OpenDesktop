@@ -12,7 +12,8 @@ mod tests;
 struct Member {
     hwnd: usize,
     index: usize,
-    /// Where it is. While it is unfolded under the pointer, this is the folded place.
+    /// Its own place, also while it is pushed down. While it is unfolded under the
+    /// pointer, this is the folded place.
     bounds: RECT,
     monitor: HMONITOR,
 }
@@ -131,6 +132,7 @@ impl App {
                     .hover_restore
                     .or_else(|| motion::destination(*hwnd as _))
                     .unwrap_or(bounds);
+                let bounds = self.own_area(*hwnd, bounds);
                 Some(Member {
                     hwnd: *hwnd,
                     index,
@@ -154,6 +156,15 @@ impl App {
         } else {
             member.bounds.bottom - member.bounds.top
         }
+    }
+    /// The gap between arranged panels in pixels, 0 if they were not arranged.
+    pub(super) fn grid_gap(&self, monitor: HMONITOR) -> i32 {
+        self.settings
+            .grid
+            .as_ref()
+            .filter(|grid| grid.active || !grid.before.is_empty())
+            .and_then(|grid| Some(grid.shape(describe(monitor)?.dpi).gap))
+            .unwrap_or(0)
     }
     /// Adds panels that have no place in the order yet and forgets removed ones.
     fn complete_order(&mut self) {
@@ -238,6 +249,11 @@ impl App {
                     }
                 };
                 let window = self.windows.get_mut(&member.hwnd).unwrap();
+                if window.pushed.is_some() && !differ(&target, &member.bounds) {
+                    // It belongs here and only makes room for an open panel.
+                    continue;
+                }
+                window.pushed = None;
                 window.folded_place = cell
                     .filter(|_| grid.fold && !collapsed)
                     .map(|cell| (cell, target));
@@ -418,7 +434,7 @@ impl App {
             monitor.work,
             &others.iter().map(|m| height(m)).collect::<Vec<_>>(),
             height(dropped),
-            (dropped.bounds.left, dropped.bounds.top),
+            self.dropped_place(hwnd, dropped.bounds),
             &shape,
         );
         let id = |member: &Member| self.settings.windows[member.index].panel_id.clone();
