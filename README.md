@@ -24,6 +24,7 @@
 - **Search** covers the folder and all subfolders.
 - **Collapse** a panel to its title bar, or hide all panels with `Ctrl + Alt + H`.
 - **Arrange** lines up all panels in a grid with one click, and dragged panels snap to edges.
+- **Layouts** remember how your panels are arranged. Switch between them with `Ctrl + Alt + L` or with an icon on the desktop.
 - **Any language:** English, German and Latvian are included. You can translate others yourself with a language file.
 - **Sort rules** tidy up the desktop, if you want them to.
 - **A short introduction** leads you to your first panel when you start the program for the first time.
