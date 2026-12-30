@@ -1,4 +1,4 @@
-//! Panels that are snapped below an open one make room for it. `crate::push`
+//! Panels that are snapped or arranged below an open one make room for it. `crate::push`
 //! decides how far they move, this part knows the windows. Such a place is only
 //! shown: whatever is saved gets the panel's own place, and it returns there.
 use super::*;
@@ -126,7 +126,7 @@ impl App {
             .collect()
     }
     /// Moves the panels below an open one down, and back when it is folded, hidden,
-    /// moved or removed. If a grid is kept, the grid decides instead.
+    /// moved or removed. A grid that is kept with open panels makes room on its own.
     pub(super) fn push_panels(&mut self) {
         unsafe {
             KillTimer(self.main, PUSH_TIMER);
@@ -135,7 +135,11 @@ impl App {
             return;
         }
         let placed = self.placed();
-        let grid = self.settings.grid.as_ref().is_some_and(|grid| grid.active);
+        let grid = self
+            .settings
+            .grid
+            .as_ref()
+            .is_some_and(|grid| grid.active && !grid.fold);
         let visible: Vec<_> = placed
             .iter()
             .filter(|panel| !grid && !self.settings.windows[panel.index].hidden())
@@ -152,6 +156,7 @@ impl App {
                 monitor: panel.monitor as usize,
                 covers: panel.open
                     && !panel_options::Options::read(&self.settings.windows[panel.index]).push,
+                gap: self.grid_gap(panel.monitor),
             })
             .collect();
         let tolerance = visible.iter().map(|panel| panel.tolerance).max();
@@ -205,6 +210,51 @@ impl App {
             let settings = &mut self.settings.windows[panel.index];
             settings.left = own.left as f64;
             settings.top = own.top as f64;
+        }
+    }
+    /// Where a panel lies that is not pushed, and otherwise its own place.
+    pub(super) fn own_area(&self, hwnd: usize, shown: RECT) -> RECT {
+        match self.windows[&hwnd].pushed {
+            Some(pushed) if pushed.shown == (shown.left, shown.top) => {
+                let (left, top) = pushed.own;
+                RECT {
+                    left,
+                    top,
+                    right: left + shown.right - shown.left,
+                    bottom: top + shown.bottom - shown.top,
+                }
+            }
+            _ => shown,
+        }
+    }
+    /// Where a panel dropped at `area` would lie if no other one were pushed. The grid
+    /// only knows those places, but the user aims at what is on the screen.
+    pub(super) fn dropped_place(&self, hwnd: usize, area: RECT) -> (i32, i32) {
+        let half = (area.right - area.left) / 2;
+        let column: Vec<_> = self
+            .placed()
+            .into_iter()
+            .filter(|other| {
+                let overlap = area.right.min(other.shown.right) - area.left.max(other.shown.left);
+                other.hwnd != hwnd
+                    && !self.settings.windows[other.index].hidden()
+                    && overlap >= half
+            })
+            .collect();
+        let nearest = column.iter().min_by_key(|other| {
+            let shown = other.shown;
+            let away = (shown.top - area.top).max(area.top - shown.bottom).max(0);
+            (away, -shown.top)
+        });
+        match nearest {
+            Some(nearest) if column.iter().any(|other| other.distance != 0) => {
+                // Anywhere on an open panel means the cell below its title.
+                let cell =
+                    nearest.folded.bottom - nearest.folded.top + self.grid_gap(nearest.monitor);
+                let offset = (area.top - nearest.shown.top).min(cell);
+                (area.left, nearest.folded.top + offset)
+            }
+            _ => (area.left, area.top),
         }
     }
     /// Puts all pushed panels back at once, before the panels are arranged or the

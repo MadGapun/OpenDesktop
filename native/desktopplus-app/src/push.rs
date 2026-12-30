@@ -8,10 +8,12 @@ pub struct Panel {
     pub monitor: usize,
     /// An open panel that covers the ones below instead of pushing them.
     pub covers: bool,
+    /// The gap that the grid leaves below a panel, 0 without one.
+    pub gap: i32,
 }
 
 /// How far each panel moves down. A panel makes room if it lies directly below another
-/// one, as snapping leaves it, and the panels below it move along. `lower_edge` tells
+/// one, as snapping or the grid leaves it, and the panels below it move along. `lower_edge` tells
 /// where a panel ends after it was moved that far. Without room for it on the screen it
 /// returns nothing, and the panel stays where it is.
 pub fn distances(
@@ -47,7 +49,9 @@ pub fn distances(
 fn directly_below(panel: &Panel, above: &Panel, tolerance: i32) -> bool {
     let (lower, upper) = (panel.folded, above.folded);
     panel.monitor == above.monitor
-        && (lower.1 - upper.3).abs() <= tolerance
+        && [0, above.gap]
+            .iter()
+            .any(|gap| (lower.1 - upper.3 - gap).abs() <= tolerance)
         && lower.0 < upper.2
         && upper.0 < lower.2
 }
@@ -61,12 +65,16 @@ mod tests {
     /// Left, top, height and whether it covers the panels below.
     type Sample = (i32, i32, i32, bool);
     fn moved(samples: &[Sample]) -> Vec<i32> {
+        moved_in_grid(samples, 0)
+    }
+    fn moved_in_grid(samples: &[Sample], gap: i32) -> Vec<i32> {
         let panels: Vec<_> = samples
             .iter()
             .map(|(left, top, _, covers)| Panel {
                 folded: (*left, *top, left + 300, top + TITLE),
                 monitor: 1,
                 covers: *covers,
+                gap,
             })
             .collect();
         distances(&panels, 2, |index, distance| {
@@ -107,6 +115,23 @@ mod tests {
         assert_eq!(moved(&[open, folded(0, 149)]), [0, 252]);
         // The order in the settings does not matter.
         assert_eq!(moved(&[folded(0, 148), open]), [252, 0]);
+    }
+    #[test]
+    fn panels_in_a_grid_make_room_across_its_gap() {
+        let column = [
+            (0, 100, 300, false),
+            folded(0, 156),
+            folded(0, 212),
+            // The next column.
+            folded(308, 156),
+        ];
+        assert_eq!(moved_in_grid(&column, 8), [0, 252, 252, 0]);
+        assert_eq!(moved(&column), [0; 4]);
+        // Snapped panels still touch. Any other distance does not count.
+        let open = (0, 100, 300, false);
+        assert_eq!(moved_in_grid(&[open, folded(0, 148)], 8), [0, 252]);
+        assert_eq!(moved_in_grid(&[open, folded(0, 152)], 8), [0, 0]);
+        assert_eq!(moved_in_grid(&[open, folded(0, 164)], 8), [0, 0]);
     }
     #[test]
     fn several_open_panels_add_up_and_keep_their_height() {
@@ -156,11 +181,13 @@ mod tests {
                 folded: (0, 100, 300, 148),
                 monitor: 1,
                 covers: false,
+                gap: 0,
             },
             Panel {
                 folded: (0, 148, 300, 196),
                 monitor: 1,
                 covers: false,
+                gap: 0,
             },
         ];
         let edge = |index: usize, distance: i32| Some([400, 196][index] + distance);

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.112] - 2026-12-30
+
+Panels in a grid make room for the one you open.
+
+### Changed
+
+- Panels that were lined up with **Arrange panels** make room, too. When you open one with a click, the ones below it move down, also while the grid is kept, and they return to their cells when you fold it. Before, the open panel covered them. (#114)
+
 ## [2.3.111] - 2026-12-30
 
 Switch between layouts without opening the program.
