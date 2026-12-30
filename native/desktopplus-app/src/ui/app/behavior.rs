@@ -191,45 +191,41 @@ impl App {
     /// with a click stay ahead of one that unfolds under the pointer.
     fn bring_before_others(&mut self, hwnd: usize) {
         self.windows.get_mut(&hwnd).unwrap().unfolded = Some(Instant::now());
-        let topmost = |window: HWND| unsafe {
-            GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
+        if unsafe { IsWindowVisible(hwnd as _) } == 0 {
+            return;
+        }
+        let mut panels = all_windows().into_iter().filter(|window| {
+            self.windows.contains_key(&(*window as usize))
+                && unsafe { IsWindowVisible(*window) } != 0
+        });
+        let mut front = panels.next();
+        let mut ahead = null_mut();
+        if !self.windows[&hwnd].held {
+            while let Some(window) =
+                front.filter(|window| *window as usize != hwnd && self.held(*window as usize))
+            {
+                ahead = window;
+                front = panels.next();
+            }
+        }
+        let Some(front) = front.filter(|window| *window as usize != hwnd) else {
+            return;
         };
-        // Another program may close the window that was found as the neighbor.
-        for _ in 0..3 {
-            let order = all_windows();
-            let mut panels = order.iter().enumerate().filter(|(_, window)| {
-                self.windows.contains_key(&(**window as usize))
-                    && unsafe { IsWindowVisible(**window) } != 0
-            });
-            let mut front = panels.next();
-            let mut ahead = null_mut();
-            if !self.windows[&hwnd].held {
-                while let Some((_, window)) = front
-                    .filter(|(_, window)| **window as usize != hwnd && self.held(**window as usize))
-                {
-                    ahead = *window;
-                    front = panels.next();
-                }
-            }
-            let Some((position, front)) = front else {
-                return;
-            };
-            if *front as usize == hwnd || unsafe { IsWindowVisible(hwnd as _) } == 0 {
-                return;
-            }
-            // Take the place directly in front of the panel that is ahead now.
-            let above = position.checked_sub(1).map(|index| order[index]);
-            let above = if !ahead.is_null() {
-                ahead
-            } else if topmost(*front) {
-                HWND_TOPMOST
-            } else {
-                above.filter(|above| !topmost(*above)).unwrap_or(HWND_TOP)
-            };
+        let place = |window: HWND, above: HWND| unsafe {
             let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-            if unsafe { SetWindowPos(hwnd as _, above, 0, 0, 0, 0, flags) } != 0 {
-                return;
-            }
+            SetWindowPos(window, above, 0, 0, 0, 0, flags);
+        };
+        let topmost = unsafe { GetWindowLongPtrW(front, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST != 0;
+        if !ahead.is_null() {
+            place(hwnd as _, ahead);
+        } else if topmost {
+            place(hwnd as _, HWND_TOPMOST);
+        } else {
+            // Change places with the panel that is ahead now. The window of another
+            // program in front of it could move or close at any time, so it is no
+            // reliable neighbor.
+            place(hwnd as _, front);
+            place(front, hwnd as _);
         }
     }
     fn stop_hover_tracking(&self, hwnd: usize) {
