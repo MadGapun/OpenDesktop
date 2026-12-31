@@ -485,7 +485,7 @@ Try-Picture "tray" {
     Move-Pointer ($screen.Right - 200) ($screen.Bottom - 49)
     [void][Guide]::PostMessage($main, 0x8001, [IntPtr]::Zero, [IntPtr]0x205)
     $menu = Get-Menu
-    Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 210) $screen.Right $screen.Bottom)
+    Save-Picture "96-tray.png" (New-Rect ($screen.Right - 620) ($screen.Bottom - 250) $screen.Right $screen.Bottom)
 }
 # Checks what the guide promises: restored files stay on the desktop.
 Try-Picture "restore" {
