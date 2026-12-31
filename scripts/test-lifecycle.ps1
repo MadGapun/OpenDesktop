@@ -821,7 +821,7 @@ switch ($Suite) {
         $panel = Get-Named $app.Id "Ziel"; $point = Middle "Ziel"
         Wait-For { [DPLife]::At($point[0], $point[1]) -eq $explorer } "Explorer in front of the panels"
         Press 0x11, 0x12, 0x46
-        try { Wait-For { [DPLife]::At($point[0], $point[1]) -eq $panel } "panels in front" 5; Check $true "holding Ctrl+Alt+F brings the panels to the front" }
+        try { Wait-For { [DPLife]::At($point[0], $point[1]) -eq $panel } "panels in front" 5; Start-Sleep -Milliseconds 800; Wait-For { [DPLife]::At($point[0], $point[1]) -eq $panel } "panels still in front" 5; Check $true "holding Ctrl+Alt+F brings the panels to the front" }
         finally { Release 0x46, 0x12, 0x11 }
         Wait-For { [DPLife]::At($point[0], $point[1]) -eq $explorer } "panels back behind the window" 5
         Check $true "releasing Ctrl+Alt+F puts them back behind other windows"

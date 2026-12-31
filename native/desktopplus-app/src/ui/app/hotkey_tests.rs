@@ -518,8 +518,8 @@ fn a_short_press_keeps_the_panels_in_front_and_a_long_one_does_not() {
     windows.app.command(main, TO_FRONT).unwrap();
     assert!(raised(&windows) && windows.app.foreground_pressed.is_none());
     assert_eq!(windows.app.foreground_restore, None);
-    windows.app.toggle();
-    windows.assert_released(true);
+    windows.app.event(Event::Hotkey(2)).unwrap();
+    windows.assert_released(false);
 }
 
 #[test]
