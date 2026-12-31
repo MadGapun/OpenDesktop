@@ -1008,7 +1008,7 @@ fn questions(
                     "front",
                     "Bring to the front",
                     "Which keys bring panels to the front?",
-                    "As long as you hold these keys, your panels lie in front of all other windows.",
+                    "Press these keys briefly and your panels stay in front of all other windows. Hold them for a quick look.",
                     &current.foreground_panels_hotkey,
                     &[
                         "Ctrl + Alt + F",

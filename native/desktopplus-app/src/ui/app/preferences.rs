@@ -11,13 +11,18 @@ const EXPORT_LANGUAGE: u16 = 7;
 #[path = "preferences_tests.rs"]
 pub(super) mod tests;
 
+/// The places of the two shortcuts that are always needed on their page. The lines
+/// that explain them count as well.
+const HIDE_KEYS: usize = 0;
+const FRONT_KEYS: usize = 2;
+
 fn validate(command: u16, values: &[String]) -> Result<(), String> {
     match command {
         SHORTCUTS => {
             let mut used = HashSet::new();
             for (index, value) in values.iter().enumerate() {
-                // Only the first two are always needed.
-                if index >= 2 && value.trim().is_empty() {
+                let needed = [HIDE_KEYS, FRONT_KEYS].contains(&index);
+                if !needed && value.trim().is_empty() {
                     continue;
                 }
                 let Some(keys) = hotkey(value) else {
@@ -197,12 +202,16 @@ impl App {
                             "Show / hide panels".into(),
                             shown_shortcut(&self.settings.global_shortcuts.hide_panels_hotkey),
                         ),
+                        Input::Hint("Hides all panels. The next press shows them again.".into()),
                         Input::Text(
-                            "Bring panels forward temporarily".into(),
+                            "Bring panels to the front".into(),
                             shown_shortcut(
                                 &self.settings.global_shortcuts.foreground_panels_hotkey,
                             ),
                         ),
+                        Input::Hint("Short press: the panels stay in front of all windows.".into()),
+                        Input::Hint("Press again or click another window: they go back.".into()),
+                        Input::Hint("Hold: they are in front until you let go.".into()),
                     ]
                     .into_iter()
                     .chain(layouts::shortcut_fields(&self.settings))
@@ -287,8 +296,8 @@ impl App {
             }
             SHORTCUTS => {
                 let shortcuts = &mut self.settings.global_shortcuts;
-                shortcuts.hide_panels_hotkey = saved_shortcut(&values[0]);
-                shortcuts.foreground_panels_hotkey = saved_shortcut(&values[1]);
+                shortcuts.hide_panels_hotkey = saved_shortcut(&values[HIDE_KEYS]);
+                shortcuts.foreground_panels_hotkey = saved_shortcut(&values[FRONT_KEYS]);
                 layouts::read_shortcuts(&mut self.settings, &values);
                 if let Some(problem) = self.register_hotkeys() {
                     self.changed();

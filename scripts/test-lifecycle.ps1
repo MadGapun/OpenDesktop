@@ -825,6 +825,21 @@ switch ($Suite) {
         finally { Release 0x46, 0x12, 0x11 }
         Wait-For { [DPLife]::At($point[0], $point[1]) -eq $explorer } "panels back behind the window" 5
         Check $true "releasing Ctrl+Alt+F puts them back behind other windows"
+        function Tap { Press 0x11, 0x12, 0x46; Release 0x46, 0x12, 0x11 }
+        function Wait-Front([bool]$Panels, [string]$What) { $expected = if ($Panels) { $panel } else { $explorer }; Wait-For { [DPLife]::At($point[0], $point[1]) -eq $expected } $What 5 }
+        Tap; Wait-Front $true "panels in front after a short press"
+        Start-Sleep -Seconds 2; Wait-Front $true "panels that stay in front"
+        Check $true "a short press of Ctrl+Alt+F leaves the panels in front"
+        Tap; Wait-Front $false "panels back after the second press"
+        Check $true "the second press puts them back"
+        Tap; Wait-Front $true "panels in front again"; Start-Sleep -Seconds 1
+        $bounds = [DPLife]::Bounds($explorer); $free = @([int](($bounds.Left + $bounds.Right) / 2), ($bounds.Top + 8))
+        for ($x = $bounds.Left + 60; $x -lt $bounds.Right - 200; $x += 20) { if ([DPLife]::At($x, $free[1]) -eq $explorer) { $free[0] = $x; break } }
+        Assert-At $free $explorer
+        [DPLife]::Move($free[0], $free[1]); Start-Sleep -Milliseconds 100
+        [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false)
+        Wait-Front $false "panels back after a click into the other window"
+        Check $true "a click into another window puts them back"
         $window.Quit()
         Press 0x11, 0x12, 0x48; Release 0x48, 0x12, 0x11
         Wait-For { (Shown) -eq 0 } "hidden panels" 5
@@ -843,12 +858,24 @@ switch ($Suite) {
             [DPLife]::Move([int](($rect.Left + $rect.Right) / 2), [int]($rect.Top + ($rect.Bottom - $rect.Top) * $Position)); Start-Sleep -Milliseconds 200
             [DPLife]::Button($true); Start-Sleep -Milliseconds 60; [DPLife]::Button($false)
         }
-        Pick-Tray 0.375
+        # Five commands: open, show and hide, to the front, arrange, exit.
+        Pick-Tray 0.3
         Wait-For { (Shown) -eq 0 } "panels hidden through the tray menu" 5
-        Pick-Tray 0.375
+        Pick-Tray 0.3
         Wait-For { (Shown) -eq 4 } "panels shown through the tray menu" 5
         Check $true "the tray menu hides and shows the panels"
-        Pick-Tray 0.875
+        $notes = Start-Process notepad -PassThru
+        Wait-For { $notes.Refresh(); $notes.MainWindowHandle -ne [IntPtr]::Zero } "another program" 20
+        $explorer = $notes.MainWindowHandle
+        [void][DPLife]::SetWindowPos($explorer, [IntPtr]::Zero, 20, 40, 900, 640, 0x40)
+        Wait-Front $false "another program in front of the panels"
+        Pick-Tray 0.5
+        Wait-Front $true "panels in front through the tray menu"
+        Start-Sleep -Seconds 1; Wait-Front $true "panels that stay in front"
+        Check $true "the tray menu brings the panels to the front"
+        Tap; Wait-Front $false "panels back after the press"
+        Stop-Process $notes
+        Pick-Tray 0.9
         Check ($app.WaitForExit(15000) -and $app.ExitCode -eq 0) "the tray menu ends the program"
     }
     "Help" {

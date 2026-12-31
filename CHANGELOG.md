@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.113] - 2026-12-31
+
+Bring all panels in front of your browser and keep both hands free.
+
+### Added
+
+- The menu beside the clock has the command **Bring panels to the front**. It also names the keys for this and for hiding the panels. (#116)
+- The page **Keyboard shortcuts** explains below each field what the keys do. (#116)
+
+### Changed
+
+- A short press of **Ctrl + Alt + F** leaves the panels in front of all windows. Another press puts them back, and so does a click into another window or opening something from a panel. Holding the keys shows the panels only for that time, as before. (#116)
+
 ## [2.3.112] - 2026-12-30
 
 Panels in a grid make room for the one you open.

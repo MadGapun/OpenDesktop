@@ -12,12 +12,15 @@ pub enum Input {
     Action(String, u16),
     /// One line that only explains something.
     Note(String),
+    /// One line below a field that explains it. Several can follow each other.
+    Hint(String),
 }
 impl Input {
     /// The space the field takes, including the gap below.
     fn height(&self) -> i32 {
         match self {
             Input::Note(..) => 30,
+            Input::Hint(..) => 24,
             Input::Check(..) | Input::Action(..) => 56,
             _ => 88,
         }
@@ -52,7 +55,7 @@ impl State<'_> {
     fn read_only(&self) -> bool {
         self.fields
             .iter()
-            .all(|field| matches!(field, Input::Action(..) | Input::Note(..)))
+            .all(|field| matches!(field, Input::Action(..) | Input::Note(..) | Input::Hint(..)))
     }
 }
 /// The line below the title of a page in the main window.
@@ -186,7 +189,10 @@ pub fn relabel(hwnd: HWND) {
             Input::Text(label, _) | Input::Folder(label, _) => {
                 set_text(control(body, 2000 + i as i32), &crate::locale::text(label));
             }
-            Input::Check(label, _) | Input::Action(label, _) | Input::Note(label) => {
+            Input::Check(label, _)
+            | Input::Action(label, _)
+            | Input::Note(label)
+            | Input::Hint(label) => {
                 set_text(input, &crate::locale::text(label));
             }
             Input::Choice(label, choices, _) => unsafe {
@@ -392,7 +398,7 @@ fn create_controls(hwnd: HWND, data: &State<'_>) {
                 Input::Action(label, _) => {
                     button(body, label, id as u16);
                 }
-                Input::Note(label) => {
+                Input::Note(label) | Input::Hint(label) => {
                     child(body, "STATIC", label, id, 0);
                 }
             }
@@ -417,7 +423,7 @@ fn values(hwnd: HWND, data: &State<'_>) -> Vec<String> {
                 )
                 .to_string(),
                 Input::Choice(..) => unsafe { SendMessageW(child, CB_GETCURSEL, 0, 0) }.to_string(),
-                Input::Action(..) | Input::Note(..) => String::new(),
+                Input::Action(..) | Input::Note(..) | Input::Hint(..) => String::new(),
             }
         })
         .collect()
@@ -540,6 +546,11 @@ fn layout_fields(hwnd: HWND) {
             }
             Input::Note(..) => {
                 place_field(body, id, Some((0, y, body_width, 24)));
+                y += field.height();
+            }
+            Input::Hint(..) => {
+                // Closer to the field above than to the one below.
+                place_field(body, id, Some((0, y - 14, body_width, 24)));
                 y += field.height();
             }
             Input::Text(..) | Input::Folder(..) => {

@@ -359,6 +359,13 @@ fn the_page_arranges_checks_its_values_and_fits_in_every_language() {
                 check_caption(body, 1000 + index, 60);
             }
         }
+        // The lines that explain the shortcuts.
+        workspace.0.command(main as usize, SHORTCUTS).unwrap();
+        let shortcuts = control(control(main, dashboard::form_id(SHORTCUTS)), 801);
+        for index in [1, 3, 4, 5, 7] {
+            check_caption(shortcuts, 1000 + index, 0);
+        }
+        workspace.0.command(main as usize, ARRANGE).unwrap();
         for text in [
             "The grid is being kept.",
             "The grid is not being kept at the moment.",

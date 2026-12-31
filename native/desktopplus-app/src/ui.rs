@@ -129,6 +129,7 @@ const GUIDE: u16 = 254;
 const ARRANGE: u16 = 255;
 const ARRANGE_NOW: u16 = 256;
 const EARLIER_PLACES: u16 = 257;
+const TO_FRONT: u16 = 258;
 const HOVER_TIMER: usize = 5;
 const ZOOM_TIMER: usize = 6;
 const TRAY_RETRY_TIMER: usize = 7;

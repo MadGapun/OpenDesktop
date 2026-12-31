@@ -82,6 +82,7 @@ impl Fixture {
                 hidden: false,
                 foreground: false,
                 foreground_restore: None,
+                foreground_pressed: None,
                 exiting: false,
                 tray: unsafe { std::mem::zeroed() },
                 smoke: None,

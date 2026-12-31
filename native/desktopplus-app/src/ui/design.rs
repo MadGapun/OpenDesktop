@@ -399,7 +399,7 @@ fn rebuild(hwnd: HWND) {
             Input::Check(label, _) => {
                 styled::check(body, label, id, value == "1");
             }
-            Input::Action(..) | Input::Note(..) => {}
+            Input::Action(..) | Input::Note(..) | Input::Hint(..) => {}
         }
     }
     unsafe {

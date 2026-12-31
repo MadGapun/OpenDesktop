@@ -57,6 +57,7 @@ impl Workspace {
                 hidden: false,
                 foreground: false,
                 foreground_restore: None,
+                foreground_pressed: None,
                 exiting: false,
                 tray: std::mem::zeroed(),
                 smoke: Some(directory.join("unused.json")),
@@ -166,11 +167,11 @@ fn shortcuts_follow_the_language_on_the_page_but_not_in_the_settings() {
     assert_eq!(shortcuts.hide_panels_hotkey, "Ctrl + Alt + J");
     assert_eq!(shortcuts.foreground_panels_hotkey, "Ctrl + Alt + F");
     // Changing the language also keeps what is not saved yet.
-    set_text(workspace.field(SHORTCUTS, 1), "Strg + Alt + K");
+    set_text(workspace.field(SHORTCUTS, 2), "Strg + Alt + K");
     workspace.0.settings.language = "en".into();
     workspace.0.relabel();
     assert_eq!(text(workspace.field(SHORTCUTS, 0)), "Ctrl + Alt + J");
-    assert_eq!(text(workspace.field(SHORTCUTS, 1)), "Ctrl + Alt + K");
+    assert_eq!(text(workspace.field(SHORTCUTS, 2)), "Ctrl + Alt + K");
 }
 
 #[test]
@@ -187,8 +188,21 @@ fn appearance_rejects_invalid_font_and_shortcuts_reject_invalid_keys() {
     let mut values = valid.clone();
     values[index("font")] = " ".into();
     assert!(editor.validate(&values).is_err());
-    assert!(validate(SHORTCUTS, &["Ctrl + Alt + H".into(), "F4".into()]).is_ok());
-    assert!(validate(SHORTCUTS, &["Ctrl + invalid".into(), "F4".into()]).is_err());
+    assert!(
+        validate(
+            SHORTCUTS,
+            &["Ctrl + Alt + H".into(), "".into(), "F4".into()]
+        )
+        .is_ok()
+    );
+    assert!(
+        validate(
+            SHORTCUTS,
+            &["Ctrl + invalid".into(), "".into(), "F4".into()]
+        )
+        .is_err()
+    );
+    assert!(validate(SHORTCUTS, &["Ctrl + Alt + H".into(), "".into(), "".into()]).is_err());
 }
 
 #[test]

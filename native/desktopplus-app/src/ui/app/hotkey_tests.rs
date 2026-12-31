@@ -97,6 +97,7 @@ impl Windows {
             hidden: false,
             foreground: false,
             foreground_restore: None,
+            foreground_pressed: None,
             exiting: false,
             tray: unsafe { std::mem::zeroed() },
             smoke: Some(directory.join("unused.json")),
@@ -478,23 +479,77 @@ fn shortcut_changes_and_visibility_toggle_cancel_foreground() {
 }
 
 #[test]
-fn released_or_stale_hotkey_events_do_not_leave_panels_raised() {
+fn a_short_press_keeps_the_panels_in_front_and_a_long_one_does_not() {
     let mut windows = Windows::new();
-    // An unconfigured chord is deterministically released, independent of any
-    // physical keyboard input while the unit tests are running.
+    // An unconfigured chord counts as released, independent of any physical
+    // keyboard input while the unit tests are running.
     windows
         .app
         .settings
         .global_shortcuts
         .foreground_panels_hotkey
         .clear();
-    windows.app.set_foreground(true);
+    let raised = |windows: &Windows| unsafe {
+        GetWindowLongPtrW(windows.visible, GWL_EXSTYLE) & WS_EX_TOPMOST as isize != 0
+    };
+    windows.app.event(Event::Hotkey(2)).unwrap();
+    assert!(raised(&windows) && windows.app.foreground_pressed.is_some());
+    // Released again at once.
     windows.app.event(Event::Timer(FOREGROUND_TIMER)).unwrap();
-    windows.assert_released(false);
+    assert!(raised(&windows) && windows.app.foreground_pressed.is_none());
+    // Changes to the panels leave them in front.
+    windows.app.sync_panel_visibility();
+    assert!(raised(&windows));
+    // The next press puts them back.
     windows.app.event(Event::Hotkey(2)).unwrap();
     windows.assert_released(false);
+
+    windows.app.event(Event::Hotkey(2)).unwrap();
+    windows.app.foreground_pressed = Instant::now().checked_sub(std::time::Duration::from_secs(2));
     windows.app.event(Event::Timer(FOREGROUND_TIMER)).unwrap();
     windows.assert_released(false);
+    // A timer message that was still waiting changes nothing.
+    windows.app.event(Event::Timer(FOREGROUND_TIMER)).unwrap();
+    windows.assert_released(false);
+
+    // The menu beside the clock needs no keys.
+    let main = windows.app.main as usize;
+    windows.app.command(main, TO_FRONT).unwrap();
+    assert!(raised(&windows) && windows.app.foreground_pressed.is_none());
+    assert_eq!(windows.app.foreground_restore, None);
+    windows.app.toggle();
+    windows.assert_released(true);
+}
+
+#[test]
+fn panels_in_front_give_way_to_other_programs_and_the_main_window() {
+    let windows = Windows::new();
+    let app = &windows.app;
+    let question = |owner: HWND| unsafe {
+        let hwnd = CreateWindowExW(
+            0,
+            wide("STATIC").as_ptr(),
+            null(),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            owner,
+            null_mut(),
+            GetModuleHandleW(null()),
+            null(),
+        );
+        assert!(!hwnd.is_null());
+        hwnd
+    };
+    assert!(!app.left_for(null_mut()));
+    assert!(!app.left_for(windows.visible));
+    assert!(!app.left_for(question(windows.visible)));
+    assert!(app.left_for(app.main));
+    assert!(app.left_for(question(app.main)));
+    // This window belongs to Windows itself.
+    assert!(app.left_for(unsafe { GetDesktopWindow() }));
 }
 
 #[test]

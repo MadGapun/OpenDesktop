@@ -118,6 +118,11 @@ fn a_layout_remembers_its_places_for_every_arrangement_of_monitors() {
     assert_eq!(panel.unwrap().left, 77.0);
 }
 
+fn workspace_field(app: &App, index: usize) -> HWND {
+    let page = control(app.main, dashboard::form_id(SHORTCUTS));
+    control(control(page, 801), 1000 + index as i32)
+}
+
 #[test]
 fn keys_are_saved_with_the_layout_and_survive_saving_it_again() {
     let mut workspace = two_layouts();
@@ -128,9 +133,30 @@ fn keys_are_saved_with_the_layout_and_survive_saving_it_again() {
         [(NEXT_HOTKEY, "Ctrl + Alt + L".to_owned())]
     );
     app.open_preference(SHORTCUTS).unwrap();
-    let values: Vec<String> = ["Strg + Alt + H", "Strg + Alt + F", "", "", "", "strg+alt+2"]
-        .map(String::from)
-        .to_vec();
+    let values: Vec<String> = [
+        "Strg + Alt + H",
+        "",
+        "Strg + Alt + F",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "strg+alt+2",
+    ]
+    .map(String::from)
+    .to_vec();
+    // The places in the page are the ones that are read.
+    for (index, shown) in [
+        (0, "Ctrl + Alt + H"),
+        (2, "Ctrl + Alt + F"),
+        (NEXT_KEYS, "Ctrl + Alt + L"),
+    ] {
+        let field = workspace_field(app, index);
+        assert_eq!(saved_shortcut(&text(field)), shown);
+    }
     let answer = form::Answer {
         values: values.clone(),
         action: None,
@@ -147,7 +173,7 @@ fn keys_are_saved_with_the_layout_and_survive_saving_it_again() {
     assert_eq!(saved.active_layout, "privat");
     // The same keys twice would leave one of them without effect.
     let mut twice = values;
-    twice[4] = "Ctrl + Alt + H".into();
+    twice[SHORTCUT_FIELDS] = "Ctrl + Alt + H".into();
     let answer = form::Answer {
         values: twice,
         action: None,
