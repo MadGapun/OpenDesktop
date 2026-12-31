@@ -49,7 +49,7 @@ impl Editor {
                 Input::Text(_, value) | Input::Folder(_, value) => value.clone(),
                 Input::Check(_, value) => usize::from(*value).to_string(),
                 Input::Choice(_, _, value) => value.to_string(),
-                Input::Action(..) | Input::Note(..) => String::new(),
+                Input::Action(..) | Input::Note(..) | Input::Hint(..) => String::new(),
             })
             .collect()
     }
@@ -605,7 +605,7 @@ mod tests {
                 Input::Text(_, value) | Input::Folder(_, value) => value.clone(),
                 Input::Check(_, value) => usize::from(*value).to_string(),
                 Input::Choice(_, _, value) => value.to_string(),
-                Input::Action(..) | Input::Note(..) => String::new(),
+                Input::Action(..) | Input::Note(..) | Input::Hint(..) => String::new(),
             })
             .collect()
     }

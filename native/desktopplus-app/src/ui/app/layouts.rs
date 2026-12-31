@@ -11,8 +11,10 @@ mod tests;
 pub(super) const NEXT_HOTKEY: i32 = 3;
 /// The first layout has this number, the others follow.
 pub(super) const FIRST_HOTKEY: i32 = 100;
+/// The field for the next layout on the page for shortcuts.
+const NEXT_KEYS: usize = 6;
 /// The fields before those of the single layouts.
-const SHORTCUT_FIELDS: usize = 4;
+const SHORTCUT_FIELDS: usize = 9;
 
 /// The shortcuts that are in use, with their numbers.
 pub(super) fn hotkeys(settings: &Settings) -> Vec<(i32, String)> {
@@ -34,6 +36,7 @@ pub(super) fn shortcut_fields(settings: &Settings) -> Vec<Input> {
             "Next layout".into(),
             shown_shortcut(&settings.global_shortcuts.next_layout_hotkey),
         ),
+        Input::Hint("Shows the next saved layout. After the last one comes the first.".into()),
         Input::Note(if settings.layouts.is_empty() {
             "Save a layout first, then you can give it its own keys here.".into()
         } else {
@@ -49,7 +52,7 @@ pub(super) fn shortcut_fields(settings: &Settings) -> Vec<Input> {
     fields
 }
 pub(super) fn read_shortcuts(settings: &mut Settings, values: &[String]) {
-    settings.global_shortcuts.next_layout_hotkey = saved_shortcut(values[2].trim());
+    settings.global_shortcuts.next_layout_hotkey = saved_shortcut(values[NEXT_KEYS].trim());
     for (layout, value) in settings
         .layouts
         .iter_mut()

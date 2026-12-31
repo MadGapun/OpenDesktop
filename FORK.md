@@ -86,6 +86,8 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.111 | Layouts | Verknüpfungen für Layouts auf dem Desktop, auch wenn das Programm nicht läuft. Das Sortieren lässt sie liegen | Umschalten mit einem Doppelklick | ja, noch ohne Zweig |
 | 2.3.111 | Layouts | Beim Umschalten behält das bisherige Layout seine Änderungen, seine Elemente vom Desktop und seine Plätze je Monitor-Anordnung | Änderungen gingen verloren, und die Elemente landeten wieder auf dem Desktop | ja, noch ohne Zweig |
 | 2.3.112 | Panels | Auch im Raster ausgerichtete Panels rutschen nach unten, wenn man das obere mit einem Klick öffnet, und kehren danach auf ihren Platz zurück | Im Raster verdeckte das offene Panel die darunter | ja, noch ohne Zweig |
+| 2.3.113 | Panels | Kurz `Strg + Alt + F` drücken lässt die Panels vor allen Fenstern, bis man noch einmal drückt oder in ein anderes Fenster klickt. Der Befehl steht auch im Menü neben der Uhr | Man musste die Tasten die ganze Zeit halten | ja, noch ohne Zweig |
+| 2.3.113 | Tastenkürzel | Unter jedem Feld steht, was die Tasten bewirken | Man musste es in der Anleitung nachlesen | ja, noch ohne Zweig |
 
 Alles andere wird bedient wie im Original.
 

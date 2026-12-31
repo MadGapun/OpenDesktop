@@ -138,7 +138,8 @@ fn new_pages_and_the_export_fit_the_smallest_window() {
             | Input::Check(source, _)
             | Input::Choice(source, ..)
             | Input::Action(source, _)
-            | Input::Note(source)) = field;
+            | Input::Note(source)
+            | Input::Hint(source)) = field;
             let caption = locale::text(&source);
             assert!(width(page, &caption) < body.right - 40, "{caption}");
         }

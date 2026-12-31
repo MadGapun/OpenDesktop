@@ -968,9 +968,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Taustiņi paneļu izcelšanai?",
     ),
     (
-        "As long as you hold these keys, your panels lie in front of all other windows.",
-        "Solange du diese Tasten hältst, liegen deine Panels vor allen anderen Fenstern.",
-        "Kamēr turi šos taustiņus, paneļi ir virs visiem citiem logiem.",
+        "Press these keys briefly and your panels stay in front of all other windows. Hold them for a quick look.",
+        "Drückst du die Tasten kurz, bleiben deine Panels vor allen anderen Fenstern. Hältst du sie, siehst du kurz nach.",
+        "Īsi nospied taustiņus, un paneļi paliek virs visiem citiem logiem. Turi tos, lai tikai ātri ieskatītos.",
     ),
     (
         "Close button",

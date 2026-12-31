@@ -11,6 +11,7 @@ mod languages;
 mod layouts;
 mod preferences;
 mod pushing;
+mod raising;
 mod rules;
 mod tabs;
 mod updates;
@@ -80,6 +81,9 @@ struct App {
     hidden: bool,
     foreground: bool,
     foreground_restore: Option<usize>,
+    /// When the keys were pressed, as long as they decide how long the panels stay
+    /// in front. Empty once the panels stay there without the keys.
+    foreground_pressed: Option<Instant>,
     exiting: bool,
     tray: NOTIFYICONDATAW,
     smoke: Option<PathBuf>,
@@ -395,6 +399,7 @@ pub fn run(
             hidden: false,
             foreground: false,
             foreground_restore: None,
+            foreground_pressed: None,
             exiting: false,
             tray,
             smoke,
@@ -665,7 +670,7 @@ impl App {
                 ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 SetWindowPos(
                     hwnd,
-                    HWND_BOTTOM,
+                    self.layer(),
                     0,
                     0,
                     0,
@@ -1200,16 +1205,29 @@ impl App {
         self.changed();
     }
     fn sync_panel_visibility(&mut self) {
-        // The first one sent to the bottom ends up in front of the others.
-        for hwnd in self.stacked().into_iter().rev() {
-            let hidden = self.panel_hidden(&self.windows[&hwnd]);
-            if hidden {
+        for hwnd in self.windows.keys().copied().collect::<Vec<_>>() {
+            if self.panel_hidden(&self.windows[&hwnd]) {
                 self.restore_hover(hwnd);
             }
+        }
+        self.restack();
+    }
+    /// Shows or hides every panel and puts it on the desktop or, while the panels
+    /// are in the foreground, in front of all windows.
+    fn restack(&mut self) {
+        let mut stacked = self.stacked();
+        if !self.foreground {
+            // The first one sent to the bottom ends up in front of the others.
+            stacked.reverse();
+        }
+        for hwnd in stacked {
+            let hidden = self.panel_hidden(&self.windows[&hwnd]);
             unsafe {
                 SetWindowPos(
                     hwnd as _,
-                    HWND_BOTTOM,
+                    // NOTOPMOST still leaves panels above ordinary windows.
+                    // Return them to the desktop layer when they leave the front.
+                    if hidden { HWND_BOTTOM } else { self.layer() },
                     0,
                     0,
                     0,
@@ -1226,11 +1244,19 @@ impl App {
             }
         }
     }
+    fn layer(&self) -> HWND {
+        if self.foreground {
+            HWND_TOPMOST
+        } else {
+            HWND_BOTTOM
+        }
+    }
     fn set_foreground(&mut self, foreground: bool) {
         if self.foreground == foreground {
             return;
         }
         self.foreground = foreground;
+        self.foreground_pressed = None;
         unsafe {
             if foreground {
                 if SetTimer(self.main, FOREGROUND_TIMER, 40, None) == 0 {
@@ -1246,37 +1272,7 @@ impl App {
         } else {
             self.take_foreground_restore(unsafe { GetForegroundWindow() } as usize)
         };
-        let mut stacked = self.stacked();
-        if !foreground {
-            stacked.reverse();
-        }
-        for hwnd in stacked {
-            let hidden = self.panel_hidden(&self.windows[&hwnd]);
-            unsafe {
-                SetWindowPos(
-                    hwnd as _,
-                    // NOTOPMOST still leaves panels above ordinary windows.
-                    // Return them to the desktop layer when the chord is released.
-                    if foreground && !hidden {
-                        HWND_TOPMOST
-                    } else {
-                        HWND_BOTTOM
-                    },
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE
-                        | SWP_NOSIZE
-                        | SWP_NOACTIVATE
-                        | if hidden {
-                            SWP_HIDEWINDOW
-                        } else {
-                            SWP_SHOWWINDOW
-                        },
-                );
-            }
-        }
+        self.restack();
         if let Some(previous) = restore_focus {
             if unsafe { IsWindow(previous as HWND) } != 0 {
                 unsafe {
@@ -1937,14 +1933,7 @@ impl App {
                 self.drop_files(hwnd, paths, copy, shift, folder)?
             }
             Event::Hotkey(1) => self.toggle(),
-            Event::Hotkey(2) => {
-                // A queued WM_HOTKEY may arrive after a quick tap was released.
-                let held = hotkey_held(&self.settings.global_shortcuts.foreground_panels_hotkey);
-                if held {
-                    self.activate_foreground_panel();
-                }
-                self.set_foreground(held);
-            }
+            Event::Hotkey(2) => self.foreground_keys(),
             Event::Hotkey(layouts::NEXT_HOTKEY) => self.next_layout()?,
             Event::Hotkey(id) => {
                 if let Ok(index) = usize::try_from(id - layouts::FIRST_HOTKEY) {
@@ -1962,11 +1951,7 @@ impl App {
                     }
                 }
             }
-            Event::Timer(FOREGROUND_TIMER) => {
-                if !hotkey_held(&self.settings.global_shortcuts.foreground_panels_hotkey) {
-                    self.set_foreground(false);
-                }
-            }
+            Event::Timer(FOREGROUND_TIMER) => self.watch_foreground(),
             Event::Timer(SMOKE_TIMER) => {
                 if let Some(path) = &self.smoke {
                     let rows: usize = self.windows.keys().map(|hwnd| self.rows(*hwnd).len()).sum();
@@ -2016,12 +2001,22 @@ impl App {
                         SetForegroundWindow(self.main);
                     }
                 } else if code == WM_RBUTTONUP || code == WM_CONTEXTMENU {
+                    let shortcuts = &self.settings.global_shortcuts;
+                    let with_keys = |label: &str, keys: &str| {
+                        format!("{}\t{}", crate::locale::text(label), shown_shortcut(keys))
+                    };
+                    let hide = with_keys("Show / hide panels", &shortcuts.hide_panels_hotkey);
+                    let front = with_keys(
+                        "Bring panels to the front",
+                        &shortcuts.foreground_panels_hotkey,
+                    );
                     if let Some(command) = popup(
                         self.main,
                         None,
                         &[
                             (OPEN, "Open DesktopPlus".into()),
-                            (TOGGLE, "Show / hide panels".into()),
+                            (TOGGLE, hide),
+                            (TO_FRONT, front),
                             (ARRANGE_NOW, "Arrange panels".into()),
                             (EXIT, "Exit".into()),
                         ],
@@ -2321,6 +2316,7 @@ impl App {
                 self.changed();
             }
             TOGGLE => self.toggle(),
+            TO_FRONT => self.bring_to_front(),
             EXIT => self.exiting = true,
             OVERVIEW if self.introduction_due() => {
                 if introduction::page(self.main).is_null() {
