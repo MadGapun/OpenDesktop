@@ -158,6 +158,7 @@ impl Windows {
             covering,
         }
     }
+    #[track_caller]
     fn assert_released(&self, hidden: bool) {
         assert!(!self.app.foreground);
         unsafe {
