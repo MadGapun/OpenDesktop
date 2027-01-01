@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The guide is now complete in English, with pictures of the English program. (#117)
+
+### Changed
+
+- **Open guide** and **F1** open the matching page of the English guide for every language except German. Before, they opened the README. (#117)
+
 ## [2.3.113] - 2026-12-31
 
 Bring all panels in front of your browser and keep both hands free.

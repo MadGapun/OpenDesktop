@@ -4,9 +4,9 @@
 
 ![Four panels on the desktop: documents, photos, downloads and favorites](docs/images/en/01-desktop.png)
 
-> **Original:** DesktopPlus was designed and written by [Koala280](https://github.com/Koala280/OpenDesktop). DesktopPlus M is the edition by MadGapun, a fork with small additions. [What is different?](FORK.md)
+> **Original:** DesktopPlus was designed and written by [Koala280](https://github.com/Koala280/OpenDesktop). DesktopPlus M is the edition by MadGapun, a fork with small additions. [What is different?](FORK.en.md)
 
-[Deutsche Fassung](README.de.md) · [Download](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Guide (German)](https://github.com/MadGapun/OpenDesktop/wiki) · [Original project](https://github.com/Koala280/OpenDesktop)
+[Deutsche Fassung](README.de.md) · [Download](https://github.com/MadGapun/OpenDesktop/releases/latest) · [Guide](https://github.com/MadGapun/OpenDesktop/wiki/Guide) · [Original project](https://github.com/Koala280/OpenDesktop)
 
 <a href="https://youtu.be/P9LntD-c9Lc"><img src="https://i.ytimg.com/vi/P9LntD-c9Lc/maxresdefault.jpg" width="560" alt="Film: DesktopPlus M from start to finish"></a>
 

@@ -1,5 +1,7 @@
 # Abweichungen vom Original
 
+[English version](FORK.en.md)
+
 DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und steht unter der MIT-Lizenz. Diese Datei nennt alles, was in dieser Abwandlung anders ist.
 
 **Grundlage:** DesktopPlus 2.3.0, Commit `eb56632`
@@ -19,7 +21,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.100 | Sponsoring | Sponsor-Knopf und Kaffee-Link für DesktopPlus M | Freiwillige Unterstützung, geht nicht an den Urheber des Originals | nein, nur hier |
 | 2.3.100 | Veröffentlichung | Versionen entstehen als Entwurf, freigegeben wird von Hand | Erst ansehen, dann veröffentlichen | nein, nur hier |
 | 2.3.100 | Startseite und Doku | Startseite für Laien (EN, DE) mit Bildern, Technik in `docs/TECHNICAL.md` | Zuerst sehen, was das Programm tut | noch offen |
-| 2.3.100 | Wiki | Anleitung für Laien, die Seiten liegen in `docs/wiki` und werden mit `wiki.yml` veröffentlicht. Jede Funktion hat eine Anleitung mit Bildern aus `docs/images/guide` | Schritt für Schritt auf Deutsch | noch offen |
+| 2.3.100 | Wiki | Anleitung für Laien auf Deutsch und Englisch. Die Seiten liegen in `docs/wiki` und werden mit `wiki.yml` veröffentlicht. Jede Funktion hat eine Anleitung mit Bildern aus `docs/images/guide` | Schritt für Schritt, in der Sprache des Programms | noch offen |
 | 2.3.100 | Prüfungen | Abläufe `verify.yml` und `screenshots.yml`, dazu `scripts/test-lifecycle.ps1`, `scripts/make-screenshots.ps1` und `scripts/make-guide-screenshots.ps1` | Echte Nutzung auf Wegwerfrechnern bei GitHub testen | noch offen |
 | 2.3.100 | Hilfe | „Hilfe“ öffnet die Seite dieser Fassung, im deutschen Infobereich steht „DesktopPlus M öffnen“ | Fragen zu dieser Fassung sollen nicht beim Original landen | nein, nur hier |
 | 2.3.101 | Sortieren | Ordner, die ein Panel anzeigt, werden nicht verschoben | Danach zeigte das Panel ins Leere | ja, noch ohne Zweig |
@@ -88,6 +90,7 @@ DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop) und s
 | 2.3.112 | Panels | Auch im Raster ausgerichtete Panels rutschen nach unten, wenn man das obere mit einem Klick öffnet, und kehren danach auf ihren Platz zurück | Im Raster verdeckte das offene Panel die darunter | ja, noch ohne Zweig |
 | 2.3.113 | Panels | Kurz `Strg + Alt + F` drücken lässt die Panels vor allen Fenstern, bis man noch einmal drückt oder in ein anderes Fenster klickt. Der Befehl steht auch im Menü neben der Uhr | Man musste die Tasten die ganze Zeit halten | ja, noch ohne Zweig |
 | 2.3.113 | Tastenkürzel | Unter jedem Feld steht, was die Tasten bewirken | Man musste es in der Anleitung nachlesen | ja, noch ohne Zweig |
+| 2.3.114 | Hilfe | „Anleitung öffnen“ und F1 öffnen bei jeder Sprache außer Deutsch die passende Seite im englischen Wiki | Sie öffneten die Readme, das Wiki gab es nur auf Deutsch | nur zum Teil, Links gehören zu dieser Fassung |
 
 Alles andere wird bedient wie im Original.
 
@@ -112,7 +115,3 @@ Diese Datei informiert, was hier geändert wurde. Koala280 kann davon übernehme
 - `master`: unveränderte Kopie des Originals
 - `madgapun`: diese Abwandlung
 - `fix/...`: einzelne Korrekturen für das Original, immer auf dessen Grundlage
-
----
-
-**In short:** DesktopPlus M is based on DesktopPlus 2.3.0. It always keeps the restore point from before the first sort and always shows the own icon of internet shortcuts and saves settings even while another program briefly reads them, and fits icon panels reliably. It updates only from its own releases, uses version numbers from x.y.100 and creates releases as drafts. Since 2.3.101 it leads new users to their first panel, offers an optional assistant, sorts more carefully, makes restoring last, keeps panels responsive during copies and picks up drives that appear later. Since 2.3.102 it can go back to an earlier version, stores sorted files where you choose, keeps panel positions for each monitor setup, and has a help page with problem reports. Since 2.3.103 icons leave the desktop when dragged into a panel, and panels can have background pictures. Since 2.3.104 the assistant sorts desktop icons into panels. Since 2.3.105 the panels of the included sort rules have names in the selected language. Since 2.3.106 choosing a palette no longer closes the program, and lists under Appearance stay open at the first click. Since 2.3.107 collapsed panels that expand on hover also open while something is dragged over them, and glass keeps its color without the transparency effects of Windows. Since 2.3.108 the settings are saved without holding up the windows. Since 2.3.110 all panels can be arranged in a grid, dragged panels snap to the screen and to each other, snapped panels make room when the one above opens, panels that expand on hover are kept open and folded with a click on the title, and a language file with every text can be exported, translated and imported. Since 2.3.111 layouts can be switched with keys and with shortcuts on the desktop, and each keeps its changes. Since 2.3.112 panels in a grid make room for an open panel, too. Everything else works as before. Both editions share the same settings.
