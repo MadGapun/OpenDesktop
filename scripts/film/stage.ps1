@@ -163,3 +163,30 @@ function Get-Part([IntPtr]$Panel, [string]$Part) {
         "corner" { New-Rect ($r.Right - 16) ($r.Bottom - 16) ($r.Right - 2) ($r.Bottom - 2) }
     }
 }
+# Moves to a menu entry and clicks it.
+function Pick([int]$Command, [int]$Milliseconds = 500) { $menu = Get-Menu; Pause-Step 400; Tap ([Guide]::MenuItem($menu, $Command)) $Milliseconds; Pause-Step 500 }
+function Right-Press { Write-Event "down"; [Guide]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [Guide]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Write-Event "up" }
+function Double-Press { Press; Start-Sleep -Milliseconds 60; Press }
+function Nav([int]$Id) { Get-Item $main $Id }
+# The field that belongs to a caption. Captions have the number of their field plus 1000.
+function Get-Field([IntPtr]$Page, [string]$Caption) {
+    $label = [Guide]::Children($Page) | Where-Object { $_.Text -like $Caption } | Select-Object -First 1
+    if (-not $label) { throw "No field '$Caption' in: $(([Guide]::Children($Page) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')" }
+    $field = [Guide]::Children($Page) | Where-Object { $_.Id -eq $label.Id - 1000 } | Select-Object -First 1
+    if ($field) { $field.Handle } else { $label.Handle }
+}
+# Opens a list, moves down (or up) by steps and takes the entry.
+function Choose([IntPtr]$Field, [int]$Steps) {
+    Tap $Field 500; Pause-Step 500
+    $key = if ($Steps -lt 0) { 0x26 } else { 0x28 }
+    foreach ($i in 1..[Math]::Abs($Steps)) { Send-Key $key; Pause-Step 180 }
+    Pause-Step 300; Send-Key 0x0D; Pause-Step 400
+}
+function Write-Field([IntPtr]$Field, [string]$Text, [int]$Milliseconds = 45) { Tap $Field 500; Pause-Step 200; [Windows.Forms.SendKeys]::SendWait("^a"); Type-Text $Text $Milliseconds }
+function Open-Settings([IntPtr]$Panel, [string]$Page = "") {
+    [void][Guide]::PostMessage($Panel, 0x111, [IntPtr]218, [IntPtr]::Zero)
+    $dialog = Get-Dialog "Panel settings"
+    if ($Page) { Tap (Find-Child $dialog $Page) 500; Pause-Step 500 }
+    $dialog
+}
+function Show-Controls([string]$Name, [IntPtr]$Window) { Write-Host "Scene controls ${Name}: $(([Guide]::Children($Window) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')" }
