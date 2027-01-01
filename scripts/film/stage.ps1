@@ -83,7 +83,7 @@ function Scene([string]$Name, [scriptblock]$Action) {
 $theme = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 foreach ($name in "SystemUsesLightTheme", "AppsUseLightTheme") { New-ItemProperty -Path $theme -Name $name -Value 0 -PropertyType DWord -Force | Out-Null }
 $advanced = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
-foreach ($entry in @{ HideFileExt = 0; ShowTaskViewButton = 0; TaskbarMn = 0 }.GetEnumerator()) { New-ItemProperty -Path $advanced -Name $entry.Key -Value $entry.Value -PropertyType DWord -Force | Out-Null }
+foreach ($entry in @{ IconsOnly = 0; HideFileExt = 0; ShowTaskViewButton = 0; TaskbarMn = 0 }.GetEnumerator()) { New-ItemProperty -Path $advanced -Name $entry.Key -Value $entry.Value -PropertyType DWord -Force | Out-Null }
 New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name SearchboxTaskbarMode -Value 0 -PropertyType DWord -Force -ErrorAction SilentlyContinue | Out-Null
 Get-ChildItem -LiteralPath ([Environment]::GetFolderPath("Desktop")), "$env:PUBLIC\Desktop" -Force -ErrorAction SilentlyContinue | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem -LiteralPath ([Environment]::GetFolderPath("MyDocuments")) -Directory -ErrorAction SilentlyContinue | Where-Object Name -like "Visual Studio*" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue

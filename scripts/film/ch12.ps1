@@ -37,6 +37,6 @@ Scene "12_10" {
     [Guide]::keybd_event(0x11, 0, 2, [IntPtr]::Zero); Write-Event "ctrlup"; Pause-Step 2500
 }
 Start-Program @(, (New-Panel "Orders" 1020 170 760 560)); Hide-Main; $panel = Get-Panel "Orders"
-Scene "12_11" { $d = Open-Left $panel "View"; Show-Controls "view" $d; Tap (Find-Child $d "Fit width to contents") 600; Pause-Step 1500; Tap (Find-Child $d "Fit height to contents") 500; Pause-Step 2500; Tap (Get-Item $d 2) 400 }
+Scene "12_11" { $d = Open-Left $panel "View"; Show-Controls "view" $d; Tap (Find-Child $d "Fit width to contents") 600; Write-Event "width"; Pause-Step 1800; $d = Open-Left $panel "View"; Tap (Find-Child $d "Fit height to contents") 500; Write-Event "height"; Pause-Step 2500 }
 Scene "12_12" { $d = Open-Left $panel "View"; $f = Get-Field $d "Appearance preset"; Mark "field" $f; Tap $f 600; Pause-Step 1500; Send-Key 0x1B; Pause-Step 400; Mark "button" (Find-Child $d "Panel appearance*"); Point (Find-Child $d "Panel appearance*") 700; Pause-Step 3000; Tap (Get-Item $d 2) 400 }
 Scene "12_13" { $d = Open-Left $panel; Mark "save" (Get-Item $d 1); Mark "cancel" (Get-Item $d 2); Point (Get-Item $d 1) 700; Pause-Step 1500; Point (Get-Item $d 2) 400; Pause-Step 1200; Press; Pause-Step 1500 }

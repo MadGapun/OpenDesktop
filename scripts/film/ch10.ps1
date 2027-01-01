@@ -30,6 +30,7 @@ Scene "10_04" {
     [void][Guide]::SetWindowPos($new.Handle, [IntPtr]::Zero, 1180, 620, 560, 380, 0x14); Mark "new" $new.Handle; Write-Event "moved"; Pause-Step 1200
     Right-Tap (Free-Spot $new.Handle) 700; $menu = Show-Menu "merge"; Pause-Step 600; Tap ([Guide]::MenuItem($menu, 234)) 600; Pause-Step 1500
     Write-Host "Scene windows: $(([Guide]::Windows() | ForEach-Object { "$($_.Class)=$($_.Text)" }) -join '; ')"; Save-Screen "merge"
+    $menu = Get-Menu; Tap $menu 500; Write-Event "merged"
     Pause-Step 2500
 }
 Save-Screen "after-10_04"
