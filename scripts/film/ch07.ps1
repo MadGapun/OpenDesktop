@@ -4,11 +4,11 @@ param([string]$Installer, [string]$OutputDirectory = "artifacts\film")
 [void](New-Item -ItemType Directory -Force -Path "$samples\Orders\Archive 2026", "C:\Example\Stick")
 foreach ($name in "Order 2026-041 fence.docx", "Order 2026-057 terrace.docx") { [IO.File]::WriteAllBytes("$samples\Orders\Archive 2026\$name", (New-Object byte[] 88000)) }
 foreach ($name in "Customer photos.zip", "Measurements.xlsx", "Plan from the architect.pdf") { [IO.File]::WriteAllBytes("C:\Example\Stick\$name", (New-Object byte[] 240000)) }
-Start-Program @(, (New-Panel "Quotes" 1180 90 620 300))
+Start-Program @(, (New-Panel "Quotes" 60 620 540 300))
 Hide-Main
 Start-Process explorer.exe $samples
 $explorer = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "CabinetWClass" | Select-Object -First 1 } "Explorer" 30).Handle
-Pause-Step 2500; [void][Guide]::SetWindowPos($explorer, [IntPtr]::Zero, 90, 190, 1000, 560, 0x40); [void][Guide]::SetForegroundWindow($explorer); Pause-Step 1000
+Pause-Step 2500; [void][Guide]::SetWindowPos($explorer, [IntPtr]::Zero, 760, 160, 1000, 560, 0x40); [void][Guide]::SetForegroundWindow($explorer); Pause-Step 1000
 Scene "7_01" {
     Mark "explorer" $explorer; $r = [Guide]::Bounds($explorer)
     Glide ($r.Left + 290) ($r.Top + 180) 600
@@ -16,7 +16,7 @@ Scene "7_01" {
     Pause-Step 2500
 }
 [void][Guide]::PostMessage($explorer, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-Show-Main 60 110 1060 780
+Show-Main 680 120 1060 780
 Scene "7_02" {
     Tap (Get-Item $main 200) 800
     $dialog = (Wait-For { [Guide]::Windows() | Where-Object { $_.Class -eq "#32770" } | Select-Object -First 1 } "folder dialog").Handle
@@ -24,13 +24,12 @@ Scene "7_02" {
     Write-Field $edit.Handle "$samples\Orders" 35; Pause-Step 400; Tap (Find-Child $dialog "Select Folder") 500; Pause-Step 2500
     $script:orders = Get-Panel "Orders"; Mark "panel" $orders; Pause-Step 1500
 }
+Start-Program @(, (New-Panel "Orders" 1040 200 640 400)); Hide-Main
 $orders = Get-Panel "Orders"
-Hide-Main
-[void][Guide]::SetWindowPos($orders, [IntPtr]::Zero, 760, 160, 640, 400, 0x14); Pause-Step 1000
 Save-Screen "orders"
 Scene "7_03" {
     Mark "panel" $orders; Point (Get-Part $orders "bar") 700; Right-Press; Pick 218
-    $dialog = Get-Dialog "Panel settings"; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 60, 180, 0, 0, 0x15); Mark "dialog" $dialog; Show-Controls "7_03" $dialog
+    $dialog = Get-Dialog "Panel settings"; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 90, 180, 0, 0, 0x15); Mark "dialog" $dialog; Show-Controls "7_03" $dialog
     Write-Field (Get-Field $dialog "Home folder") "$samples\Invoices" 35; Pause-Step 400
     Tap (Get-Item $dialog 1) 600; Pause-Step 3000
 }
@@ -59,11 +58,11 @@ Scene "7_06" {
 }
 Start-Process explorer.exe $samples
 $explorer = (Wait-For { [Guide]::Windows() | Where-Object Class -eq "CabinetWClass" | Select-Object -First 1 } "Explorer" 30).Handle
-Pause-Step 2500; [void][Guide]::SetWindowPos($explorer, [IntPtr]::Zero, 60, 560, 860, 440, 0x40)
-[void][Guide]::SetWindowPos($orders, [IntPtr]::Zero, 1180, 120, 640, 380, 0x14); Pause-Step 800
+Pause-Step 2500; [void][Guide]::SetWindowPos($explorer, [IntPtr]::Zero, 40, 560, 740, 430, 0x40)
+[void][Guide]::SetWindowPos($orders, [IntPtr]::Zero, 80, 130, 640, 380, 0x14); Pause-Step 800
 Scene "7_07" {
     Mark "panel" $orders; Mark "explorer" $explorer
-    $dialog = Open-Settings $orders; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 420, 60, 0, 0, 0x15); Pause-Step 400; Mark "dialog" $dialog
+    $dialog = Open-Settings $orders; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 840, 150, 0, 0, 0x15); Pause-Step 400; Mark "dialog" $dialog
     Write-Field (Get-Field $dialog "Panel title") "Orders 2027" 60; Pause-Step 400; Tap (Get-Item $dialog 1) 600; Pause-Step 3500
 }
 Save-Screen "after-7_07"

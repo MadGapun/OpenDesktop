@@ -17,12 +17,12 @@ Scene "8A_04" { Mark "button" (Get-Item $page 1); Pause-Step 600; Press; Pause-S
 Save-Screen "after-8A_04"
 Scene "8A_06" {
     Choose (Get-Field $page "Number of columns") 2; Tap (Get-Item $page 1) 500; Pause-Step 1500
-    Choose (Get-Field $page "Starting corner") 1; Tap (Get-Item $page 1) 500; Pause-Step 1500
+    Choose (Get-Field $page "Starting corner") 2; Tap (Get-Item $page 1) 500; Pause-Step 1500
     Write-Field (Get-Field $page "Gap*") "24" 120; Tap (Get-Item $page 1) 500; Pause-Step 2500
 }
 Save-Screen "after-8A_06"
 Scene "8A_07" {
-    Tap (Find-Child $page "Keep the grid") 600; Pause-Step 400; Tap (Get-Item $page 1) 500; Pause-Step 1500
+    Mark "keep" (Find-Child $page "Keep the grid"); Point (Find-Child $page "Keep the grid") 600; Pause-Step 1300
     $invoices = Get-Panel "Invoices"; $ideas = Get-Panel "Ideas"; $r = [Guide]::Bounds($invoices); $t = [Guide]::Bounds($ideas); Mark "from" $invoices; Mark "to" $ideas
     Pull ($r.Left + 90) ($r.Top + 24) ($t.Left + 90) ($t.Top + 30) 1500; Pause-Step 3000
 }
