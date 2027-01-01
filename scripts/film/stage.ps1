@@ -86,6 +86,7 @@ $advanced = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
 foreach ($entry in @{ HideFileExt = 0; ShowTaskViewButton = 0; TaskbarMn = 0 }.GetEnumerator()) { New-ItemProperty -Path $advanced -Name $entry.Key -Value $entry.Value -PropertyType DWord -Force | Out-Null }
 New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name SearchboxTaskbarMode -Value 0 -PropertyType DWord -Force -ErrorAction SilentlyContinue | Out-Null
 Get-ChildItem -LiteralPath ([Environment]::GetFolderPath("Desktop")), "$env:PUBLIC\Desktop" -Force -ErrorAction SilentlyContinue | Where-Object Name -ne "desktop.ini" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath ([Environment]::GetFolderPath("MyDocuments")) -Directory -ErrorAction SilentlyContinue | Where-Object Name -like "Visual Studio*" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $wallpaper = Join-Path $env:TEMP "film-wallpaper.png"
 $bitmap = New-Object Drawing.Bitmap 1920, 1080; $graphics = [Drawing.Graphics]::FromImage($bitmap)
 $brush = New-Object Drawing.Drawing2D.LinearGradientBrush $screen, ([Drawing.ColorTranslator]::FromHtml("#3C6E8F")), ([Drawing.ColorTranslator]::FromHtml("#1B2440")), 55
