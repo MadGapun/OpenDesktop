@@ -1,5 +1,7 @@
 # DesktopPlus M
 
+[[English version|Guide]]
+
 **Deine Ordner und Favoriten, direkt auf dem Windows-Desktop.** Dieses Wiki erklärt das Programm Schritt für Schritt, ohne Vorkenntnisse.
 
 ![Vier Panels auf dem Desktop](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/de/01-desktop.png)

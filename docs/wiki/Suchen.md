@@ -1,5 +1,7 @@
 # Suchen
 
+[[English version|Search]]
+
 Die Suche findet Dateien und Ordner im Panel, auch in allen Unterordnern. Am schnellsten geht es mit `Strg + F`.
 
 ## Das Suchfeld immer anzeigen

@@ -1,5 +1,7 @@
 # Assistent
 
+[[English version|Assistant]]
+
 Der Assistent erklärt eine Funktion, stellt dir ein paar Fragen und richtet dann alles für dich ein. Er arbeitet mit festen Fragen, ohne KI und ohne Internet.
 
 ## So geht's

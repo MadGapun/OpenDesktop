@@ -1,5 +1,7 @@
 # Unterschiede zum Original
 
+[[English version|Differences-from-the-original]]
+
 DesktopPlus stammt von [Koala280](https://github.com/Koala280/OpenDesktop). Panels, Tabs und Aussehen bedienst du in DesktopPlus M genauso.
 
 Für dich als Nutzer sind diese Punkte anders:

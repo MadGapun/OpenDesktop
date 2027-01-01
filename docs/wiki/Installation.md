@@ -1,5 +1,7 @@
 # Installation
 
+[[English version|Installing]]
+
 Du brauchst Windows 10 oder 11 mit 64 Bit. Administratorrechte sind nicht nötig.
 
 ## Mit Installationsprogramm (empfohlen)

@@ -1,5 +1,7 @@
 # Häufige Fragen
 
+[[English version|Questions-and-answers]]
+
 **Kostet das etwas?**
 Nein. Das Programm ist kostenlos und quelloffen.
 

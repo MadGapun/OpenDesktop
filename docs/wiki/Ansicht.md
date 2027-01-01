@@ -1,5 +1,7 @@
 # Ansicht ändern
 
+[[English version|View]]
+
 ## Liste, Symbole oder Fotos
 
 1. Klicke mit der rechten Maustaste in das Panel und wähle **Ansicht**.

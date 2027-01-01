@@ -1,5 +1,7 @@
 # Eigene Sprache
 
+[[English version|Your-own-language]]
+
 Du kannst das ganze Programm in jede Sprache übersetzen. Dafür speichert es alle seine Texte in einer Datei, du übersetzt sie und holst sie zurück ins Programm.
 
 ## 1. Sprachdatei speichern

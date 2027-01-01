@@ -1,5 +1,7 @@
 # Panel-Einstellungen
 
+[[English version|Panel-settings]]
+
 ## Öffnen
 
 1. Klicke mit der rechten Maustaste in das Panel.

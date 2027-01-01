@@ -1,6 +1,9 @@
 """Puts the videos about a topic on its wiki page, as soon as they are public.
 
 Usage: python scripts/wiki-videos.py docs/videos.json <folder with the wiki pages>
+
+A video is German, unless it has "language": "en". English videos belong on the
+English pages and German videos on the German pages.
 """
 
 import html
@@ -11,6 +14,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+HEADINGS = {"de": "Als Video ansehen:", "en": "Watch the video:"}
+# Below its heading, every page links to the other language.
+LINKS = {"[[English version|": "de", "[[Deutsche Fassung|": "en"}
 
 
 def is_public(video, attempts=4):
@@ -34,7 +41,7 @@ def is_public(video, attempts=4):
     raise SystemExit(f"YouTube does not answer for {video}: {problem}")
 
 
-def block(videos):
+def block(videos, language):
     pictures = "\n".join(
         '<a href="https://youtu.be/{0}"><img src="https://i.ytimg.com/vi/{0}/mqdefault.jpg" '
         'width="240" alt="Video: {1}" title="{1}"></a>'.format(
@@ -42,22 +49,36 @@ def block(videos):
         )
         for video in videos
     )
-    return f"**Als Video ansehen:**\n\n{pictures}\n"
+    return f"**{HEADINGS[language]}**\n\n{pictures}\n"
+
+
+def read(path):
+    """The language of a page, its heading with the link below, and the rest."""
+    lines = path.read_text(encoding="utf-8").split("\n", 3)
+    if len(lines) < 4 or not lines[0].startswith("# ") or lines[1]:
+        raise SystemExit(f"{path} does not begin with a heading and an empty line")
+    for link, language in LINKS.items():
+        if lines[2].startswith(link):
+            return language, "\n".join(lines[:3]), lines[3]
+    raise SystemExit(f"{path} does not link to its other language below the heading")
 
 
 def main():
     videos = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     folder = Path(sys.argv[2])
+    pages = {}
+    for video in videos:
+        for page in video["pages"]:
+            pages.setdefault(page, read(folder / f"{page}.md"))
+            if video.get("language", "de") != pages[page][0]:
+                raise SystemExit(f"{page} has another language than the video {video['id']}")
     public = [video for video in videos if is_public(video["id"])]
     print(f"{len(public)} of {len(videos)} videos are public")
-    for page in dict.fromkeys(page for video in videos for page in video["pages"]):
-        path = folder / f"{page}.md"
-        heading, rest = path.read_text(encoding="utf-8").split("\n", 1)
-        if not heading.startswith("# "):
-            raise SystemExit(f"{path} does not begin with a heading")
+    for page, (language, top, rest) in pages.items():
         shown = [video for video in public if page in video["pages"]]
         if shown:
-            path.write_text(f"{heading}\n\n{block(shown)}{rest}", encoding="utf-8", newline="\n")
+            text = f"{top}\n\n{block(shown, language)}{rest}"
+            (folder / f"{page}.md").write_text(text, encoding="utf-8", newline="\n")
             print(f"  {page}: {len(shown)}")
 
 

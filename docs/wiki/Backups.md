@@ -1,5 +1,7 @@
 # Backups
 
+[[English version|Restoring-backups]]
+
 Ein Backup merkt sich, **wo** deine Dateien auf dem Desktop lagen und wie das Programm eingestellt war. Den Inhalt der Dateien sichert es **nicht**. Gelöschte Dateien holt es nicht zurück, und es ersetzt keine Datensicherung.
 
 Das Programm legt selbst eins an, bevor es sortiert, ein Layout lädt, ein Panel entfernt, Tabs verändert oder den Speicherort der Sortierregeln wechselt.

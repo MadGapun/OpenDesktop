@@ -1,5 +1,7 @@
 # Mit Dateien arbeiten
 
+[[English version|Files]]
+
 > Ein Ordner-Panel zeigt den **echten Ordner**. Was du darin löschst oder umbenennst, ist auch im Ordner gelöscht oder umbenannt.
 
 ## Öffnen

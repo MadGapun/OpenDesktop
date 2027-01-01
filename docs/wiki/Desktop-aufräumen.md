@@ -1,5 +1,7 @@
 # Symbole vom Desktop verschwinden lassen
 
+[[English version|Tidy-desktop]]
+
 Zieh ein Symbol vom Desktop in ein Panel, und es verschwindet vom Desktop. Klappst du das Panel ein, bleibt nur seine Kopfzeile zu sehen.
 
 | Vorher | Nachher |

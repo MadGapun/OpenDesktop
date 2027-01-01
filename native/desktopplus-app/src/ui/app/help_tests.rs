@@ -87,8 +87,9 @@ fn every_button_of_the_page_does_something() {
 #[test]
 fn the_guide_opens_at_pages_that_exist() {
     let wiki = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/wiki");
-    assert_eq!(guide_page(None), "Dateien");
-    assert_eq!(guide_page(Some(HELP)), "");
+    assert_eq!(guide_page(None).german, "Dateien");
+    assert_eq!(guide_page(None).english, "Files");
+    assert_eq!(guide_page(Some(HELP)).german, "");
     for page in [
         None,
         Some(OVERVIEW),
@@ -98,9 +99,18 @@ fn the_guide_opens_at_pages_that_exist() {
         Some(GENERAL),
         Some(THEMES),
         Some(SHORTCUTS),
+        Some(HELP),
     ] {
-        let file = wiki.join(format!("{}.md", guide_page(page)));
-        assert!(file.is_file(), "{}", file.display());
+        let GuidePage { german, english } = guide_page(page);
+        // The start page of the wiki has no name in its address.
+        let german = if german.is_empty() { "Home" } else { german };
+        let text = |name: &str| {
+            std::fs::read_to_string(wiki.join(format!("{name}.md")))
+                .unwrap_or_else(|error| panic!("{name}: {error}"))
+        };
+        // Both pages are about the same: each one links to the other.
+        assert!(text(german).contains(&format!("[[English version|{english}]]")));
+        assert!(text(english).contains(&format!("[[Deutsche Fassung|{german}]]")));
     }
 }
 

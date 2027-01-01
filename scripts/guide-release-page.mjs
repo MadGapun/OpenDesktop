@@ -1,9 +1,9 @@
-// Pictures of the public release page for the wiki. Usage: node guide-release-page.mjs OUTPUT_DIRECTORY
+// Pictures of the public release page for the wiki. Usage: node guide-release-page.mjs OUTPUT_DIRECTORY [de|en]
 import { chromium } from "playwright-core";
 
-const output = process.argv[2];
+const [output, language = "de"] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "msedge" });
-const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: "de-DE", colorScheme: "light" });
+const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: language === "de" ? "de-DE" : "en-US", colorScheme: "light" });
 await page.goto("https://github.com/MadGapun/OpenDesktop/releases/latest", { waitUntil: "load" });
 // The file list is only loaded once it is on the screen.
 await page.locator("include-fragment[src*=expanded_assets]").first().evaluate((list) => list.parentElement.scrollIntoView({ block: "center" }));
