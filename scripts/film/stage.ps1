@@ -123,14 +123,8 @@ Close-Foreign
 # The console of the runner would show up in the taskbar.
 [Guide]::Windows() | Where-Object Class -eq "CASCADIA_HOSTING_WINDOW_CLASS" | ForEach-Object { [void][Guide]::ShowWindow($_.Handle, 0) }
 
-# The runner writes its Windows edition into the corner. A piece of the background lies above it.
-$cover = New-Object Windows.Forms.Form
-$cover.FormBorderStyle = "None"; $cover.ShowInTaskbar = $false; $cover.StartPosition = "Manual"
-$area = New-Object Drawing.Rectangle 1700, 975, 220, 57
-$cover.BackgroundImage = $bitmap.Clone($area, $bitmap.PixelFormat); $cover.Bounds = $area
-$cover.Show(); $cover.Bounds = $area; $cover.Refresh(); [Windows.Forms.Application]::DoEvents()
-[void][Guide]::SetWindowPos($cover.Handle, [IntPtr]1, 0, 0, 0, 0, 0x13)
-[Windows.Forms.Application]::DoEvents()
+# The runner writes its Windows edition into the corner. The edit removes it with these two pictures.
+Save-Screen "desktop"; Copy-Item -LiteralPath $wallpaper -Destination "$output\wallpaper.png"
 
 Start-Process -FilePath (Resolve-Path $Installer).Path -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/LANG=english", "/NORESTART" -Wait
 $program = "$env:LOCALAPPDATA\Programs\DesktopPlus\DesktopPlus.exe"

@@ -28,7 +28,7 @@ Start-Program @(, (New-Panel "Orders" 1040 200 640 400)); Hide-Main
 $orders = Get-Panel "Orders"
 Save-Screen "orders"
 Scene "7_03" {
-    Mark "panel" $orders; Point (Get-Part $orders "bar") 700; Right-Press; Pick 218
+    Mark "panel" $orders; $r = [Guide]::Bounds($orders); Glide ($r.Left + 330) ($r.Bottom - 70) 700; Right-Press; Pick 218
     $dialog = Get-Dialog "Panel settings"; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 90, 180, 0, 0, 0x15); Mark "dialog" $dialog; Show-Controls "7_03" $dialog
     Write-Field (Get-Field $dialog "Home folder") "$samples\Invoices" 35; Pause-Step 400
     Tap (Get-Item $dialog 1) 600; Pause-Step 3000
