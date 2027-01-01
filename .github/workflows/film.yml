@@ -12,9 +12,24 @@ permissions:
   contents: read
 
 jobs:
+  # scripts/film/run.json lists the chapters to record, for example ["ch04"].
+  chapters:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.read.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "list=$(tr -d '\n' < scripts/film/run.json)" >> "$GITHUB_OUTPUT"
+
   record:
+    needs: chapters
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: ${{ fromJson(needs.chapters.outputs.list) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,12 +50,14 @@ jobs:
 
       - name: Record
         shell: powershell
-        run: .\scripts\film\probe.ps1 -Installer (Get-ChildItem artifacts\release\*.exe).FullName
+        env:
+          CHAPTER: ${{ matrix.chapter }}
+        run: '& ".\scripts\film\$env:CHAPTER.ps1" -Installer (Get-ChildItem artifacts\release\*.exe).FullName'
 
       - name: Upload
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: film
+          name: film-${{ matrix.chapter }}
           path: artifacts/film
           retention-days: 7
