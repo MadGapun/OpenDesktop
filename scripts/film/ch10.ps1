@@ -19,15 +19,15 @@ Save-Screen "tabs"
 function Tab([int]$Index) { $r = [Guide]::Bounds($panel); $c = ($r.Left + $r.Right) / 2; $x = [int]($c + ($Index - 1) * 130); New-Rect ($x - 4) ($r.Top + 20) ($x + 4) ($r.Top + 28) }
 Scene "10_02" { Mark "panel" $panel; foreach ($i in 0, 1, 2, 0) { Tap (Tab $i) 500; Write-Event "tab" $i; Pause-Step 1100 }; Pause-Step 2000 }
 Scene "10_03" {
-    Mark "panel" $panel; Right-Tap (Tab 1) 700; $menu = Show-Menu "tab"; Pause-Step 900; Tap ([Guide]::MenuItem($menu, 223)) 600; Pause-Step 1800
+    Mark "panel" $panel; Tap (Tab 1) 600; Pause-Step 500; Right-Tap (Tab 1) 200; $menu = Show-Menu "tab"; Pause-Step 900; Tap ([Guide]::MenuItem($menu, 223)) 600; Pause-Step 1800
     Right-Tap (Tab 0) 600; Pick 221 600
     $dialog = Get-Dialog "Rename tab"; $edit = [Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1; Write-Field $edit.Handle "Orders 2027" 60; Tap (Get-Item $dialog 1) 400; Pause-Step 2500
 }
 Save-Screen "after-10_03"
 Scene "10_04" {
-    Mark "panel" $panel; Right-Tap (Tab 2) 700; Pick 222 600; Pause-Step 1800
+    Mark "panel" $panel; Tap (Tab 2) 600; Pause-Step 600; Right-Tap (Tab 2) 200; Pick 222 600; Pause-Step 1800
     $new = [Guide]::Windows() | Where-Object { $_.Class -eq "DesktopPlus.Rust.Window" -and $_.Handle -ne $panel } | Select-Object -First 1
-    [void][Guide]::SetWindowPos($new.Handle, [IntPtr]::Zero, 1180, 640, 520, 260, 0x14); Mark "new" $new.Handle; Write-Event "moved"; Pause-Step 1200
+    [void][Guide]::SetWindowPos($new.Handle, [IntPtr]::Zero, 1180, 620, 560, 380, 0x14); Mark "new" $new.Handle; Write-Event "moved"; Pause-Step 1200
     Right-Tap (Free-Spot $new.Handle) 700; $menu = Show-Menu "merge"; Pause-Step 600; Tap ([Guide]::MenuItem($menu, 234)) 600; Pause-Step 1500
     Write-Host "Scene windows: $(([Guide]::Windows() | ForEach-Object { "$($_.Class)=$($_.Text)" }) -join '; ')"; Save-Screen "merge"
     Pause-Step 2500

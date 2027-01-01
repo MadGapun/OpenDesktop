@@ -2,7 +2,7 @@
 param([string]$Installer, [string]$OutputDirectory = "artifacts\film")
 . "$PSScriptRoot\stage.ps1" -Installer $Installer -OutputDirectory $OutputDirectory
 [void](New-Item -ItemType Directory -Force -Path "$samples\Quotes\Archive 2026")
-[IO.File]::WriteAllText("$samples\Quotes\old price list.txt", "x" * 900); (Get-Item "$samples\Quotes\old price list.txt").Attributes = "Hidden"
+[IO.File]::WriteAllText("$samples\Quotes\old price list.txt", "x" * 900); [IO.File]::SetAttributes("$samples\Quotes\old price list.txt", "Hidden")
 function New-Photo([string]$Name, [string]$From, [string]$To) {
     $b = New-Object Drawing.Bitmap 900, 600; $g = [Drawing.Graphics]::FromImage($b); $g.SmoothingMode = "AntiAlias"; $a = New-Object Drawing.Rectangle 0, 0, 900, 600
     $g.FillRectangle((New-Object Drawing.Drawing2D.LinearGradientBrush $a, ([Drawing.ColorTranslator]::FromHtml($From)), ([Drawing.ColorTranslator]::FromHtml($To)), 60), $a)
