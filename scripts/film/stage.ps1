@@ -186,3 +186,19 @@ function Open-Settings([IntPtr]$Panel, [string]$Page = "") {
 function Show-Controls([string]$Name, [IntPtr]$Window) { Write-Host "Scene controls ${Name}: $(([Guide]::Children($Window) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')" }
 function Get-Menu { Pause-Step 400; (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32768" | Select-Object -Last 1 } "menu").Handle }
 function Get-Dialog([string]$Title) { $d = (Wait-For { Find-Window $Title | Where-Object { $_.Handle -ne $main } } "dialog $Title").Handle; Pause-Step 900; $d }
+# The settings of a panel on the left, high enough for all fields. The panel stays visible on the right.
+function Open-Left([IntPtr]$Panel, [string]$Page = "") {
+    [void][Guide]::PostMessage($Panel, 0x111, [IntPtr]218, [IntPtr]::Zero)
+    $dialog = Get-Dialog "Panel settings"; [void][Guide]::SetWindowPos($dialog, [IntPtr]::Zero, 60, 110, 880, 860, 0x14); Pause-Step 400
+    if ($Page -and $Page -ne "General") { Tap (Find-Child $dialog $Page) 400; Pause-Step 400 }
+    Mark "dialog" $dialog; Mark "panel" $Panel; Write-Event "open"; $dialog
+}
+function Close-Saved([IntPtr]$Dialog) { Tap (Get-Item $Dialog 1) 450; Write-Event "saved"; Pause-Step 1300 }
+# Goes through all entries of a list: choose, save, look at the panel, open again.
+function Try-Each([IntPtr]$Panel, [string]$Page, [string]$Caption, [int[]]$Steps, [scriptblock]$After = {}) {
+    foreach ($step in $Steps) { $d = Open-Left $Panel $Page; Choose (Get-Field $d $Caption) $step; Close-Saved $d; & $After }
+}
+function Row([IntPtr]$Panel, [int]$Number, [int]$X = 130) { $r = [Guide]::Bounds($Panel); New-Rect ($r.Left + $X - 4) ($r.Top + 72 + 37 * $Number) ($r.Left + $X + 4) ($r.Top + 80 + 37 * $Number) }
+function Right-Tap($Target, [int]$Milliseconds = 600) { Point $Target $Milliseconds; Pause-Step 200; Right-Press }
+function Free-Spot([IntPtr]$Panel) { $r = [Guide]::Bounds($Panel); New-Rect ($r.Left + 320) ($r.Bottom - 50) ($r.Left + 340) ($r.Bottom - 40) }
+function Show-Menu([string]$Name) { $menu = Get-Menu; Write-Host "Scene menu ${Name}: $(foreach ($id in 200..260) { try { [void][Guide]::MenuItem($menu, $id); $id } catch { } })"; $menu }
