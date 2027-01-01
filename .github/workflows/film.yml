@@ -1,0 +1,46 @@
+name: Film
+
+# Records scenes of the program for the videos. Runs only on branches for film work.
+on:
+  push:
+    branches: [ "claude/film-**" ]
+    paths:
+      - "scripts/film/**"
+      - ".github/workflows/film.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set screen size
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep -Seconds 3
+
+      - name: Get ffmpeg and the published program
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 3 }
+          gh release download --repo ${{ github.repository }} --pattern "DesktopPlus-Setup-*.exe" --dir artifacts/release
+
+      - name: Record
+        shell: powershell
+        run: .\scripts\film\probe.ps1 -Installer (Get-ChildItem artifacts\release\*.exe).FullName
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film
+          path: artifacts/film
+          retention-days: 7
