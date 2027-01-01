@@ -119,6 +119,9 @@ function Close-Foreign {
 Close-Foreign
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 
+# The console of the runner would show up in the taskbar.
+[Guide]::Windows() | Where-Object Class -eq "CASCADIA_HOSTING_WINDOW_CLASS" | ForEach-Object { [void][Guide]::ShowWindow($_.Handle, 0) }
+
 # The runner writes its Windows edition into the corner. A piece of the background lies above it.
 $cover = New-Object Windows.Forms.Form
 $cover.FormBorderStyle = "None"; $cover.ShowInTaskbar = $false; $cover.StartPosition = "Manual"

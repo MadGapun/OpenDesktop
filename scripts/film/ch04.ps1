@@ -59,9 +59,16 @@ Pause-Step 2500
 Save-Screen "before-4_06"
 Scene "4_06" {
     Mark "explorer" $explorer; Mark "panel" $quotes
-    [Windows.Forms.SendKeys]::SendWait("Quote new.pdf"); Pause-Step 900
-    [Windows.Forms.SendKeys]::SendWait("{F2}"); Pause-Step 700
-    Type-Text "Quote kitchen" 70; Pause-Step 400; [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Pause-Step 2500
-    [Windows.Forms.SendKeys]::SendWait("{DEL}"); Pause-Step 3000
+    Glide 640 640 300
+    [Windows.Forms.SendKeys]::SendWait("Quote new.pdf"); Pause-Step 700
+    [Windows.Forms.SendKeys]::SendWait("{F2}"); Pause-Step 500
+    Type-Text "Quote kitchen" 60; Pause-Step 300; [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Write-Event "renamed"; Pause-Step 1600
+    # The other way round: delete in the panel, and it is gone in Explorer.
+    $r = [Guide]::Bounds($quotes)
+    Glide ($r.Left + 110) ($r.Top + 187) 800; Pause-Step 200; Press; Pause-Step 500
+    [Windows.Forms.SendKeys]::SendWait("{DEL}"); Write-Event "deleted"; Pause-Step 1500
+    Write-Host "Scene windows: $(([Guide]::Windows() | Where-Object Text | ForEach-Object { "$($_.Class)=$($_.Text)" }) -join '; ')"
+    Save-Screen "delete-4_06"
+    Pause-Step 2500
 }
 Save-Screen "after-4_06"
