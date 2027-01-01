@@ -1,6 +1,6 @@
 # Technical documentation
 
-For developers and for looking things up. This text comes from the README of the [original by Koala280](https://github.com/Koala280/OpenDesktop). Differences of this edition are listed in [FORK.md](../FORK.md).
+For developers and for looking things up. This text comes from the README of the [original by Koala280](https://github.com/Koala280/OpenDesktop). Differences of this edition are listed in [FORK.en.md](../FORK.en.md).
 
 DesktopPlus is a Windows desktop organizer with a **Rust UI and Rust core**. The primary application uses native Win32 windows, virtual list controls and the Windows shell. It does not require WPF, .NET, a browser engine or WebView.
 
@@ -128,6 +128,10 @@ The optional `scripts/test-native-ui.ps1` suite creates isolated fixture folders
 The optional `scripts/test-native-display.ps1` suite checks DirectWrite, original multi-resolution shortcut icons, zoom limits and persistence, text selection, scrollbar dragging and grip resizing/auto-fit. It writes screenshots and a report under `artifacts/display-tests/`.
 
 `scripts/test-guides.ps1` walks through the introduction and every topic of the assistant in German like a new user, with real mouse clicks, checks what was really set up, and repeats all pages on small screens and with high scaling. It replaces the settings of the current user, so it runs only on GitHub, as the suite `Guides` of the workflow `Verify`. With `log_pictures` the log contains every picture. When a question or its answers change, change them there, too.
+
+The wiki is written in `docs/wiki`, and `wiki.yml` publishes every change on `madgapun` at once. Each German page has an English partner under an English name, and both link to each other directly below the heading. All pages share the same address, so a name such as `Panels` can only be used for one language. `scripts/wiki-videos.py` reads the language of a page from that link and refuses a video of the other language. In `docs/videos.json`, English videos need `"language": "en"`; without it a video is German. The pages that F1 opens are paired in `ui/app/help.rs`, and a test checks that both exist.
+
+`scripts/make-guide-screenshots.ps1` creates the pictures of the guide in German (`docs/images/guide`) or English (`docs/images/guide/en`), through the workflow `Screenshots` with `guide`. Run it for both languages when a caption or a page changes.
 
 The suite `Layouts` switches layouts with real keys and with shortcuts on the desktop.
 

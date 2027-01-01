@@ -1,5 +1,7 @@
 # Sortierregeln
 
+[[English version|Sort-rules]]
+
 Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Dokumenten.
 
 > **Wichtig:** Dabei werden Dateien **wirklich verschoben**. Solange du nichts einschaltest und nicht auf **Jetzt sortieren** klickst, passiert nichts.
@@ -9,7 +11,7 @@ Sortierregeln räumen den Desktop auf. Bilder kommen zu Bildern, Dokumente zu Do
 ## Erst testen, dann sortieren
 
 1. Klicke links auf **Sortierregeln**.
-2. Klicke auf **Dateinamen testen …** und gib einen Namen ein, zum Beispiel `rechnung.pdf`. Klicke auf **Speichern**. Das Programm zeigt, wohin die Datei käme. Verschoben wird nichts.
+2. Klicke auf **Dateinamen testen …** und gib einen Namen ein, zum Beispiel `rechnung.pdf`. Klicke auf **Testen**. Das Programm zeigt, wohin die Datei käme. Verschoben wird nichts.
 
    ![Ergebnis des Tests](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/86-rule-test.png)
 

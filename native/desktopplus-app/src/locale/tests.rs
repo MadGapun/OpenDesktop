@@ -296,8 +296,8 @@ const NOT_SHOWN: &[&str] = &[
     "Ctrl + Alt + D", "Ctrl + Alt + F", "Ctrl + Alt + H", "Ctrl + Alt + L", "Ctrl + Alt + P", "Ctrl + Alt + V",
     "Ctrl + Alt + W", "Ctrl + Shift + F9", "Ctrl + Shift + F10",
     "Segoe UI", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe MDL2 Assets",
-    // Pages of the German wiki.
-    "Allgemein", "Assistent", "Aussehen", "Dateien", "Sortierregeln",
+    // Pages of the wiki.
+    "Allgemein", "Assistent", "Aussehen", "Dateien", "Sortierregeln", "Files", "Guide",
     // Samples in a preview, and texts for tests.
     "Desktop / Projects", "FL Projects", "Music", "Music / FL Projects",
     "Render only the five panel headers to local review images", "Not translated: {source}",

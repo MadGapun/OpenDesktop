@@ -1,5 +1,7 @@
 # Panels anlegen und anordnen
 
+[[English version|Arranging-panels]]
+
 Dein allererstes Panel legst du mit [[dieser Anleitung|Erste-Schritte]] an. Hier steht alles Weitere.
 
 ![Die Teile eines Panels](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/20-panel-parts.png)

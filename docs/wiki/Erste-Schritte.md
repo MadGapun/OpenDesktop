@@ -1,5 +1,7 @@
 # Dein erstes Panel
 
+[[English version|First-steps]]
+
 Ein **Panel** ist ein kleines Fenster, das fest auf dem Desktop liegt und den Inhalt eines Ordners zeigt. Diese Anleitung führt dich in etwa fünf Minuten vom Herunterladen bis zum fertigen Panel. Orange Rahmen in den Bildern zeigen, wohin du klickst.
 
 Du brauchst Windows 10 oder 11. Ist das Programm schon installiert, beginne bei [Teil 2](#teil-2-das-panel-anlegen).

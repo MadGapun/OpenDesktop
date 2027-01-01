@@ -1,5 +1,7 @@
 # Tabs
 
+[[English version|Folder-tabs]]
+
 Mit Tabs passen mehrere Ordner in ein Panel. Ein Klick auf den Namen wechselt den Ordner.
 
 ![Ein Panel mit zwei Tabs](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/60-tabs.png)

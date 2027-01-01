@@ -1,5 +1,7 @@
 # Tastenkürzel
 
+[[English version|Keyboard-shortcuts]]
+
 ## Überall in Windows
 
 | Tasten | Wirkung |

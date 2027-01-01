@@ -11,12 +11,22 @@ pub const CHANGES: &str = "https://github.com/MadGapun/OpenDesktop/blob/madgapun
 pub const LICENSE: &str = "https://github.com/MadGapun/OpenDesktop/blob/madgapun/LICENSE";
 pub const SUPPORT: &str = "https://paypal.me/birzite";
 
-/// The guide is German, everyone else gets the English introduction. `page` is
-/// the name of a page in docs/wiki, or empty for the start page.
-pub fn guide(language: &str, page: &str) -> String {
-    if language != "de" {
-        return format!("{PROJECT}/blob/madgapun/README.md");
-    }
+/// A page of docs/wiki in both languages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuidePage {
+    /// Empty for the start page, which has the address of the wiki itself.
+    pub german: &'static str,
+    pub english: &'static str,
+}
+
+/// The guide is German or English. Every other language, also an imported one,
+/// gets the English pages.
+pub fn guide(language: &str, page: GuidePage) -> String {
+    let page = if language == "de" {
+        page.german
+    } else {
+        page.english
+    };
     if page.is_empty() {
         format!("{PROJECT}/wiki")
     } else {
@@ -148,14 +158,26 @@ mod tests {
         assert!(windows_version().starts_with("Windows"));
     }
     #[test]
-    fn the_guide_is_german_and_others_get_the_english_introduction() {
-        assert_eq!(guide("de", ""), format!("{PROJECT}/wiki"));
+    fn the_guide_is_german_for_german_and_english_for_all_others() {
+        let start = GuidePage {
+            german: "",
+            english: "Guide",
+        };
+        let shortcuts = GuidePage {
+            german: "Tastenkürzel",
+            english: "Keyboard-shortcuts",
+        };
+        assert_eq!(guide("de", start), format!("{PROJECT}/wiki"));
         assert_eq!(
-            guide("de", "Tastenkürzel"),
+            guide("de", shortcuts),
             format!("{PROJECT}/wiki/Tastenk%C3%BCrzel")
         );
-        for language in ["en", "lv", "test"] {
-            assert!(guide(language, "Backups").ends_with("/README.md"));
+        for language in ["en", "lv", "fr", "de-own"] {
+            assert_eq!(guide(language, start), format!("{PROJECT}/wiki/Guide"));
+            assert_eq!(
+                guide(language, shortcuts),
+                format!("{PROJECT}/wiki/Keyboard-shortcuts")
+            );
         }
     }
 }

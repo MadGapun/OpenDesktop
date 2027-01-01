@@ -1,5 +1,7 @@
 # Updates
 
+[[English version|Program-updates]]
+
 ## Selbst nachsehen
 
 1. Klicke links auf **Allgemein**.

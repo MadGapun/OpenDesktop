@@ -1,5 +1,7 @@
 # Hilfe und Impressum
 
+[[English version|Help-and-about]]
+
 Klicke links auf **Hilfe und Impressum**.
 
 ![Die Seite Hilfe und Impressum](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/98-help.png)

@@ -924,6 +924,21 @@ switch ($Suite) {
         Check ($target -like "*login?return_to=*template=bug_report.yml*app_version=DesktopPlus*$ExpectedVersion*windows_version=*") "GitHub asks to sign in and keeps the values"
         Close-Browser
         Stop-App $app
+        # Every language except German gets the English guide.
+        foreach ($language in "en", "lv") {
+            Write-Settings @{ Language = $language; CloseBehavior = "Exit"; Windows = @() }
+            $app = Start-App $Executable
+            $main = Get-Named $app.Id "DesktopPlus"
+            foreach ($entry in @(203, "General"), @(232, "Guide")) {
+                Send-Command $app $entry[0]; Start-Sleep -Milliseconds 700
+                Press-F1
+                $address = "$project/wiki/$($entry[1])"
+                Wait-For { Get-Opened $address } "browser with $address" 30
+                Check $true "F1 opens the English page $($entry[1]) with the language $language"
+                Close-Browser
+            }
+            Stop-App $app
+        }
     }
     "Pictures" {
         # Background pictures as they really appear on the screen, chosen in the design studio and through settings.

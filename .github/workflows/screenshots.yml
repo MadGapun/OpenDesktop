@@ -13,8 +13,14 @@ on:
         required: false
         default: false
         type: boolean
+      language:
+        description: "Language of the guides"
+        required: false
+        default: both
+        type: choice
+        options: [ both, de, en ]
       german_minutes:
-        description: "How long to wait for the German Windows, 0 to try the script in English"
+        description: "How long to wait for the German Windows, 0 to try the script without it"
         required: false
         default: 45
         type: number
@@ -85,17 +91,22 @@ jobs:
           git commit --message "docs: refresh screenshots"
           git push origin "HEAD:${{ github.ref_name }}"
 
-  # The guides show the published version, with a German Windows around it.
+  # The guides show the published version, with a Windows in the same language around it.
   guide:
     if: ${{ inputs.guide }}
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.language == 'both' && '["de", "en"]' || format('["{0}"]', inputs.language)) }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install German
+        if: ${{ matrix.language == 'de' }}
         shell: powershell
         run: |
           $install = Start-Job { Install-Language de-DE -ExcludeFeatures }
@@ -106,6 +117,10 @@ jobs:
           Set-Culture de-DE
           Set-WinHomeLocation 94
           Set-ItemProperty "HKCU:\Control Panel\Desktop" PreferredUILanguages @("de-DE") -Type MultiString
+
+      - name: Set screen size
+        shell: powershell
+        run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 8
@@ -126,7 +141,7 @@ jobs:
         run: |
           $more = @{}
           if ("${{ inputs.unreleased }}" -eq "true") { $more.Unreleased = (Resolve-Path target/release/DesktopPlus.exe).Path }
-          ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide @more
+          ./scripts/make-guide-screenshots.ps1 -Installer (Get-ChildItem artifacts/release/*.exe).FullName -OutputDirectory artifacts/guide -Language ${{ matrix.language }} @more
 
       - name: Picture of the download page
         if: ${{ !cancelled() }}
@@ -136,26 +151,33 @@ jobs:
           Copy-Item scripts/guide-release-page.mjs artifacts/browser
           Push-Location artifacts/browser
           npm install --no-save playwright-core
-          node guide-release-page.mjs ../guide
+          node guide-release-page.mjs ../guide ${{ matrix.language }}
 
       - name: Upload pictures
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: guide
+          name: guide-${{ matrix.language }}
           path: artifacts/guide
 
       - name: Commit pictures
         if: ${{ always() && inputs.commit }}
         shell: pwsh
         run: |
-          git fetch origin "${{ github.ref_name }}"
-          git checkout --force --detach FETCH_HEAD
-          New-Item -ItemType Directory -Force docs/images/guide | Out-Null
-          # The guides do not show these two pages of the installer.
-          Copy-Item artifacts/guide/*.png docs/images/guide -Force -Exclude "03-setup-2.png", "03-setup-3.png"
+          $folder = if ("${{ matrix.language }}" -eq "de") { "docs/images/guide" } else { "docs/images/guide/${{ matrix.language }}" }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/images/guide
-          git commit --message "docs: refresh guide pictures"
-          git push origin "HEAD:${{ github.ref_name }}"
+          # The other language may push at the same time.
+          foreach ($attempt in 1..5) {
+            git fetch origin "${{ github.ref_name }}"
+            git checkout --force --detach FETCH_HEAD
+            New-Item -ItemType Directory -Force $folder | Out-Null
+            # The guides do not show these two pages of the installer.
+            Copy-Item artifacts/guide/*.png $folder -Force -Exclude "03-setup-2.png", "03-setup-3.png"
+            git add $folder
+            git commit --message "docs: refresh guide pictures (${{ matrix.language }})"
+            git push origin "HEAD:${{ github.ref_name }}"
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds (5 * $attempt)
+          }
+          throw "The pictures could not be pushed"

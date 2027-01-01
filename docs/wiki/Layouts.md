@@ -1,5 +1,7 @@
 # Layouts
 
+[[English version|Switching-layouts]]
+
 Ein Layout merkt sich alle Panels mit Position, Größe und Aussehen. So wechselst du zum Beispiel zwischen „Arbeit“ und „Privat“.
 
 ## Speichern

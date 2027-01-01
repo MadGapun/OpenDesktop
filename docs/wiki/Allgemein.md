@@ -1,5 +1,7 @@
 # Allgemeine Einstellungen
 
+[[English version|General]]
+
 Klicke links auf **Allgemein**. Änderungen gelten erst nach **Speichern**.
 
 ![Die Seite Allgemein](https://raw.githubusercontent.com/MadGapun/OpenDesktop/madgapun/docs/images/guide/95-general.png)

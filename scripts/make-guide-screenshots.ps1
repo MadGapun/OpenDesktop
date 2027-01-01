@@ -1,9 +1,10 @@
-# Creates the German step-by-step pictures for the wiki with invented sample files.
+# Creates the step-by-step pictures for the wiki in German or English with invented sample files.
 # Installs the published version, clicks through it like a user and marks the places to click.
 # Changes the desktop, AppData and installed programs, so it only runs on disposable GitHub runners.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
+    [ValidateSet("de", "en")][string]$Language = "de",
     # Try the script with a program that is not published yet. It replaces the installed one.
     [string]$Unreleased = ""
 )
@@ -176,12 +177,33 @@ $brush = New-Object Drawing.Drawing2D.LinearGradientBrush $screen, ([Drawing.Col
 $graphics.FillRectangle($brush, $screen); $graphics.Dispose()
 $bitmap.Save($wallpaper, [Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
 [void][Guide]::Wallpaper($wallpaper)
-$samples = "C:\Beispiel"
-$files = [ordered]@{
-    "Dokumente" = "Haushaltsplan 2027.xlsx", "Reiseplan Norwegen.docx", "Einkaufsliste.txt", "Garantie Waschmaschine.pdf", "Rezept Apfelkuchen.docx", "Vereinsfest Ablauf.pptx"
-    "Projekte" = "Gartenhaus Skizze.pdf", "Materialliste.xlsx"
-    "Downloads" = "Bedienungsanleitung.pdf", "Musterfirma Logo.zip", "Podcast Folge 12.mp3", "Urlaubsvideo.mp4"
+# Names of the samples, and the captions that the script looks for.
+$text = if ($Language -eq "de") {
+    @{ Root = "C:\Beispiel"; Documents = "Dokumente"; Projects = "Projekte"; Downloads = "Downloads"; Favorites = "Favoriten"; Programs = "Programme"
+       DocumentFiles = "Haushaltsplan 2027.xlsx", "Reiseplan Norwegen.docx", "Einkaufsliste.txt", "Garantie Waschmaschine.pdf", "Rezept Apfelkuchen.docx", "Vereinsfest Ablauf.pptx"
+       ProjectFiles = "Gartenhaus Skizze.pdf", "Materialliste.xlsx"
+       DownloadFiles = "Bedienungsanleitung.pdf", "Musterfirma Logo.zip", "Podcast Folge 12.mp3", "Urlaubsvideo.mp4"
+       ShoppingList = "Einkaufsliste.txt"; Notepad = "Editor"; Trip = "Reisen\Norwegen"; PackingList = "Packliste Norwegen.txt"; Invoices = "Rechnungen"; HotelInvoice = "Rechnung Hotel Norwegen.pdf"
+       Search = "norwegen"; Invoice = "rechnung.pdf"; SampleInvoice = "Rechnung Muster.pdf"; Work = "Arbeit"
+       Rename = "Element umbenennen"; ColumnSettings = "Spalteneinstellungen"; ManageTabs = "Tabs verwalten"; PanelSettings = "Panel-Einstellungen"
+       General = "Allgemein"; View = "Ansicht"; Header = "Kopfzeile"; Behavior = "Verhalten"; Columns = "Spalten"; HeaderSearch = "Suche in der Kopfzeile"
+       NewList = "Neue Dateiliste"; NewRule = "Neue Regel"; TestFilename = "Dateinamen testen"; TestResult = "Testergebnis"; SaveLayout = "Layout speichern"
+       ExportLanguage = "Sprachdatei exportieren"; BringBack = "Plätze von vorher zurückholen"; OtherVersion = "Andere Version verwenden" }
+} else {
+    @{ Root = "C:\Sample"; Documents = "Documents"; Projects = "Projects"; Downloads = "Downloads"; Favorites = "Favorites"; Programs = "Programs"
+       DocumentFiles = "Household budget 2027.xlsx", "Norway travel plan.docx", "Shopping list.txt", "Washing machine warranty.pdf", "Apple pie recipe.docx", "Club party schedule.pptx"
+       ProjectFiles = "Garden shed sketch.pdf", "Material list.xlsx"
+       DownloadFiles = "User manual.pdf", "Sample company logo.zip", "Podcast episode 12.mp3", "Holiday video.mp4"
+       ShoppingList = "Shopping list.txt"; Notepad = "Notepad"; Trip = "Travel\Norway"; PackingList = "Norway packing list.txt"; Invoices = "Invoices"; HotelInvoice = "Norway hotel invoice.pdf"
+       Search = "norway"; Invoice = "invoice.pdf"; SampleInvoice = "Sample invoice.pdf"; Work = "Work"
+       Rename = "Rename item"; ColumnSettings = "Column settings"; ManageTabs = "Manage tabs"; PanelSettings = "Panel settings"
+       General = "General"; View = "View"; Header = "Header"; Behavior = "Behavior"; Columns = "Columns"; HeaderSearch = "Search in the header"
+       NewList = "New pinned list"; NewRule = "New rule"; TestFilename = "Test a filename"; TestResult = "Test result"; SaveLayout = "Save layout"
+       ExportLanguage = "Export language file"; BringBack = "Bring back the places from before"; OtherVersion = "Use another version" }
 }
+$samples = $text.Root
+$documentsFolder = "$samples\$($text.Documents)"
+$files = [ordered]@{ $text.Documents = $text.DocumentFiles; $text.Projects = $text.ProjectFiles; $text.Downloads = $text.DownloadFiles }
 $size = 18000
 foreach ($folder in $files.Keys) {
     [void](New-Item -ItemType Directory -Force -Path "$samples\$folder")
@@ -236,28 +258,28 @@ if ($Unreleased) { Copy-Item -LiteralPath $Unreleased -Destination "$env:LOCALAP
 # A shortcut that was dragged from the desktop into a list.
 $kept = "$env:LOCALAPPDATA\DesktopPlus\AutoSortStorage\.DesktopItems"
 [void](New-Item -ItemType Directory -Force -Path $kept)
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$kept\Editor.lnk"); $link.TargetPath = "$env:WINDIR\System32\notepad.exe"; $link.Save()
-[void](New-Item -ItemType Directory -Force -Path "$samples\Dokumente\Reisen\Norwegen", "$samples\Dokumente\Rechnungen")
-[IO.File]::WriteAllBytes("$samples\Dokumente\Reisen\Norwegen\Packliste Norwegen.txt", (New-Object byte[] 2100))
-[IO.File]::WriteAllBytes("$samples\Dokumente\Rechnungen\Rechnung Hotel Norwegen.pdf", (New-Object byte[] 90000))
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$kept\$($text.Notepad).lnk"); $link.TargetPath = "$env:WINDIR\System32\notepad.exe"; $link.Save()
+[void](New-Item -ItemType Directory -Force -Path "$documentsFolder\$($text.Trip)", "$documentsFolder\$($text.Invoices)")
+[IO.File]::WriteAllBytes("$documentsFolder\$($text.Trip)\$($text.PackingList)", (New-Object byte[] 2100))
+[IO.File]::WriteAllBytes("$documentsFolder\$($text.Invoices)\$($text.HotelInvoice)", (New-Object byte[] 90000))
 $settingsFile = "$env:APPDATA\DesktopPlus\Native\settings.json"
 function New-Panel([string]$Title, [int]$Left, [int]$Top, [int]$Width, [int]$Height, [hashtable]$More = @{}) {
     @{ PanelTitle = $Title; FolderPath = "$samples\$Title"; DefaultFolderPath = "$samples\$Title"; Left = $Left; Top = $Top; Width = $Width; Height = $Height } + $More
 }
-$tabs = "Dokumente", "Projekte" | ForEach-Object { @{ TabName = $_; FolderPath = "$samples\$_"; DefaultFolderPath = "$samples\$_"; ViewMode = "details" } }
+$tabs = $text.Documents, $text.Projects | ForEach-Object { @{ TabName = $_; FolderPath = "$samples\$_"; DefaultFolderPath = "$samples\$_"; ViewMode = "details" } }
 $settings = @{
-    Language = "de"; CloseBehavior = "Minimize"
+    Language = $Language; CloseBehavior = "Minimize"
     Windows = @(
-        (New-Panel "Dokumente" 40 40 700 420 @{ Tabs = @($tabs) }),
-        (New-Panel "Downloads" 780 40 480 300 @{ ViewMode = "icons" }),
-        @{ PanelTitle = "Favoriten"; PanelType = "List"; PinnedItems = @("$samples\Projekte", "$samples\Dokumente\Einkaufsliste.txt"); ViewMode = "icons"; Left = 780; Top = 380; Width = 480; Height = 240 },
-        @{ PanelTitle = "Programme"; PanelType = "List"; PinnedItems = @("$kept\Editor.lnk"); ViewMode = "icons"; Left = 1300; Top = 40; Width = 480; Height = 240 }
+        (New-Panel $text.Documents 40 40 700 420 @{ Tabs = @($tabs) }),
+        (New-Panel $text.Downloads 780 40 480 300 @{ ViewMode = "icons" }),
+        @{ PanelTitle = $text.Favorites; PanelType = "List"; PinnedItems = @("$samples\$($text.Projects)", "$documentsFolder\$($text.ShoppingList)"); ViewMode = "icons"; Left = 780; Top = 380; Width = 480; Height = 240 },
+        @{ PanelTitle = $text.Programs; PanelType = "List"; PinnedItems = @("$kept\$($text.Notepad).lnk"); ViewMode = "icons"; Left = 1300; Top = 40; Width = 480; Height = 240 }
     )
 }
 [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 10))
 [void](Start-Process -FilePath "$env:LOCALAPPDATA\Programs\DesktopPlus\DesktopPlus.exe")
 $main = (Wait-For { Find-Window "DesktopPlus M" "DesktopPlus.Rust.Window" } "main window with sample panels" 30).Handle
-$documents = (Wait-For { Find-Window "Dokumente" "DesktopPlus.Rust.Window" } "sample panel").Handle
+$documents = (Wait-For { Find-Window $text.Documents "DesktopPlus.Rust.Window" } "sample panel").Handle
 Pause-Step 1500
 function Show-Main { [void][Guide]::ShowWindow($main, 5); [void][Guide]::SetWindowPos($main, [IntPtr]::Zero, 420, 120, 1100, 740, 0x40); [void][Guide]::SetForegroundWindow($main); Pause-Step 900 }
 function Hide-Main { [void][Guide]::ShowWindow($main, 0); Pause-Step }
@@ -308,7 +330,7 @@ Try-Picture "file menu" {
 }
 Try-Picture "rename" {
     Click (Get-Row $documents 2); Pause-Step 300; Send-Key 0x71
-    $dialog = Get-Dialog "Element umbenennen"
+    $dialog = Get-Dialog $text.Rename
     Save-Dialog "31-rename.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "empty" {
@@ -325,37 +347,37 @@ Try-Picture "view" {
 }
 Try-Picture "columns" {
     Click (New-Rect ($([Guide]::Bounds((Get-Item $documents 100)).Left) + 20) ($([Guide]::Bounds((Get-Item $documents 100)).Top) + 5) ($([Guide]::Bounds((Get-Item $documents 100)).Left) + 90) ($([Guide]::Bounds((Get-Item $documents 100)).Top) + 30)) -Right
-    $dialog = Get-Dialog "Spalteneinstellungen"
+    $dialog = Get-Dialog $text.ColumnSettings
     Save-Dialog "51-columns.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "tabs" {
     Send-Command $documents 250
-    $dialog = Get-Dialog "Tabs verwalten"
+    $dialog = Get-Dialog $text.ManageTabs
     Save-Dialog "62-manage-tabs.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "panel settings" {
     Send-Command $documents 218
-    $dialog = Get-Dialog "Panel-Einstellungen"
+    $dialog = Get-Dialog $text.PanelSettings
     Write-Host "  Controls: $(([Guide]::Children($dialog) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')"
     $number = 70
-    foreach ($page in @(@("Allgemein", "general"), @("Ansicht", "view"), @("Kopfzeile", "header"), @("Verhalten", "behavior"), @("Spalten", "columns"))) {
+    foreach ($page in @(@($text.General, "general"), @($text.View, "view"), @($text.Header, "header"), @($text.Behavior, "behavior"), @($text.Columns, "columns"))) {
         $button = Find-Child $dialog $page[0]
         Click $button; Pause-Step 500
         Save-Dialog "$number-settings-$($page[1]).png" $dialog @(,$button)
         $number++
     }
     # Permanent search field for the search guide.
-    Click (Find-Child $dialog "Kopfzeile"); Pause-Step 500
-    $label = [Guide]::Children($dialog) | Where-Object Text -eq "Suche in der Kopfzeile" | Select-Object -First 1
+    Click (Find-Child $dialog $text.Header); Pause-Step 500
+    $label = [Guide]::Children($dialog) | Where-Object Text -eq $text.HeaderSearch | Select-Object -First 1
     $choice = [Guide]::Children($dialog) | Where-Object { $_.Class -eq "ComboBox" -and $_.Id -eq $label.Id - 1000 } | Select-Object -First 1
     [void][Guide]::Send($choice.Handle, 0x14E, [IntPtr]1, [IntPtr]::Zero)
-    Save-Dialog "40-search-setting.png" $dialog @((Find-Child $dialog "Kopfzeile"), $choice.Handle, (Get-Item $dialog 1))
+    Save-Dialog "40-search-setting.png" $dialog @((Find-Child $dialog $text.Header), $choice.Handle, (Get-Item $dialog 1))
     Click (Get-Item $dialog 1); Pause-Step 900
 }
 Try-Picture "search" {
     $search = Get-Item $documents 102
     Click $search
-    [Windows.Forms.SendKeys]::SendWait("norwegen")
+    [Windows.Forms.SendKeys]::SendWait($text.Search)
     Pause-Step 9000
     Save-Picture "41-search.png" ([Guide]::Bounds($documents)) @(,$search) 24
     # The hits must still be there after a click on one of them.
@@ -365,7 +387,7 @@ Try-Picture "search" {
 }
 
 Try-Picture "put back" {
-    $panel = (Find-Window "Programme" "DesktopPlus.Rust.Window").Handle
+    $panel = (Find-Window $text.Programs "DesktopPlus.Rust.Window").Handle
     $list = [Guide]::Bounds((Get-Item $panel 100))
     Click (New-Rect ($list.Left + 68) ($list.Top + 58) ($list.Left + 76) ($list.Top + 64)) -Right
     $menu = Get-Menu
@@ -386,16 +408,16 @@ Try-Picture "visibility" {
 }
 Try-Picture "pinned" {
     Click (Get-Item $main 201)
-    $dialog = Get-Dialog "Neue Dateiliste"
+    $dialog = Get-Dialog $text.NewList
     Save-Dialog "21-pinned-name.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "rules" {
     Send-Command $main 228
     $page = Get-Item $main 1128
     Click (Get-Item $page 400)
-    $dialog = Get-Dialog "Neue Regel"
-    [void][Guide]::SetText((Get-Item $dialog 1000), 12, [IntPtr]::Zero, "Rechnungen")
-    [void][Guide]::SetText((Get-Item $dialog 1003), 12, [IntPtr]::Zero, "Rechnungen")
+    $dialog = Get-Dialog $text.NewRule
+    [void][Guide]::SetText((Get-Item $dialog 1000), 12, [IntPtr]::Zero, $text.Invoices)
+    [void][Guide]::SetText((Get-Item $dialog 1003), 12, [IntPtr]::Zero, $text.Invoices)
     Click (Get-Item $dialog 433); Pause-Step 400
     $chip = Find-Child $dialog "*.pdf*"
     Click $chip; Pause-Step 400
@@ -404,11 +426,11 @@ Try-Picture "rules" {
 Try-Picture "rule test" {
     $page = Get-Item $main 1128
     Click (Get-Item $page 406)
-    $dialog = Get-Dialog "Dateinamen testen"
+    $dialog = Get-Dialog $text.TestFilename
     $input = [Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1
-    [void][Guide]::SetText($input.Handle, 12, [IntPtr]::Zero, "rechnung.pdf")
+    [void][Guide]::SetText($input.Handle, 12, [IntPtr]::Zero, $text.Invoice)
     Click (Get-Item $dialog 1)
-    $result = Get-Dialog "Testergebnis"
+    $result = Get-Dialog $text.TestResult
     Save-Dialog "86-rule-test.png" $result
 }
 Try-Picture "storage" {
@@ -426,8 +448,8 @@ Try-Picture "layouts" {
     $menu = Get-Menu
     Save-Picture "80-layout-menu.png" ([Guide]::Frame($main)) @((Get-Item $main 226), [Guide]::MenuItem($menu, 1))
     Click ([Guide]::MenuItem($menu, 1))
-    $dialog = Get-Dialog "Layout speichern"
-    [void][Guide]::SetText(([Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1).Handle, 12, [IntPtr]::Zero, "Arbeit")
+    $dialog = Get-Dialog $text.SaveLayout
+    [void][Guide]::SetText(([Guide]::Children($dialog) | Where-Object Class -eq "Edit" | Select-Object -First 1).Handle, 12, [IntPtr]::Zero, $text.Work)
     Click (Get-Item $dialog 1); Pause-Step 900
     Move-Pointer 700 330; [void][Guide]::PostMessage($main, 0x111, [IntPtr]226, [IntPtr]::Zero)
     $menu = Get-Menu
@@ -451,8 +473,8 @@ Try-Picture "general" {
 }
 Try-Picture "export language" {
     Send-Command $main 203
-    [void][Guide]::PostMessage((Find-Child $main "Sprachdatei exportieren*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
-    $dialog = Get-Dialog "Sprachdatei exportieren"
+    [void][Guide]::PostMessage((Find-Child $main "$($text.ExportLanguage)*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $dialog = Get-Dialog $text.ExportLanguage
     $fields = @([Guide]::Children($dialog) | Where-Object Class -eq "Edit")
     [void][Guide]::SetText($fields[0].Handle, 12, [IntPtr]::Zero, "Français")
     [void][Guide]::SetText($fields[1].Handle, 12, [IntPtr]::Zero, "fr")
@@ -465,15 +487,15 @@ Try-Picture "arrange" {
     Click (Get-Item $page 1); Hide-Main; Pause-Step 900
     Save-Picture "27-arranged.png" $screen
     Show-Main
-    [void][Guide]::PostMessage((Find-Child $main "Plätze von vorher zurückholen*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Pause-Step 900
+    [void][Guide]::PostMessage((Find-Child $main "$($text.BringBack)*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Pause-Step 900
 }
 Try-Picture "version" {
     Send-Command $main 203
-    [void][Guide]::PostMessage((Find-Child $main "Andere Version verwenden*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
-    $dialog = Get-Dialog "Andere Version verwenden"
+    [void][Guide]::PostMessage((Find-Child $main "$($text.OtherVersion)*"), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $dialog = Get-Dialog $text.OtherVersion
     # The same title is used while the list is loading.
     Pause-Step 6000
-    $dialog = Get-Dialog "Andere Version verwenden"
+    $dialog = Get-Dialog $text.OtherVersion
     Save-Dialog "94-version.png" $dialog @(Get-Item $dialog 1)
 }
 Try-Picture "help" {
@@ -491,7 +513,7 @@ Try-Picture "tray" {
 Try-Picture "restore" {
     Show-Main
     $desktop = [Environment]::GetFolderPath("Desktop")
-    $file = Join-Path $desktop "Rechnung Muster.pdf"
+    $file = Join-Path $desktop $text.SampleInvoice
     function Get-Automatic { [regex]::Match([IO.File]::ReadAllText($settingsFile), '"AutoSortEnabled":\s*\w+').Value }
     Send-Command $main 228
     $page = Get-Item $main 1128

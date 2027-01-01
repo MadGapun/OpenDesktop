@@ -1,6 +1,6 @@
 //! The page "Help and about", the F1 key and problem reports.
 use super::*;
-use crate::about;
+use crate::about::{self, GuidePage};
 use form::Input;
 
 const REPORT: u16 = 20;
@@ -32,18 +32,19 @@ pub(super) fn fields() -> Vec<Input> {
     ]
 }
 /// The wiki page for a page of the main window, or for a panel.
-fn guide_page(page: Option<u16>) -> &'static str {
-    match page {
-        None => "Dateien",
-        Some(OVERVIEW | ARRANGE) => "Panels",
-        Some(INTRODUCTION) => "Erste-Schritte",
-        Some(ASSISTANT) => "Assistent",
-        Some(AUTO_SORT) => "Sortierregeln",
-        Some(GENERAL) => "Allgemein",
-        Some(THEMES) => "Aussehen",
-        Some(SHORTCUTS) => "Tastenkürzel",
-        Some(_) => "",
-    }
+fn guide_page(page: Option<u16>) -> GuidePage {
+    let (german, english) = match page {
+        None => ("Dateien", "Files"),
+        Some(OVERVIEW | ARRANGE) => ("Panels", "Arranging-panels"),
+        Some(INTRODUCTION) => ("Erste-Schritte", "First-steps"),
+        Some(ASSISTANT) => ("Assistent", "Assistant"),
+        Some(AUTO_SORT) => ("Sortierregeln", "Sort-rules"),
+        Some(GENERAL) => ("Allgemein", "General"),
+        Some(THEMES) => ("Aussehen", "Appearance"),
+        Some(SHORTCUTS) => ("Tastenkürzel", "Keyboard-shortcuts"),
+        Some(_) => ("", "Guide"),
+    };
+    GuidePage { german, english }
 }
 /// F1 opens the guide. Holding the key down opens it only once.
 pub(super) fn is_help_key(message: &MSG) -> bool {
