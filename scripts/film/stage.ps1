@@ -190,3 +190,5 @@ function Open-Settings([IntPtr]$Panel, [string]$Page = "") {
     $dialog
 }
 function Show-Controls([string]$Name, [IntPtr]$Window) { Write-Host "Scene controls ${Name}: $(([Guide]::Children($Window) | Where-Object Text | ForEach-Object { "$($_.Id)=$($_.Text)" }) -join '; ')" }
+function Get-Menu { Pause-Step 400; (Wait-For { [Guide]::Windows() | Where-Object Class -eq "#32768" | Select-Object -Last 1 } "menu").Handle }
+function Get-Dialog([string]$Title) { $d = (Wait-For { Find-Window $Title | Where-Object { $_.Handle -ne $main } } "dialog $Title").Handle; Pause-Step 900; $d }
